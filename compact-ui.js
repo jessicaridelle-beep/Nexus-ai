@@ -23,6 +23,7 @@ proxy("Canvas","box",$("canvasOpen"),primary);proxy("Settings","settings",$("set
 for(const el of nav){if(primary.contains(el))continue;tidy(el,el.dataset.view==="chat"?"chat":el.dataset.studio==="code"?"code":"box");inner.append(el)}
 const dock=document.querySelector(".tool-dock");
 if(dock){inner.append(dock);dock.classList.add("compact-tool-dock");dock.addEventListener("click",e=>{if(e.target.closest("button"))side.classList.remove("open")})}
+const convTools=document.querySelector(".orivane-conversation-tools");if(convTools){const label=node("div","compact-tool-label");label.textContent="Conversation tools";inner.append(label,convTools);convTools.classList.add("compact-conversation-tools");}
 const chat=$("newChat");const bottom=node("div","compact-bottom");
 footer.before(bottom);if(chat){tidy(chat,"edit");chat.querySelector("span")?.replaceChildren(document.createTextNode("Chat"));bottom.append(chat)}
 const profile=proxy("Profile","user",$("profileOpen"),bottom);if(profile){profile.className="compact-profile";profile.setAttribute("aria-label","Open profile")}
@@ -38,6 +39,11 @@ body.orivane-compact.light{--compact-side:#f8f8f8;--compact-hover:#e9e9e9;--comp
 #orivaneDashboardMount{display:grid;gap:12px;min-width:0}
 #orivaneDashboardMount .orivane-dashboard,#orivaneDashboardMount .early-access-banner{width:100%;margin:0;box-shadow:none;border-radius:8px;min-width:0}
 #orivaneDashboardMount .orivane-widget-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.compact-tool-label{color:var(--muted);font:500 11px system-ui;padding:12px 10px 4px}
+.orivane-compact .compact-conversation-tools{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:0;margin:0;background:transparent;border:0;box-shadow:none}
+.orivane-compact .compact-conversation-tools>button{border:0;background:transparent;box-shadow:none;text-align:left;padding:9px 11px;min-height:40px;border-radius:6px;color:var(--text);font:500 13px system-ui}
+.orivane-compact .compact-conversation-tools>button:hover{background:var(--compact-hover)}
+.orivane-compact .compact-conversation-tools .orivane-find-panel,.orivane-compact .compact-conversation-tools .orivane-saved-replies{max-width:100%;min-width:0;overflow:auto}
 .orivane-compact .chat-toolbar{margin:0 0 8px;justify-content:flex-end}
 .orivane-compact .chat-toolbar button{background:transparent;border:0;box-shadow:none;min-height:34px;padding:7px 8px}
 .orivane-compact .main .early-access-banner,.orivane-compact .main #orivaneDashboard{display:none!important}
