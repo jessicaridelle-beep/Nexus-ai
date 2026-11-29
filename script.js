@@ -87,6 +87,54 @@ function orivanePlainText(text){
   }).join("\n");
 }
 
+
+/* Generated project artifacts. Only run code after a user explicitly starts a preview. */
+function orivaneProjectDocument(files){
+ const entry=files.has("index.html")?"index.html":[...files.keys()].find(p=>/\.html?$/i.test(p));
+ if(!entry)throw Error("No HTML entry file found.");
+ const base=new URL(entry,"https://orivane-preview.invalid/");
+ const lookup=raw=>{try{const u=new URL(raw,base);if(u.origin!==base.origin||u.search)return null;return decodeURIComponent(u.pathname.slice(1));}catch{return null;}};
+ const doc=new DOMParser().parseFromString(files.get(entry),"text/html");
+ doc.querySelectorAll("base,meta[http-equiv],iframe,frame,object,embed").forEach(n=>n.remove());
+ for(const node of doc.querySelectorAll("link[rel~='stylesheet'][href]")){
+  const p=lookup(node.getAttribute("href"));
+  if(!p||!files.has(p))throw Error("Missing or external stylesheet: "+node.getAttribute("href"));
+  const style=doc.createElement("style");style.textContent=files.get(p).replace(/<\/style/gi,"<\\/style");node.replaceWith(style);
+ }
+ for(const node of doc.querySelectorAll("script[src]")){
+  const p=lookup(node.getAttribute("src"));
+  if(!p||!files.has(p))throw Error("Missing or external script: "+node.getAttribute("src"));
+  if(node.type==="module")throw Error("Module imports are not supported in this preview yet.");
+  node.removeAttribute("src");node.removeAttribute("integrity");node.removeAttribute("crossorigin");
+  node.textContent=files.get(p).replace(/<\/script/gi,"<\\/script");
+ }
+ const csp=doc.createElement("meta");csp.httpEquiv="Content-Security-Policy";csp.content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
+ doc.head.prepend(csp);
+ return "<!doctype html>\n"+doc.documentElement.outerHTML;
+}
+function orivaneProjectCard(container,files,incomplete){
+ if(!files.size&&!incomplete)return;
+ const card=document.createElement("section");card.className="orivane-artifact-group orivane-project-artifact";card.style.cssText="display:grid;gap:10px;padding:14px;margin:12px 0;border:1px solid currentColor;border-radius:12px;";
+ const title=document.createElement("strong"),summary=document.createElement("small"),buttons=document.createElement("div"),status=document.createElement("div");
+ title.textContent=incomplete?"Incomplete generated project":files.size===1?[...files.keys()][0]:"Generated project";
+ summary.textContent=files.size+" complete file"+(files.size===1?"":"s")+(incomplete?" · One or more file blocks are unfinished or invalid.":" · Ready to download");
+ buttons.style.cssText="display:flex;flex-wrap:wrap;gap:6px;";status.setAttribute("role","status");status.style.fontSize="12px";
+ const list=document.createElement("details"),label=document.createElement("summary");label.textContent="Project files";list.append(label);
+ for(const [path,value] of files){const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;align-items:center;justify-content:space-between;margin:5px 0;overflow-wrap:anywhere;";const name=document.createElement("span");name.textContent=path;row.append(name,orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));list.append(row);}
+ if(files.size>1)buttons.append(orivaneArtifactButton(incomplete?"Download complete files (.zip)":"Download project (.zip)",()=>orivaneDownload(orivaneZip(files),"orivane-project.zip")));
+ if(files.size===1){const [path,value]=[...files][0];buttons.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}
+ if(!incomplete&&files.size){
+  buttons.append(orivaneArtifactButton("Export to Developer",()=>orivaneDownload(new Blob([JSON.stringify({files:Object.fromEntries(files),objects:[]},null,2)],{type:"application/json"}),"orivane-project.json")));
+  const link=document.createElement("a");link.textContent="Open Developer";link.href="./developer.html";link.target="_blank";link.rel="noopener noreferrer";link.className="orivane-artifact-button";buttons.append(link);
+ }
+ if(!incomplete&&[...files.keys()].some(p=>/\.html?$/i.test(p))){
+  const frame=document.createElement("iframe");frame.title="Generated application preview";frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";frame.style.cssText="width:100%;height:420px;min-height:250px;resize:vertical;border:1px solid #667080;border-radius:8px;background:white;";frame.hidden=true;
+  const start=orivaneArtifactButton("▶ Play / Preview",()=>{try{const html=orivaneProjectDocument(files);frame.srcdoc=html;frame.hidden=false;stop.hidden=false;status.textContent="Preview started in an isolated browser frame. Execution has not been verified."; }catch(e){status.textContent=e.message;}});
+  const stop=orivaneArtifactButton("Stop preview",()=>{frame.srcdoc="";frame.hidden=true;stop.hidden=true;status.textContent="Preview stopped.";});stop.hidden=true;buttons.prepend(start,stop);card.append(title,summary,buttons,list,status,frame);
+ }else{if(incomplete)status.textContent="Ask ORIVANE to regenerate all files completely before playing.";card.append(title,summary,buttons,list,status);}
+ container.append(card);
+}
+
 function orivaneMarkdown(container,text){
   container.classList.add("orivane-markdown");
   const lines=String(text).replace(/\r\n?/g,"\n").split("\n");
@@ -94,11 +142,11 @@ function orivaneMarkdown(container,text){
   const cells=s=>s.trim().replace(/^\||\|$/g,"").split("|").map(x=>x.trim());
   const tableAt=i=>i+1<lines.length&&lines[i].includes("|")&&lines[i+1].includes("|")&&cells(lines[i+1]).every(x=>/^:?-{3,}:?$/.test(x))&&cells(lines[i]).length===cells(lines[i+1]).length;
   const list=/^\s*(?:([-+*])|(\d+)\.)\s+(.+)$/;
-  const artifacts=new Map();let i=0;
+  const artifacts=new Map();let incomplete=false,i=0;
   while(i<lines.length){
     const l=lines[i];if(!l.trim()){i++;continue;}
     const fence=l.match(/^\s*\x60\x60\x60(?:file:([A-Za-z0-9._/-]+)|([\w+-]*))\s*$/);
-    if(fence){const buf=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))buf.push(lines[i++]);const closed=i<lines.length;if(closed)i++;const value=buf.join("\n"),path=fence[1];const bar=add("div");bar.className="orivane-code-tools";const name=add("span",path||fence[2]||"Code",bar);const copy=orivaneArtifactButton("Copy code",async()=>{try{await navigator.clipboard.writeText(value);copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy code",1200);}catch{copy.textContent="Select code to copy";}});bar.append(copy);if(path&&closed&&orivaneSafePath(path)&&!artifacts.has(path)){artifacts.set(path,value);bar.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}else if(path&&!closed)name.textContent=path+" (incomplete)";const pre=add("pre"),code=add("code",undefined,pre);code.textContent=value;if(fence[2])code.dataset.language=fence[2];continue;}
+    if(fence){const buf=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))buf.push(lines[i++]);const closed=i<lines.length;if(closed)i++;const value=buf.join("\n"),path=fence[1];const bar=add("div");bar.className="orivane-code-tools";const name=add("span",path||fence[2]||"Code",bar);const copy=orivaneArtifactButton("Copy code",async()=>{try{await navigator.clipboard.writeText(value);copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy code",1200);}catch{copy.textContent="Select code to copy";}});bar.append(copy);if(path&&closed&&orivaneSafePath(path)&&!artifacts.has(path)){artifacts.set(path,value);bar.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}else if(path){incomplete=true;name.textContent=path+" (incomplete, duplicate or invalid)";}else if(fence[2]?.toLowerCase()==="html"&&closed&&/<(?:html|!doctype|body)\b/i.test(value)&&!artifacts.has("index.html")){artifacts.set("index.html",value);}const pre=add("pre"),code=add("code",undefined,pre);code.textContent=value;if(fence[2])code.dataset.language=fence[2];continue;}
     const flash=l.match(/^>\s*\[!FLASHCARD\]\s+(.+)$/i);
     if(flash){const node=add("details");node.className="orivane-answer-callout orivane-callout-details";add("summary",flash[1],node);i++;while(i<lines.length&&/^\s*>/.test(lines[i]))add("p",lines[i++].replace(/^\s*>\s?/,""),node);continue;}
     const progress=l.match(/^\[!PROGRESS\]\s+(\d{1,3})%\s+(.+)$/i);
@@ -123,7 +171,7 @@ function orivaneMarkdown(container,text){
     }
     const buf=[l];i++;while(i<lines.length&&lines[i].trim()&&!/^\s*(```|#{1,6}\s|>|(?:-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i])&&!list.test(lines[i])&&!tableAt(i))buf.push(lines[i++]);add("p",buf.join("\n"));
   }
-  if(artifacts.size>1){const group=add("div");group.className="orivane-artifact-group";group.append(document.createTextNode("Folder · "+artifacts.size+" files "),orivaneArtifactButton("Download folder (.zip)",()=>orivaneDownload(orivaneZip(artifacts),"orivane-files.zip")));}
+  orivaneProjectCard(container,artifacts,incomplete);
 }
 
 /* ORIVANE interactive chat cards: no generated HTML or automatic model actions. */
