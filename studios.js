@@ -30,8 +30,12 @@
  const header=el("header","studio-head"),heading=el("div",""),eyebrow=el("div","studio-eyebrow","ORIVANE WORKSPACE");const title=el("h2","","Dashboard"),subtitle=el("p","","Your tools, projects and saved information.");heading.append(eyebrow,title,subtitle);
  const close=el("button","studio-close","×");close.type="button";close.setAttribute("aria-label","Close workspace");close.addEventListener("click",shut);header.append(heading,close);
  const body=el("div","studio-body");modal.append(header,body);overlay.append(modal);document.body.append(overlay);
- function open(id){showStudio(id);} function showStudio(id){body.classList.remove("studio-dashboard-body");modal.querySelector(".studio-scroll-controls")?.remove();const item=modules.find(x=>x[0]===id)||modules[0];title.textContent=item[2];subtitle.textContent=item[3];body.replaceChildren();overlay.hidden=false;document.body.classList.add("studio-open");document.querySelectorAll(".studio-nav").forEach(b=>b.classList.toggle("active",b.dataset.studio===id));render(id);close.focus();}
- function shut(){overlay.hidden=true;document.body.classList.remove("studio-open");document.querySelectorAll(".studio-nav").forEach(b=>b.classList.remove("active"));}
+ let activeStudio=null;
+ function parkDashboard(){const parking=$("dashboardParking");if(!parking)return;for(const id of ["earlyAccessBanner","orivaneDashboard"]){const n=$(id);if(n)parking.append(n);}}
+ window.orivaneDashboardMount=()=>{if(activeStudio==="dashboard"){const mount=$("orivaneDashboardMount");if(mount)for(const id of ["earlyAccessBanner","orivaneDashboard"]){const n=$(id);if(n){n.hidden=false;mount.append(n);}}}};
+ window.orivaneOpenDashboard=()=>showStudio("dashboard");
+ function open(id){showStudio(id);} function showStudio(id){parkDashboard();activeStudio=id;body.classList.remove("studio-dashboard-body");modal.querySelector(".studio-scroll-controls")?.remove();const item=modules.find(x=>x[0]===id)||modules[0];title.textContent=item[2];subtitle.textContent=item[3];body.replaceChildren();overlay.hidden=false;document.body.classList.add("studio-open");document.querySelectorAll(".studio-nav").forEach(b=>b.classList.toggle("active",b.dataset.studio===id));render(id);close.focus();}
+ function shut(){parkDashboard();activeStudio=null;overlay.hidden=true;document.body.classList.remove("studio-open");document.querySelectorAll(".studio-nav").forEach(b=>b.classList.remove("active"));}
  overlay.addEventListener("click",e=>{if(e.target===overlay)shut()});document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!overlay.hidden)shut()});
  function section(kicker,heading,desc){const box=el("div","studio-section");box.append(el("div","studio-kicker",kicker),el("h3","",heading),el("p","",desc));return box;}
  function action(label,fn,cls="studio-button"){const b=el("button",cls,label);b.type="button";b.addEventListener("click",fn);return b;}
@@ -45,6 +49,7 @@
   if(id==="operations")return operationStudio();
  }
  function dashboard(){
+  const mount=el("div","dashboard-widgets-mount");mount.id="orivaneDashboardMount";body.append(mount);window.orivaneDashboardMount();
   const tasks=read(KEYS.tasks),mem=read(KEYS.memory),drafts=read(KEYS.code),imgs=read(KEYS.images);
   const hero=section("WELCOME BACK","Everything in one place","Jump into a studio or continue organising your work.");hero.classList.add("studio-hero");body.append(hero);
   const stats=el("div","studio-stats");[[tasks.filter(x=>!x.done).length,"Open tasks"],[mem.length,"Saved memories"],[drafts.length,"Code drafts"],[imgs.length,"Generated images"]].forEach(([v,l])=>{const c=el("div","studio-stat");c.append(el("b","",String(v)),el("small","",l));stats.append(c)});body.append(stats);
