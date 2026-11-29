@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-11-29T16:29:36.760Z",
-  "commit": "1f61ce463c342025abc82db3326f818c1a4f7552",
+  "generatedAt": "2026-11-29T16:34:31.468Z",
+  "commit": "2b0e1e7d45422afd40a0357adf1e88602b5fee51",
   "codeChecks": {
-    "passed": 39,
+    "passed": 41,
     "failed": 0,
     "checks": [
       {
@@ -41,6 +41,14 @@
       },
       {
         "name": "JavaScript syntax: install.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: local-ai-worker.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: local-ai.js",
         "status": "pass"
       },
       {
