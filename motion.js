@@ -7,10 +7,11 @@
     ".tool-dock",
     ".feature-strip",
     "footer",
-    ".chat-content",
     ".voice-mode"
   ];
   function setup(){
+    // Essential chat content must never depend on an intersection animation.
+    document.querySelectorAll(".chat-content").forEach(el=>{el.classList.remove("motion-reveal");el.classList.add("is-visible");});
     if(reduceMotion.matches){
       root.classList.remove("orivane-motion-ready");
       document.querySelectorAll(".motion-reveal").forEach(el=>el.classList.add("is-visible"));
