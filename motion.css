@@ -91,3 +91,8 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Essential chat content is visible independently of animation state. */
+html.orivane-motion-ready #chatContent, #chatContent.motion-reveal { opacity:1 !important; visibility:visible !important; transform:none !important; animation:none !important; transition:none !important; will-change:auto !important; }
+#chatContent:not([hidden]){display:flex !important;min-width:0;flex-shrink:0;}
+#chatContent .user-message,#chatContent .assistant-message{opacity:1 !important;visibility:visible !important;}
