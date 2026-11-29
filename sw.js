@@ -1,9 +1,10 @@
-const VERSION = "orivane-shell-v59";
+const VERSION = "orivane-shell-v60";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
   new URL("./index.html", BASE).href,
   new URL("./developer.html", BASE).href,
+  new URL("./compact-ui.js?v=1", BASE).href,
   new URL("./style.css?v=48", BASE).href,
   new URL("./motion.css?v=1", BASE).href,
   new URL("./control-center.css?v=1", BASE).href,
