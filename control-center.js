@@ -64,7 +64,7 @@ function buildDashboard(){
  function updateSoundLabel(){sound.textContent=soundEnabled()?"♪ Sounds: on":"♪ Sounds: off";sound.setAttribute("aria-pressed",String(soundEnabled()));}
  sound.addEventListener("click",()=>{localStorage.setItem(SOUND_KEY,String(!soundEnabled()));updateSoundLabel();if(soundEnabled())tone("tap");});
  updateSoundLabel();dashboard.append(head,grid,actions);
- const anchor=document.querySelector(".chat-shell");if(anchor)anchor.parentNode.insertBefore(dashboard,anchor);
+ const parking=$("dashboardParking");if(parking)parking.append(dashboard);else{dashboard.hidden=true;document.body.append(dashboard);}if(window.orivaneDashboardMount)window.orivaneDashboardMount();
  function tick(){const now=new Date();clock.textContent=now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})+" · "+Intl.DateTimeFormat().resolvedOptions().timeZone; $("orivaneDate").textContent=now.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});}
  tick();setInterval(tick,1000);
  function updateCounts(){const chats=safeRead(HISTORY_KEY,[]),projects=safeRead("orivane-projects-v1",[]);$("orivaneChatCount").textContent=chats.length+" saved";$("orivaneProjectCount").textContent=projects.length+" saved";}
@@ -112,7 +112,7 @@ function enhanceCommandPalette(){
  add("Open theme studio",()=>themeStudio.open());
  add("Toggle sound effects",()=>{$("orivaneSoundToggle")?.click();});
  add("Start a new conversation",()=>$("newChat")?.click());
- add("Scroll to control center",()=>$("orivaneDashboard")?.scrollIntoView({behavior:"smooth",block:"start"}));
+ add("Open dashboard",()=>window.orivaneOpenDashboard?.());
 }
 // The main chat renderer owns all message DOM, including streaming and cards.
 function installTypingAnimation(){
