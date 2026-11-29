@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-11-29T16:34:31.468Z",
-  "commit": "2b0e1e7d45422afd40a0357adf1e88602b5fee51",
+  "generatedAt": "2026-11-29T20:28:24.766Z",
+  "commit": "ff88ea29d9191eb8857622b4033a7be41db534b2",
   "codeChecks": {
     "passed": 41,
     "failed": 0,
@@ -176,8 +176,8 @@
   "browserChecks": {
     "status": "completed",
     "passed": 4,
-    "failed": 4,
-    "skipped": 1,
+    "failed": 5,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: typed streamed reply renders bold, italics, and clickable link",
@@ -220,9 +220,10 @@
         "stage": "reply_rendered"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "fail",
+        "code": "assertion_failed",
+        "stage": "reply_rendered"
       }
     ]
   },
