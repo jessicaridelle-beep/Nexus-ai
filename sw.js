@@ -1,8 +1,9 @@
-const VERSION = "orivane-shell-v57";
+const VERSION = "orivane-shell-v58";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
   new URL("./index.html", BASE).href,
+  new URL("./developer.html", BASE).href,
   new URL("./style.css?v=48", BASE).href,
   new URL("./motion.css?v=1", BASE).href,
   new URL("./control-center.css?v=1", BASE).href,
@@ -38,9 +39,9 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
   if (request.mode === "navigate") {
     event.respondWith(fetch(request,{cache:"no-cache"}).then(response => {
-      if (response.ok) caches.open(VERSION).then(cache => cache.put(new URL("./index.html", BASE).href, response.clone()));
+      if (response.ok) caches.open(VERSION).then(cache => cache.put(request, response.clone()));
       return response;
-    }).catch(async () => (await caches.match(request)) || (await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
+    }).catch(async () => (await caches.match(request)) || (url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
     return;
   }
   if (SHELL.includes(request.url) || /\.(?:css|js|svg|json)$/.test(url.pathname)) {
