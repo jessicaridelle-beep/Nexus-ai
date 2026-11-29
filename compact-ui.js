@@ -16,7 +16,7 @@ const inner=node("div","compact-more-items");more.append(inner);
 const heading=side.querySelector(".history-heading");side.insertBefore(primary,heading||history);side.insertBefore(more,heading||history);
 function tidy(el,kind){if(!el)return;for(const child of [...el.childNodes])if(child.nodeType===3&&child.textContent.trim()){const cleaned=child.textContent.replace(/^[^\p{L}\p{N}]+/u,"");if(cleaned.trim())child.textContent=cleaned;else child.remove()}el.prepend(icon(kind));el.classList.add("compact-link");}
 const nav=[...side.querySelectorAll(".side-link")];
-const main=[[$("projectsOpen"),"folder"],[nav.find(b=>b.dataset.studio==="image"),"image"],[$("developerWorkspaceOpen"),"code"],[$("pluginsOpen"),"grid"]];
+const main=[[nav.find(b=>b.dataset.studio==="dashboard"),"grid"],[$("projectsOpen"),"folder"],[nav.find(b=>b.dataset.studio==="image"),"image"],[$("developerWorkspaceOpen"),"code"],[$("pluginsOpen"),"grid"]];
 for(const [el,k] of main){if(el){tidy(el,k);primary.append(el)}}
 function proxy(label,kind,target,parent){if(!target)return;const b=node("button","side-link compact-link");b.type="button";b.append(icon(kind),document.createTextNode(label));b.onclick=()=>{side.classList.remove("open");target.click()};parent.append(b);return b}
 proxy("Canvas","box",$("canvasOpen"),primary);proxy("Settings","settings",$("settingsOpen"),primary);
@@ -33,7 +33,14 @@ history.addEventListener("click",e=>{if(e.target.closest(".history-open"))side.c
 const st=node("style");st.textContent=`
 body.orivane-compact{--compact-side:#171717;--compact-hover:#292929;--compact-border:#333;--compact-main:#212121;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 body.orivane-compact.light{--compact-side:#f8f8f8;--compact-hover:#e9e9e9;--compact-border:#ddd;--compact-main:#fff}
-.orivane-compact .ambient{display:none!important}
+.orivane-compact .ambient,.orivane-compact .orivane-ambient{display:none!important}
+#dashboardParking[hidden]{display:none!important}
+#orivaneDashboardMount{display:grid;gap:12px;min-width:0}
+#orivaneDashboardMount .orivane-dashboard,#orivaneDashboardMount .early-access-banner{width:100%;margin:0;box-shadow:none;border-radius:8px;min-width:0}
+#orivaneDashboardMount .orivane-widget-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.orivane-compact .chat-toolbar{margin:0 0 8px;justify-content:flex-end}
+.orivane-compact .chat-toolbar button{background:transparent;border:0;box-shadow:none;min-height:34px;padding:7px 8px}
+.orivane-compact .main .early-access-banner,.orivane-compact .main #orivaneDashboard{display:none!important}
 .orivane-compact .sidebar{width:274px;padding:17px 12px 0;background:var(--compact-side);border-color:var(--compact-border);backdrop-filter:none;box-shadow:none;gap:2px;overflow:auto;scrollbar-width:thin}
 .orivane-compact .main{margin-left:274px}
 .orivane-compact .sidebar .brand{padding:10px 8px;letter-spacing:-.7px;font:700 23px system-ui;color:var(--text);gap:8px}
