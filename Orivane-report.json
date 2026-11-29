@@ -1,14 +1,18 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-11-29T15:53:46.584Z",
-  "commit": "d7ee2dd3987dd89b95621d04a1856ca81059d78b",
+  "generatedAt": "2026-11-29T15:57:33.504Z",
+  "commit": "71a7beba5c728f6f69dcbfe0c93107588059c315",
   "codeChecks": {
-    "passed": 37,
+    "passed": 38,
     "failed": 0,
     "checks": [
       {
         "name": "JavaScript syntax: canvas.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: compact-ui.js",
         "status": "pass"
       },
       {
