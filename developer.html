@@ -33,7 +33,34 @@ $('backup').onclick=()=>download('orivane-project.json',JSON.stringify(state,nul
 $('restore').onclick=()=>$('restoreFile').click();
 $('restoreFile').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>8000000)throw Error('Project too large');const v=JSON.parse(await f.text());if(!valid(v))throw Error('Invalid project format');if(!confirm('Replace the current workspace? Export a backup first if needed.'))return;state=v;selected=v.objects[0]?.id;openFile(Object.keys(v.files)[0]);renderObjects();save();status('Project imported')}catch(err){status(err.message)}finally{e.target.value=''}};
 function appendLog(t){const c=$('console');c.textContent=(c.textContent+'\n'+t).slice(-18000);c.scrollTop=c.scrollHeight}
-$('run').onclick=()=>{save();runToken=crypto.randomUUID?.()||String(Math.random());$('console').textContent='Starting isolated preview…';const js=state.files['main.js']||'',css=state.files['style.css']||'',html=state.files['index.html']||'<p>No index.html file</p>';const enc=s=>JSON.stringify(s).replace(/</g,'\\u003c');const boot="const token="+enc(runToken)+"; const send=(kind,args)=>parent.postMessage({token,kind,text:args.map(a=>{try{return typeof a==='string'?a:JSON.stringify(a)}catch{return String(a)}}).join(' ').slice(0,4000)},'*'); for(const k of ['log','warn','error']){console[k]=(...a)=>send(k,a)};addEventListener('error',e=>send('error',[e.message]));addEventListener('unhandledrejection',e=>send('error',[String(e.reason)]));const style=document.createElement('style');style.textContent="+enc(css)+";document.head.append(style);document.body.innerHTML="+enc(html)+";const script=document.createElement('script');script.textContent="+enc(js)+";document.body.append(script);send('ready',['Preview loaded']);";$('preview').srcdoc='<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; form-action \'none\'; base-uri \'none\'"><body><scr'+'ipt>'+boot+'</scr'+'ipt>';status('Preview running in sandbox')};
+function orivaneProjectDocument(files,token){
+ const entry=files.has("index.html")?"index.html":[...files.keys()].find(p=>/\.html?$/i.test(p));
+ if(!entry)throw Error("No HTML entry file found.");
+ const base=new URL(entry,"https://orivane-preview.invalid/");
+ const lookup=raw=>{try{const u=new URL(raw,base);if(u.origin!==base.origin||u.search)return null;return decodeURIComponent(u.pathname.slice(1));}catch{return null;}};
+ const doc=new DOMParser().parseFromString(files.get(entry),"text/html");
+ doc.querySelectorAll("base,meta[http-equiv],iframe,frame,object,embed").forEach(n=>n.remove());
+ for(const node of doc.querySelectorAll("link[rel~='stylesheet'][href]")){
+  const p=lookup(node.getAttribute("href"));
+  if(!p||!files.has(p))throw Error("Missing or external stylesheet: "+node.getAttribute("href"));
+  const style=doc.createElement("style");style.textContent=files.get(p).replace(/<\/style/gi,"<\\/style");node.replaceWith(style);
+ }
+ for(const node of doc.querySelectorAll("script[src]")){
+  const p=lookup(node.getAttribute("src"));
+  if(!p||!files.has(p))throw Error("Missing or external script: "+node.getAttribute("src"));
+  if(node.type==="module")throw Error("Module imports are not supported in this preview yet.");
+  node.removeAttribute("src");node.removeAttribute("integrity");node.removeAttribute("crossorigin");
+  node.textContent=files.get(p).replace(/<\/script/gi,"<\\/script");
+ }
+ if(!doc.querySelector("style,link[rel~='stylesheet']")&&files.has("style.css")){const style=doc.createElement("style");style.textContent=files.get("style.css").replace(/<\/style/gi,"<\\/style");doc.head.append(style);}
+ if(!doc.querySelector("script")){const name=files.has("main.js")?"main.js":files.has("script.js")?"script.js":null;if(name){const script=doc.createElement("script");script.textContent=files.get(name).replace(/<\/script/gi,"<\\/script");doc.body.append(script);}}
+ const boot=doc.createElement("script");boot.textContent="const token="+JSON.stringify(token)+"; const send=(kind,args)=>parent.postMessage({token,kind,text:args.map(a=>{try{return typeof a==='string'?a:JSON.stringify(a)}catch{return String(a)}}).join(' ').slice(0,4000)},'*');for(const k of ['log','warn','error'])console[k]=(...a)=>send(k,a);addEventListener('error',e=>send('error',[e.message]));addEventListener('unhandledrejection',e=>send('error',[String(e.reason)]));addEventListener('load',()=>send('ready',['Preview loaded']));";doc.head.prepend(boot);
+ const csp=doc.createElement("meta");csp.httpEquiv="Content-Security-Policy";csp.content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'";
+ doc.head.prepend(csp);
+ return "<!doctype html>\n"+doc.documentElement.outerHTML;
+}
+
+$('run').onclick=()=>{try{save();runToken=crypto.randomUUID?.()||String(Math.random());$('console').textContent='Starting isolated preview…';$('preview').srcdoc=orivaneProjectDocument(new Map(Object.entries(state.files)),runToken);status('Preview running in sandbox')}catch(e){runToken='';$('preview').srcdoc='';$('console').textContent=e.message;status('Preview could not start')}};
 $('stop').onclick=()=>{runToken='';$('preview').srcdoc='';status('Preview stopped');appendLog('Stopped')};
 window.addEventListener('message',e=>{if(e.source!==$('preview').contentWindow||!runToken||e.data?.token!==runToken)return;if(typeof e.data.text==='string')appendLog(String(e.data.kind)+': '+e.data.text)});
 function setMode(m){mode=m;playing=false;keys.clear();$('play').textContent='▶ Play';document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.mode===m)));$('codePane').hidden=m!=='code';$('codeTools').classList.toggle('hidden',m!=='code');$('scenePane').classList.toggle('hidden',m==='code');$('sceneTools').classList.toggle('hidden',m==='code');$('sceneTitle').textContent=m==='models'?'Model studio':'Scene engine';$('play').hidden=m==='models';$('sceneNote').textContent=m==='models'?'Shape, rotate, scale and color objects, then export the scene as OBJ geometry.':'Play tests a simple movable avatar, gravity and floor collision. The scene is shared with Model studio.';status(m==='code'?'Code workspace':'Shared 3D scene ready');if(m!=='code')renderObjects()}
