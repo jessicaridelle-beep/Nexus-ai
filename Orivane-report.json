@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-03T16:49:30.056Z",
-  "commit": "566b579169bde9c0e7ac631e4ad763ada6301b34",
+  "generatedAt": "2026-12-03T16:53:08.829Z",
+  "commit": "a873526c8ef95c666ed12a70c3e43ee86c755897",
   "codeChecks": {
-    "passed": 42,
+    "passed": 44,
     "failed": 0,
     "checks": [
       {
@@ -108,6 +108,14 @@
         "status": "pass"
       },
       {
+        "name": "GIF patch preserves the shared rich renderer",
+        "status": "pass"
+      },
+      {
+        "name": "Legacy action blocks are normalized and invalid actions rejected",
+        "status": "pass"
+      },
+      {
         "name": "Workspace assistant identifies Studio without guessing permissions",
         "status": "pass"
       },
@@ -179,8 +187,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 5,
-    "failed": 4,
+    "passed": 10,
+    "failed": 1,
     "skipped": 1,
     "checks": [
       {
@@ -188,16 +196,20 @@
         "status": "pass"
       },
       {
+        "name": "Browser: legacy action protocol renders as a clickable Studio button",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: invalid action protocol does not render a tool button",
+        "status": "pass"
+      },
+      {
         "name": "Browser: typed streamed reply renders bold, italics, and clickable link",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "bold_render"
+        "status": "pass"
       },
       {
         "name": "Browser: unfinished bold is repaired and reported",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "unfinished_bold_render"
+        "status": "pass"
       },
       {
         "name": "Browser: clarification card appears without refreshing and submits typed answer",
@@ -217,9 +229,7 @@
       },
       {
         "name": "Browser: inline code and file fences stay literal",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "inline_code_render"
+        "status": "pass"
       },
       {
         "name": "Browser: expandable answers, saved replies and follow-up drafts",
