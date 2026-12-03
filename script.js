@@ -145,7 +145,7 @@ function orivaneAgentCard(container,plan){
  const button=orivaneArtifactButton(developer?"Review in Developer":"Open tool",()=>{try{
  if(developer){OrivaneAgent.queue(plan);location.assign("./developer.html#agent");return;}
  if(plan.actions.length!==1)throw Error("Open one tool at a time.");
- const a=plan.actions[0],ids={dashboard:()=>window.orivaneOpenDashboard?.(),projects:"projectsOpen",gif:"gifStudioOpen",plugins:"pluginsOpen",canvas:"canvasOpen",settings:"settingsOpen",research:"researchMode",study:"studyMode",help:"orivaneSupportOpen"},studio={images:"image",memory:"memory",automation:"automation",operations:"operations"};let target;
+ const a=plan.actions[0],ids={dashboard:()=>window.orivaneOpenDashboard?.(),projects:"projectsOpen",gif:"gifStudioOpen",plugins:"pluginsOpen",canvas:"canvasOpen",settings:"settingsOpen",research:"researchMode",study:"studyMode",help:"orivaneSupportOpen"},studio={images:"image",memory:"memory",automation:"automation",operations:"operations",video:"video"};let target;
  if(typeof ids[a.view]==="function"){ids[a.view]();return;}
  if(ids[a.view])target=document.getElementById(ids[a.view]);else if(studio[a.view])target=document.querySelector('[data-studio="'+studio[a.view]+'"]');
  if(!target)throw Error("That tool is not available in this browser.");target.click();status.textContent="Tool opened or requested; follow any setup shown.";

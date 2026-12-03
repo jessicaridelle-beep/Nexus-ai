@@ -9,6 +9,7 @@
   ["image","▧","Image Studio","Generate original images from prompts",true],
   ["memory","✧","Long-term Memory","Save useful facts for future chats"],
   ["code","⌘","Code Studio","Write, inspect and improve code"],
+  ["video","▣","ORIVANE Studio","Edit videos, effects, audio and keyframes"],
   ["automation","⚡","Automation Studio","Organise repeatable tasks and checklists"],
   ["operations","◎","Operation Studio","Create missions, assign steps and track progress"]
  ];
@@ -45,6 +46,7 @@
   if(id==="image")return imageStudio();
   if(id==="memory")return memoryStudio();
   if(id==="code")return codeStudio();
+  if(id==="video")return videoStudio();
   if(id==="automation")return automationStudio();
   if(id==="operations")return operationStudio();
  }
@@ -65,6 +67,16 @@
   body.addEventListener("scroll",updateScrollArrows,{passive:true});
   requestAnimationFrame(updateScrollArrows);
 
+ }
+ function videoStudio(){
+  const url="https://orivane-studio.vividthyme65.chatgpt.site/";
+  body.append(section("VIDEO WORKSPACE","ORIVANE Studio","Open your existing video editor for timelines, effects, audio and exports. Editing projects remain in Studio's own storage."));
+  const row=el("div","studio-form-row"),link=el("a","studio-button studio-primary","Open video editor ↗");
+  link.href=url;link.target="_blank";link.rel="noopener noreferrer";row.append(link);
+  const inline=action("Open inside ORIVANE",()=>{
+   const frame=el("iframe","");frame.title="ORIVANE Studio video editor";frame.src=url;frame.setAttribute("allowfullscreen","");frame.referrerPolicy="no-referrer";frame.style.cssText="width:100%;height:70vh;min-height:320px;border:0;border-radius:12px;background:#11111a";body.append(frame);inline.disabled=true;
+  });row.append(inline);body.append(row);
+  body.append(el("p","studio-note","If the embedded editor is blocked or cannot access saved projects, use Open video editor. AI editing is managed separately by Studio; this connection does not transfer your private media or AI credentials."));
  }
  function imageStudio(){
   const intro=section("CREATIVE WORKSPACE","Turn a prompt into an image","Describe a safe, non-explicit scene. Images are generated using ORIVANE's connected image model.");body.append(intro);
