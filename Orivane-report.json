@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-03T17:08:31.783Z",
-  "commit": "959115b42f956ed087be2593d3650d74d5355105",
+  "generatedAt": "2026-12-03T17:22:45.277Z",
+  "commit": "2e85fa7987848ac9b4eababdee19fdc681763993",
   "codeChecks": {
-    "passed": 45,
+    "passed": 46,
     "failed": 0,
     "checks": [
       {
@@ -81,6 +81,10 @@
       },
       {
         "name": "JavaScript syntax: studio-bridge.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: studio-stream.js",
         "status": "pass"
       },
       {
