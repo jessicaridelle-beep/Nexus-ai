@@ -1,3 +1,4 @@
+import { collectNexus } from './studio-stream.js';
 const studioOrigin='https://orivane-studio.vividthyme65.chatgpt.site';
 const api='https://nexus-ai-api.jessicaridelle.workers.dev';
 const allowedModes=new Set(['fast','thinking','pro']);
@@ -18,10 +19,11 @@ window.addEventListener('message',async event=>{
   pending={token,controller};last=Date.now();
   try{
     const response=await fetch(api,{method:'POST',credentials:'include',redirect:'error',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({mode,messages:messages.map(({role,content})=>({role,content})),attachments,stream:false,localTemperature:.18,localMaxTokens:4500}),
-      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(33_000)])});
-    const result=await response.json();
-    reply(response.status,{reply:result.reply,model:result.model,code:result.code});
+      body:JSON.stringify({mode,messages:messages.map(({role,content})=>({role,content})),attachments,stream:body.stream===true,richChat:body.stream===true,localTemperature:.18,localMaxTokens:mode==='fast'?1800:3000}),
+      signal:AbortSignal.any([controller.signal,AbortSignal.timeout(39_000)])});
+    const result=await collectNexus(response,stage=>parent.postMessage({type:'orivane-studio-progress',token,stage},studioOrigin));
+    const {reply:text,model,code}=result.body;
+    reply(result.status,{reply:text,model,code});
   }catch{reply(502,{});}
   finally{pending=null;}
 });
