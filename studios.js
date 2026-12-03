@@ -70,7 +70,7 @@
  }
  function videoStudio(){
   const url="https://orivane-studio.vividthyme65.chatgpt.site/";
-  body.append(section("VIDEO WORKSPACE","ORIVANE Studio","Open your existing video editor for timelines, effects, audio and exports. Editing projects remain in Studio's own storage."));
+  body.append(section("VIDEO WORKSPACE","ORIVANE Studio","Open your existing video editor for timelines, effects, audio and exports. Editing projects remain in Studio's own storage. The hosted editor may require ChatGPT sign-in; ORIVANE owner access is not required for this launcher."));
   const row=el("div","studio-form-row"),link=el("a","studio-button studio-primary","Open video editor ↗");
   link.href=url;link.target="_blank";link.rel="noopener noreferrer";row.append(link);
   const inline=action("Open inside ORIVANE",()=>{

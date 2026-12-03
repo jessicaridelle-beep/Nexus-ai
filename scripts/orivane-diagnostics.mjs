@@ -45,6 +45,20 @@ function extract(source,start,end){
   const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
   assert.ok(a>=0&&b>a);return source.slice(a,b);
 }
+check("Workspace assistant identifies Studio without guessing permissions",()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(fs.readFileSync("agent-tools.js","utf8"),ctx);
+ const a=ctx.OrivaneAgent;
+ for(const question of ["Can you find the editing app?","Open ORIVANE Studio","Where is the video editor?"]){
+   const answer=a.studioReply(question);
+   assert.ok(answer.includes("ORIVANE Studio"));
+   assert.equal(a.parseReply(answer).plans[0].actions[0].view,"video");
+ }
+ assert.ok(a.studioReply("Where is the modeling studio?").includes("not installed yet"));
+ assert.equal(a.studioReply("Build a video editor"),null);
+ assert.equal(a.studioReply("Fix the video editor"),null);
+ assert.equal(a.studioReply("Hello"),null);
+});
 check("Reply watchdog catches known empty and error replies",()=>{
   const ctx=vm.createContext({});
   vm.runInContext(extract(worker,"function orivaneUnclosedBold(","function orivaneDiagnosticToken("),ctx);

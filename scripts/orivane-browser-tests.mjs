@@ -65,6 +65,19 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ await check("Browser: Studio discovery and launcher work without owner access or model calls",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  const row=await send(page,"Can you find the editing app?");
+  assert.ok((await body(row)).includes("ORIVANE Studio"));
+  assert.equal(count(),0);
+  await row.getByRole("button",{name:"Open tool",exact:true}).click();
+  await page.locator("#orivaneStudios").waitFor({state:"visible"});
+  const link=page.getByRole("link",{name:"Open video editor",exact:false});
+  assert.equal(await link.getAttribute("href"),"https://orivane-studio.vividthyme65.chatgpt.site/");
+  await page.getByRole("button",{name:"Close workspace",exact:true}).click();
+  const model=await send(page,"Where is the modeling studio?");
+  assert.ok((await body(model)).includes("not installed yet"));
+  assert.equal(count(),0);
+ }));
  await check("Browser: typed streamed reply renders bold, italics, and clickable link",()=>withPage(local,()=>sse("**Bold** and *italic*. [Example](https://example.com/)"),async page=>{
   const row=await send(page,"Formatting test");
   stage="bold_render";assert.equal(await row.locator(".assistant-message-content strong").innerText(),"Bold");
