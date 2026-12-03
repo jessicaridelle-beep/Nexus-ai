@@ -76,7 +76,7 @@
   const inline=action("Open inside ORIVANE",()=>{
    const frame=el("iframe","");frame.title="ORIVANE Studio video editor";frame.src=url;frame.setAttribute("allowfullscreen","");frame.referrerPolicy="no-referrer";frame.style.cssText="width:100%;height:70vh;min-height:320px;border:0;border-radius:12px;background:#11111a";body.append(frame);inline.disabled=true;
   });row.append(inline);body.append(row);
-  body.append(el("p","studio-note","If the embedded editor is blocked or cannot access saved projects, use Open video editor. AI editing is managed separately by Studio; this connection does not transfer your private media or AI credentials."));
+  body.append(el("p","studio-note","If the embedded editor is blocked or cannot access saved projects, use Open video editor. Studio can use the ORIVANE chat provider with your approval. Opening Studio does not transfer your private media or AI credentials."));
  }
  function imageStudio(){
   const intro=section("CREATIVE WORKSPACE","Turn a prompt into an image","Describe a safe, non-explicit scene. Images are generated using ORIVANE's connected image model.");body.append(intro);
