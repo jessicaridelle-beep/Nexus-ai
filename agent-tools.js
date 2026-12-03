@@ -26,7 +26,25 @@ case "update_object":if(!identifier(a.name))throw Error("Object name required");
 case "keyframe":if(!identifier(a.name)||!finite(a.t,0,10))throw Error("Invalid keyframe");const p=props(a.props||{});if(Object.keys(p).some(k=>!pose.includes(k)))throw Error("Keyframes use transforms only");return {op:a.op,name:a.name,t:Math.round(a.t*10)/10,props:p};
 default:throw Error("Unknown operation: "+a.op);
 }})};}
-function parseReply(raw){const lines=String(raw).replace(/\r\n?/g,"\n").split("\n"),files=new Map(),plans=[];let incomplete=false,invalid=false;for(let i=0;i<lines.length;i++){let m=lines[i].match(/^\s*\x60{3}(?:file:([A-Za-z0-9._/-]+)|([\w+-]*))\s*$/);if(!m)continue;let lang=(m[2]||"").toLowerCase(),path=m[1];if(!path&&lang!=="orivane-actions"&&i>0){const prev=lines[i-1].trim().replace(/^\s*#{1,6}\s+/,"").replace(/^FILE:\s*/i,"").replace(/^[*\x60]+|[*\x60]+$/g,"");if(safePath(prev)&&/\.(html?|css|js|mjs|py|java|lua|cs|cpp|json|txt|md|svg)$/i.test(prev))path=prev;}
+function normalizeActionReply(raw){
+ const lines=String(raw||"").replace(/\r\n?/g,"\n").split("\n"),out=[];
+ let fenced=false;
+ const tick=String.fromCharCode(96,96,96);
+ for(let i=0;i<lines.length;i++){
+  const line=lines[i];
+  if(/^\s*\x60{3}/.test(line)){fenced=!fenced;out.push(line);continue;}
+  if(!fenced&&/^\s*\[ORIVANE_ACTIONS\]/i.test(line)){
+   let block=line.trim();
+   while(!/\[\/ORIVANE_ACTIONS\]\s*$/i.test(block)&&i+1<lines.length&&block.length<=16000&&!/^\s*$/.test(lines[i+1]))block+="\n"+lines[++i];
+   const m=block.match(/^\[ORIVANE_ACTIONS\]\s*([\s\S]*?)\s*\[\/ORIVANE_ACTIONS\]$/i);
+   if(m&&m[1].length<=16000){try{const plan=validate(JSON.parse(m[1]));out.push("",tick+"orivane-actions",JSON.stringify(plan),tick,"");continue;}catch{}}
+   out.push("An invalid workspace action was omitted. Please ask ORIVANE to try again.");continue;
+  }
+  out.push(line);
+ }
+ return out.join("\n");
+}
+function parseReply(raw){const lines=normalizeActionReply(raw).split("\n"),files=new Map(),plans=[];let incomplete=false,invalid=false;for(let i=0;i<lines.length;i++){let m=lines[i].match(/^\s*\x60{3}(?:file:([A-Za-z0-9._/-]+)|([\w+-]*))\s*$/);if(!m)continue;let lang=(m[2]||"").toLowerCase(),path=m[1];if(!path&&lang!=="orivane-actions"&&i>0){const prev=lines[i-1].trim().replace(/^\s*#{1,6}\s+/,"").replace(/^FILE:\s*/i,"").replace(/^[*\x60]+|[*\x60]+$/g,"");if(safePath(prev)&&/\.(html?|css|js|mjs|py|java|lua|cs|cpp|json|txt|md|svg)$/i.test(prev))path=prev;}
 let parts=[];while(++i<lines.length&&!/^\s*\x60{3}\s*$/.test(lines[i]))parts.push(lines[i]);if(i>=lines.length){incomplete=true;break;}let content=parts.join("\n");if(lang==="orivane-actions"){try{plans.push(validate(JSON.parse(content)))}catch{invalid=true;}continue;}if(path){if(!safePath(path)||files.has(path)){invalid=true;continue;}files.set(path,content);}}
 return {files,plans,incomplete,invalid};}
 function apply(project,raw){const plan=validate(raw),next=JSON.parse(JSON.stringify(project));if(!plain(next.files)||!Array.isArray(next.objects))throw Error("Invalid workspace");let view=null,changed=0,exportScene=false;for(const a of plan.actions){if(a.op==="open"){view=a.view;continue;}if(a.op==="export_scene"){exportScene=true;continue;}if(a.op==="write_file"){Object.defineProperty(next.files,a.path,{value:a.content,enumerable:true,writable:true,configurable:true});changed++;continue;}if(a.op==="add_object"||a.op==="add_mesh"){if(next.objects.length>=200||next.objects.some(o=>o.name===a.name))throw Error("Object name exists or scene is full");const id=Math.max(0,...next.objects.map(o=>o.id))+1;next.objects.push({id,name:a.name,type:a.op==="add_mesh"?"mesh":a.type,...(a.op==="add_mesh"?{mesh:a.mesh}:{}),x:0,y:.5,z:0,sx:1,sy:1,sz:1,rx:0,rot:0,rz:0,taper:0,twist:0,color:"#8aa2c1",effect:"matte",strength:.55,keys:[],...a.props});changed++;continue;}
@@ -40,15 +58,15 @@ const studioCapability="ORIVANE Studio is the existing video editor for timeline
 function studioReply(input){
  const q=String(input||"").normalize("NFKC").toLowerCase().trim().replace(/[’‘]/g,"'");
  if(q.length>220||/\b(?:code|build|create|implement|integrate|replace|delete|fix|debug|compare|vs|versus|tutorial|how to edit|edit my|apply|export my)\b/i.test(q))return null;
- const video=/\borivane\s+studio\b|\b(?:video|editing|video editing|montage|montage vidéo)\s+(?:app|studio|editor|tool|tools|application)\b|\b(?:video editor|video editing|editing app|editing studio|studio vidéo|montage vidéo)\b/i.test(q);
+ const video=/\bdp[-\s]+editing\s+(?:tools?|app|studio)\b|\borivane\s+studio\b|\b(?:video|editing|video editing|montage|montage vidéo)\s+(?:app|studio|editor|tool|tools|application)\b|\b(?:video editor|video editing|editing app|editing studio|studio vidéo|montage vidéo)\b/i.test(q);
  const model=/\b(?:modeling|modelling|3d modeling|3d modelling|modélisation)\s+(?:studio|app|editor|3d)\b|\b(?:orivane 3d|3d studio|studio de modélisation)\b/i.test(q);
  if(video&&model)return null;
- const ask=/\b(?:open|launch|find|where|access|unlock|available|have|know|show|locate|what is|what's|can you|do you|is there|permission|permissions|ou|où|ouvre|ouvrir|trouver|accès|acces|disponible)\b/i.test(q)||/^(?:orivane studio|video editor|editing app|modeling studio|modelling studio|orivane 3d)[?!. ]*$/.test(q);
+ const ask=/\b(?:open|launch|find|where|access|unlock|available|have|know|show|locate|what is|what's|can you|do you|is there|permission|permissions|unlocked|ou|où|ouvre|ouvrir|trouver|accès|acces|disponible)\b/i.test(q)||/^(?:orivane studio|video editor|editing app|modeling studio|modelling studio|orivane 3d)[?!. ]*$/.test(q);
  if(!ask||(!video&&!model))return null;
  const french=/\b(?:ouvre|ouvrir|trouver|où|accès|acces|montage|modélisation|disponible)\b/i.test(q);
  if(model)return french?"Le studio de modélisation existant est disponible dans Developer. ORIVANE 3D, son remplaçant, n'est pas encore installé.":"The existing Modeling Studio is available in Developer. Its replacement, ORIVANE 3D, is not installed yet.";
  const message=french?"ORIVANE Studio est le studio de montage vidéo. Aucun rôle propriétaire n'est nécessaire pour ouvrir son raccourci; le site hébergé peut demander une connexion ChatGPT. Le contrôle direct des montages par l'IA n'est pas encore connecté.":"ORIVANE Studio is the video editor, separate from Developer and Modeling Studio. You don't need an owner role to open its workspace launcher. The hosted editor may require ChatGPT sign-in. Direct AI editing is not connected yet.";
  return message+"\n\n"+String.fromCharCode(96,96,96)+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view:"video"}]})+"\n"+String.fromCharCode(96,96,96);
 }
-root.OrivaneAgent={studioReply,studioCapability,validate,parseReply,apply,queue,take,instruction,views,safePath};
+root.OrivaneAgent={normalizeActionReply,studioReply,studioCapability,validate,parseReply,apply,queue,take,instruction,views,safePath};
 })(globalThis);

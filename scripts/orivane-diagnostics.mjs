@@ -45,6 +45,21 @@ function extract(source,start,end){
   const a=source.indexOf(start),b=source.indexOf(end,a+start.length);
   assert.ok(a>=0&&b>a);return source.slice(a,b);
 }
+check("GIF patch preserves the shared rich renderer",()=>{
+ const source=fs.readFileSync("gif-accessibility.js","utf8");
+ assert.ok(source.includes("const richRender=window.renderMessageText"));
+ assert.ok(source.includes("if(!match)return richRender(container,text)"));
+});
+check("Legacy action blocks are normalized and invalid actions rejected",()=>{
+ const ctx=vm.createContext({});
+ vm.runInContext(fs.readFileSync("agent-tools.js","utf8"),ctx);
+ const a=ctx.OrivaneAgent;
+ const sample='[ORIVANE_ACTIONS]{"actions":[{"op":"open","view":"video"}]}[/ORIVANE_ACTIONS]';
+ assert.equal(a.parseReply(sample).plans[0].actions[0].view,"video");
+ assert.equal(a.parseReply(sample.replace('"video"','"admin"')).plans.length,0);
+ assert.equal(a.parseReply("\x60\x60\x60text\n"+sample+"\n\x60\x60\x60").plans.length,0);
+ assert.ok(a.studioReply("Are the DP-editing tools unlocked?").includes("ORIVANE Studio"));
+});
 check("Workspace assistant identifies Studio without guessing permissions",()=>{
  const ctx=vm.createContext({});
  vm.runInContext(fs.readFileSync("agent-tools.js","utf8"),ctx);

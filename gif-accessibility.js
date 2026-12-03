@@ -19,14 +19,17 @@
   }catch{}
   return null;
  }
+ const richRender=window.renderMessageText;
  window.renderMessageText=function(container,text){
   const raw=String(text),urls=(raw.match(/https?:\/\/[^\s<>"']+/g)||[]).map(cleanUrl);
+  // Preserve code fences, explicit Markdown links, action protocols, and ordinary replies.
+  if(/\x60|\[[^\]\n]+\]\(|\[ORIVANE_(?:ACTIONS|CARD)\]/i.test(raw))return richRender(container,text);
   const match=urls.map(gifInfo).find(Boolean);
-  if(!match){container.textContent=raw;return;}
-  const source=match.source||match.url,at=urls.findIndex(u=>gifInfo(u)===match);
+  if(!match)return richRender(container,text);
+  const source=match.source||match.url;
   let remainder=raw;
   for(const u of urls){if(gifInfo(u)){remainder=remainder.replace(u,"");break;}}
-  if(remainder.trim())container.append(document.createTextNode(remainder.trim()+"\n"));
+  if(remainder.trim())richRender(container,remainder.trim());
   if(match.type==="image"){
    const img=document.createElement("img");img.className="chat-gif";img.src=match.url;img.alt="Shared animated GIF";img.loading="lazy";
    img.onerror=()=>{img.remove();const a=document.createElement("a");a.href=source;a.target="_blank";a.rel="noopener noreferrer";a.textContent="GIF couldn't load here — open it ↗";container.append(a);};

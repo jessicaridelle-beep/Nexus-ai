@@ -78,6 +78,19 @@ try{
   assert.ok((await body(model)).includes("not installed yet"));
   assert.equal(count(),0);
  }));
+ await check("Browser: legacy action protocol renders as a clickable Studio button",()=>withPage(local,()=>json('Try **Studio**.\n\n[ORIVANE_ACTIONS]{"actions":[{"op":"open","view":"video"}]}[/ORIVANE_ACTIONS]'),async page=>{
+  const row=await send(page,"Test workspace action rendering");
+  assert.equal(await row.locator(".assistant-message-content strong").first().innerText(),"Studio");
+  assert.ok(!(await body(row)).includes("ORIVANE_ACTIONS"));
+  await row.getByRole("button",{name:"Open tool",exact:true}).click();
+  await page.locator("#orivaneStudios").waitFor({state:"visible"});
+  assert.ok(await page.getByRole("link",{name:"Open video editor",exact:false}).isVisible());
+ }));
+ await check("Browser: invalid action protocol does not render a tool button",()=>withPage(local,()=>json('[ORIVANE_ACTIONS]{"actions":[{"op":"open","view":"admin"}]}[/ORIVANE_ACTIONS]'),async page=>{
+  const row=await send(page,"Test invalid workspace action");
+  assert.ok(!(await body(row)).includes("ORIVANE_ACTIONS"));
+  assert.equal(await row.getByRole("button",{name:"Open tool",exact:true}).count(),0);
+ }));
  await check("Browser: typed streamed reply renders bold, italics, and clickable link",()=>withPage(local,()=>sse("**Bold** and *italic*. [Example](https://example.com/)"),async page=>{
   const row=await send(page,"Formatting test");
   stage="bold_render";assert.equal(await row.locator(".assistant-message-content strong").innerText(),"Bold");
