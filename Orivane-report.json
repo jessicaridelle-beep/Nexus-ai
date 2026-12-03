@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-02T02:14:50.591Z",
-  "commit": "411e1771b37141bdf84d1449c3c06cc4d323a970",
+  "generatedAt": "2026-12-03T07:08:59.424Z",
+  "commit": "6a29fe0d47f001300c066c31e39cdf8c637376a8",
   "codeChecks": {
     "passed": 41,
     "failed": 0,
@@ -222,8 +222,8 @@
       {
         "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
         "status": "fail",
-        "code": "assertion_failed",
-        "stage": "reply_rendered"
+        "code": "timeout",
+        "stage": "wait_reply"
       }
     ]
   },
