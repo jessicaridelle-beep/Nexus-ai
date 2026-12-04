@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-03T17:22:45.277Z",
-  "commit": "2e85fa7987848ac9b4eababdee19fdc681763993",
+  "generatedAt": "2026-12-04T07:52:48.413Z",
+  "commit": "b480301fd080406ae44097e9012c8b97a3968c6a",
   "codeChecks": {
     "passed": 46,
     "failed": 0,
@@ -195,9 +195,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 10,
+    "passed": 11,
     "failed": 1,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: Studio discovery and launcher work without owner access or model calls",
@@ -246,9 +246,8 @@
         "stage": "reply_rendered"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
