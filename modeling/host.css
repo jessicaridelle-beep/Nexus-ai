@@ -1,0 +1,13 @@
+.orivane-3d-dialog{position:fixed;inset:0 auto auto 0;margin:0;padding:0;width:100%;height:100%;width:100dvw;height:100dvh;max-width:none;max-height:none;overflow:hidden;border:0;background:#191623;color:#f0ecfa}
+.orivane-3d-dialog[open]{display:flex;flex-direction:column}
+.orivane-3d-dialog::backdrop{background:#100d18f2}
+.orivane-3d-dialog iframe{display:block;width:100%;flex:1;min-height:0;border:0;background:#191623}
+.orivane-3d-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:45px;padding:4px 12px;border-bottom:1px solid #392e4e}
+.orivane-3d-controls,.orivane-3d-consent,.orivane-3d-action-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.orivane-3d-consent,.orivane-3d-help{font-size:12px;color:#c9bddc}
+.orivane-3d-help{padding:4px 12px;margin:0}
+.orivane-3d-button{padding:6px 12px;border-radius:8px;font-weight:650;color:#ede4ff;background:#38294f;border:1px solid #594476}
+.orivane-3d-button:hover{background:#483365}.orivane-3d-button:disabled{opacity:.55}
+.orivane-3d-card{display:grid;gap:8px;padding:12px;margin:12px 0;border:1px solid var(--line);border-radius:8px}
+.orivane-3d-card small{color:inherit}.orivane-3d-card ul{margin-block:0}
+@media(max-width:600px){.orivane-3d-header{align-items:flex-start;padding:5px 8px;flex-wrap:wrap}.orivane-3d-header strong{align-self:center}.orivane-3d-help{font-size:11px;padding:3px 8px}.orivane-3d-consent{font-size:11px}.orivane-3d-button{padding:6px 8px}}

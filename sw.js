@@ -1,11 +1,15 @@
-const VERSION = "orivane-shell-v68";
+const VERSION = "orivane-shell-v69";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
   new URL("./index.html", BASE).href,
+  new URL("./modeling/index.html?v=1", BASE).href,
+  new URL("./modeling/protocol.js?v=1", BASE).href,
+  new URL("./modeling/host.js?v=1", BASE).href,
+  new URL("./modeling/host.css?v=1", BASE).href,
   new URL("./developer.html", BASE).href,
-  new URL("./agent-tools.js?v=5", BASE).href,
-  new URL("./local-ai.js?v=1", BASE).href,
+  new URL("./agent-tools.js?v=6", BASE).href,
+  new URL("./local-ai.js?v=2", BASE).href,
   new URL("./local-ai-worker.js?v=1", BASE).href,
   new URL("./compact-ui.js?v=2", BASE).href,
   new URL("./style.css?v=48", BASE).href,
@@ -15,7 +19,7 @@ const SHELL = [
   new URL("./control-center.js?v=4", BASE).href,
   new URL("./canvas.js?v=2", BASE).href,
   new URL("./motion.js?v=2", BASE).href,
-  new URL("./script.js?v=82", BASE).href,
+  new URL("./script.js?v=83", BASE).href,
   new URL("./owner-panel.js?v=39", BASE).href,
   new URL("./feature-suite.js?v=3", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,
@@ -45,7 +49,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request,{cache:"no-cache"}).then(response => {
       if (response.ok) caches.open(VERSION).then(cache => cache.put(request, response.clone()));
       return response;
-    }).catch(async () => (await caches.match(request)) || (url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
+    }).catch(async () => (await caches.match(request)) || (url.pathname.endsWith("/modeling/index.html") ? await caches.match(new URL("./modeling/index.html?v=1", BASE).href) : url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
     return;
   }
   if (SHELL.includes(request.url) || /\.(?:css|js|svg|json)$/.test(url.pathname)) {

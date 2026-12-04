@@ -75,7 +75,10 @@ try{
   assert.equal(await link.getAttribute("href"),"https://orivane-studio.vividthyme65.chatgpt.site/");
   await page.getByRole("button",{name:"Close workspace",exact:true}).click();
   const model=await send(page,"Where is the modeling studio?");
-  assert.ok((await body(model)).includes("not installed yet"));
+  assert.ok((await body(model)).includes("3D Studio is installed"));
+  await model.getByRole("button",{name:"Open tool",exact:true}).click();
+  await page.getByRole("dialog",{name:"3D Studio"}).waitFor({state:"visible"});
+  await page.getByRole("button",{name:"Back to chat",exact:true}).click();
   assert.equal(count(),0);
  }));
  await check("Browser: legacy action protocol renders as a clickable Studio button",()=>withPage(local,()=>json('Try **Studio**.\n\n[ORIVANE_ACTIONS]{"actions":[{"op":"open","view":"video"}]}[/ORIVANE_ACTIONS]'),async page=>{

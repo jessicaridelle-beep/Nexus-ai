@@ -69,7 +69,7 @@ check("Workspace assistant identifies Studio without guessing permissions",()=>{
    assert.ok(answer.includes("ORIVANE Studio"));
    assert.equal(a.parseReply(answer).plans[0].actions[0].view,"video");
  }
- assert.ok(a.studioReply("Where is the modeling studio?").includes("not installed yet"));
+ assert.equal(a.parseReply(a.studioReply("Where is the modeling studio?")).plans[0].actions[0].view,"modeling");
  assert.equal(a.studioReply("Build a video editor"),null);
  assert.equal(a.studioReply("Fix the video editor"),null);
  assert.equal(a.studioReply("Hello"),null);
