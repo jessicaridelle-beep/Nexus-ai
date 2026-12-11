@@ -101,6 +101,28 @@ try{
   stage="link_render";assert.equal(await row.locator(".assistant-message-content a").getAttribute("href"),"https://example.com/");
   assert.ok(!(await body(row)).includes("**"));
  }));
+ await check("Browser: pasted GIF stays animated and sends one vision attachment",()=>withPage(local,(_,payload)=>{
+  assert.match(payload.image,/^data:image\/jpeg;base64,/);
+  assert.match(payload.messages.at(-1).content,/3 sampled frames/);
+  return json("The GIF changes colors.");
+ },async(page,count)=>{
+  const encoded="R0lGODlhEAAMAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEgAAACwAAAAAEAAMAAAIGQABCBxIsKDBgwgTKlzIsKHDhxAjSpwoMCAAIfkEARIAAQAsAAAAABAADACBAAD/AAAAAAAAAAAACBkAAQgcSLCgwYMIEypcyLChw4cQI0qcKDAgACH5BAESAAEALAAAAAAQAAwAgQD/AAAAAAAAAAAAAAgZAAEIHEiwoMGDCBMqXMiwocOHECNKnCgwIAA7";
+  const input=page.locator("#promptInput");
+  await input.evaluate((element,gif)=>{
+   const clipboard=new DataTransfer();
+   clipboard.items.add(new File([Uint8Array.from(atob(gif),char=>char.charCodeAt(0))],"colors.gif",{type:"image/gif"}));
+   element.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:clipboard}));
+  },encoded);
+  const preview=page.locator("#orivaneAttachmentTray img");
+  await preview.waitFor();
+  assert.equal(await preview.getAttribute("src"),"data:image/gif;base64,"+encoded);
+  assert.equal(count(),0);
+  const row=await send(page,"What changes in this GIF?");
+  assert.match(await body(row),/changes colors/);
+  assert.equal(count(),1);
+  assert.equal(await page.locator("#chatContent .user-message img").getAttribute("src"),"data:image/gif;base64,"+encoded);
+  assert.equal(await preview.count(),0);
+ }));
  await check("Browser: unfinished bold is repaired and reported",()=>withPage(local,()=>json("Here is **bold..."),async page=>{
   const row=await send(page,"Unfinished markup test");
   stage="unfinished_bold_render";assert.ok((await body(row)).includes("bold..."));assert.ok(!(await body(row)).includes("**"));assert.equal(await row.locator(".assistant-message-content strong").innerText(),"bold...");
