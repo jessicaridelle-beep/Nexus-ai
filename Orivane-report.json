@@ -1,11 +1,11 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-11T09:13:06.951Z",
-  "commit": "06d651f01151315aab6f2d46ea84f80cdaab3bc4",
+  "generatedAt": "2026-12-11T19:47:18.809Z",
+  "commit": "e5ccd7e6818d42c2e10f9f810197479b858e940a",
   "codeChecks": {
-    "passed": 51,
-    "failed": 0,
+    "passed": 49,
+    "failed": 2,
     "checks": [
       {
         "name": "JavaScript syntax: agent-tools.js",
@@ -165,11 +165,11 @@
       },
       {
         "name": "Chat links are clickable and unsafe schemes rejected",
-        "status": "pass"
+        "status": "fail"
       },
       {
         "name": "Streaming Markdown and readable copy formatting",
-        "status": "pass"
+        "status": "fail"
       },
       {
         "name": "Clarification card hides raw protocol and accepts empty choices",
@@ -215,9 +215,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 11,
+    "passed": 10,
     "failed": 1,
-    "skipped": 0,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: Studio discovery and launcher work without owner access or model calls",
@@ -266,8 +266,9 @@
         "stage": "reply_rendered"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
