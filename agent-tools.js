@@ -1,7 +1,7 @@
 /* ORIVANE Agent: validated, explicit local workspace actions, no arbitrary execution. */
 (function(root){
 "use strict";
-const views=["dashboard","projects","images","gif","plugins","canvas","settings","code","models","modeling","engine","native","memory","automation","operations","video","research","study","help"];
+const views=["dashboard","projects","images","gif","plugins","canvas","settings","code","models","modeling","engine","native","memory","automation","operations","video","voice","research","study","help"];
 const shapes=["cube","sphere","cylinder","cone","plane","torus","pyramid"];
 const effects=["matte","metal","glow","wireframe","glass"];
 const numeric=["x","y","z","rx","rot","rz","sx","sy","sz","taper","twist","strength"];
@@ -60,6 +60,8 @@ function studioReply(input){
  const q=String(input||"").normalize("NFKC").toLowerCase().trim().replace(/[’‘]/g,"'");
  if(q.length>220||/\b(?:code|build|create|implement|integrate|replace|delete|fix|debug|compare|vs|versus|tutorial|how to edit|edit my|apply|export my)\b/i.test(q))return null;
  const video=/\bdp[-\s]+editing\s+(?:tools?|app|studio)\b|\borivane\s+studio\b|\b(?:video|editing|video editing|montage|montage vidéo)\s+(?:app|studio|editor|tool|tools|application)\b|\b(?:video editor|video editing|editing app|editing studio|studio vidéo|montage vidéo)\b/i.test(q);
+ const voice=/\b(?:kio\s*voice|voice studio|audio studio)\b/i.test(q);
+ if(voice&&/\b(?:open|launch|find|where|show|access|what|available|ouvre|ouvrir|où)\b/i.test(q)||/^(?:kio voice|voice studio)[?!. ]*$/.test(q)){const fence=String.fromCharCode(96,96,96);return "KIO Voice 2.0 is part of ORIVANE. Create local neural speech, voice effects and WAV sound effects. Open it to choose a voice or generate audio.\n\n"+fence+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view:"voice"}]})+"\n"+fence;}
  const model=/\b(?:modeling|modelling|3d modeling|3d modelling|modélisation)\s+(?:studio|app|editor|3d)\b|\b(?:orivane 3d|3d studio|studio de modélisation)\b/i.test(q);
  if(video&&model)return null;
  const ask=/\b(?:open|launch|find|where|access|unlock|available|have|know|show|locate|what is|what's|can you|do you|is there|permission|permissions|unlocked|ou|où|ouvre|ouvrir|trouver|accès|acces|disponible)\b/i.test(q)||/^(?:orivane studio|video editor|editing app|modeling studio|modelling studio|orivane 3d)[?!. ]*$/.test(q);

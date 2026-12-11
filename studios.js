@@ -10,6 +10,7 @@
   ["memory","✧","Long-term Memory","Save useful facts for future chats"],
   ["code","⌘","Code Studio","Write, inspect and improve code"],
   ["video","▣","ORIVANE Studio","Edit videos, effects, audio and keyframes"],
+  ["voice","◉","KIO Voice","Natural speech, voice effects, recordings and sounds"],
   ["automation","⚡","Automation Studio","Organise repeatable tasks and checklists"],
   ["operations","◎","Operation Studio","Create missions, assign steps and track progress"]
  ];
@@ -47,6 +48,7 @@
   if(id==="memory")return memoryStudio();
   if(id==="code")return codeStudio();
   if(id==="video")return videoStudio();
+  if(id==="voice")return voiceStudio();
   if(id==="automation")return automationStudio();
   if(id==="operations")return operationStudio();
  }
@@ -67,6 +69,12 @@
   body.addEventListener("scroll",updateScrollArrows,{passive:true});
   requestAnimationFrame(updateScrollArrows);
 
+ }
+ function voiceStudio(){
+  body.append(section("AUDIO WORKSPACE","KIO Voice 2.0","Generate neural speech locally, record and transform audio, or create original sound effects. No ORIVANE cloud inference quota is used."));
+  const row=el("div","studio-form-row"),link=el("a","studio-button studio-primary","Open KIO Voice ↗");link.href="./voice/";link.target="_blank";link.rel="noopener";row.append(link);
+  const docs=el("a","studio-button","Developer SDK ↗");docs.href="./voice/api.html";docs.target="_blank";docs.rel="noopener";row.append(docs);body.append(row);
+  body.append(el("p","studio-note","First neural speech use downloads model files. Choose a voice in KIO and enable it for ORIVANE live chat. Export WAV for other apps or send it to Studio with your approval."));
  }
  function videoStudio(){
   const url="https://orivane-studio.vividthyme65.chatgpt.site/";

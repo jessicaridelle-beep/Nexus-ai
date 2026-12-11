@@ -157,7 +157,7 @@ function orivaneAgentCard(container,plan){
  const button=orivaneArtifactButton(developer?"Review in Developer":"Open tool",()=>{try{
  if(developer){OrivaneAgent.queue(plan);location.assign("./developer.html#agent");return;}
  if(plan.actions.length!==1)throw Error("Open one tool at a time.");
- const a=plan.actions[0],ids={dashboard:()=>window.orivaneOpenDashboard?.(),projects:"projectsOpen",gif:"gifStudioOpen",plugins:"pluginsOpen",canvas:"canvasOpen",settings:"settingsOpen",research:"researchMode",study:"studyMode",help:"orivaneSupportOpen"},studio={images:"image",memory:"memory",automation:"automation",operations:"operations",video:"video"};let target;
+ const a=plan.actions[0],ids={dashboard:()=>window.orivaneOpenDashboard?.(),projects:"projectsOpen",gif:"gifStudioOpen",plugins:"pluginsOpen",canvas:"canvasOpen",settings:"settingsOpen",research:"researchMode",study:"studyMode",help:"orivaneSupportOpen"},studio={images:"image",memory:"memory",automation:"automation",operations:"operations",video:"video",voice:"voice"};let target;
  if(a.view==="modeling"&&window.Orivane3DHost){window.Orivane3DHost.open();return;}if(a.view==="video"&&typeof window.orivaneOpenStudio==="function"){window.orivaneOpenStudio("video");return;}if(typeof ids[a.view]==="function"){ids[a.view]();return;}
  if(ids[a.view])target=document.getElementById(ids[a.view]);else if(studio[a.view])target=document.querySelector('[data-studio="'+studio[a.view]+'"]');
  if(!target)throw Error("That tool is not available in this browser.");target.click();status.textContent="Tool opened or requested; follow any setup shown.";
@@ -454,8 +454,28 @@ const voicePanel=document.getElementById("voiceMode"),voiceStatus=document.getEl
 function setVoiceStatus(message,state=""){voiceStatus.textContent=message;voiceOrb.classList.toggle("is-listening",state==="listening");voiceOrb.classList.toggle("is-speaking",state==="speaking");}
 function startVoiceListening(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){setVoiceStatus("Speech recognition isn't supported here. Try Chrome.");return;}if(!voiceModeActive||voiceListening)return;try{voiceRecognition=new SR();voiceRecognition.lang=navigator.language||"en-US";voiceRecognition.continuous=true;voiceRecognition.interimResults=true;voiceRecognition.maxAlternatives=1;voiceListening=true;voiceListenButton.textContent="■ Stop listening";setVoiceStatus("Listening… speak naturally.", "listening");voiceRecognition.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const phrase=e.results[i][0]?.transcript||"";if(e.results[i].isFinal)voiceFinalText+=(voiceFinalText?" ":"")+phrase.trim();else interim+=phrase;}voiceTranscript.textContent=(voiceFinalText+" "+interim).trim()||"Listening…";voiceSendButton.disabled=!voiceFinalText.trim();};voiceRecognition.onerror=e=>{voiceListening=false;voiceListenButton.textContent="🎙 Start listening";setVoiceStatus("Microphone issue: "+e.error+". Try starting again.");};voiceRecognition.onend=()=>{voiceListening=false;voiceListenButton.textContent="🎙 Start listening";if(voiceModeActive&&voiceStatus.textContent.startsWith("Listening"))setVoiceStatus("Paused. Send your message or start listening again.");};voiceRecognition.start();}catch{voiceListening=false;voiceListenButton.textContent="🎙 Start listening";setVoiceStatus("Couldn't start the microphone. Check browser permission.");}}
 function stopVoiceListening(){if(voiceRecognition){try{voiceRecognition.stop();}catch{}voiceRecognition=null;}voiceListening=false;voiceListenButton.textContent="🎙 Start listening";voiceOrb.classList.remove("is-listening");}
-function speakVoiceReply(text){return new Promise(resolve=>{if(!("speechSynthesis" in window)){resolve();return;}window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(text);utterance.lang=navigator.language||"en-US";utterance.rate=1.6;utterance.onstart=()=>setVoiceStatus("ORIVANE is speaking…","speaking");utterance.onend=()=>resolve();utterance.onerror=()=>resolve();window.speechSynthesis.speak(utterance);});}
-function closeVoiceMode(){voiceModeActive=false;stopVoiceListening();if("speechSynthesis"in window)window.speechSynthesis.cancel();voicePanel.hidden=true;setVoiceStatus("Voice mode closed.");}
+let kioSpeechAbort=null,kioAudio=null;
+function stopKioSpeech(){kioSpeechAbort?.abort();kioSpeechAbort=null;if(kioAudio){kioAudio.pause();URL.revokeObjectURL(kioAudio.src);kioAudio=null;}if("speechSynthesis"in window)window.speechSynthesis.cancel();}
+async function speakVoiceReply(text){
+ stopKioSpeech();const controller=new AbortController();kioSpeechAbort=controller;
+ try{
+  const kio=await import("./voice/engine.js");
+  if(controller.signal.aborted)return;
+  const prefs=kio.preferences(),value=String(text).replace(/```[\s\S]*?```/g,"[code example]").slice(0,2400);
+  if(prefs.enabled){
+   try{
+    setVoiceStatus("KIO generating local neural speech…");
+    const result=await kio.synthesize(value,{voice:prefs.voice,speed:prefs.speed,signal:controller.signal,onProgress:p=>{if(!controller.signal.aborted)setVoiceStatus("KIO · "+p.stage+(Number.isFinite(p.percent)?" "+p.percent+"%":""));}});
+    if(controller.signal.aborted||!voiceModeActive)return;
+    const url=URL.createObjectURL(result.blob),audio=new Audio(url);kioAudio=audio;
+    await new Promise((resolve,reject)=>{const finish=()=>{URL.revokeObjectURL(url);if(kioAudio===audio)kioAudio=null;controller.signal.removeEventListener("abort",finish);resolve();};controller.signal.addEventListener("abort",finish,{once:true});audio.onended=finish;audio.onerror=()=>{finish();};audio.play().then(()=>setVoiceStatus("KIO is speaking…","speaking"),err=>{URL.revokeObjectURL(url);if(kioAudio===audio)kioAudio=null;controller.signal.removeEventListener("abort",finish);reject(err);});});return;
+   }catch(error){if(controller.signal.aborted)return;setVoiceStatus("KIO unavailable · using device voice");}
+  }
+  if(!controller.signal.aborted)await kio.speakDevice(value,{speed:1.05,signal:controller.signal,onStart:()=>setVoiceStatus("ORIVANE is speaking…","speaking")});
+ }catch(error){if(!controller.signal.aborted)setVoiceStatus("Speech playback unavailable. Read the response in chat.");}
+ finally{if(kioSpeechAbort===controller)kioSpeechAbort=null;}
+}
+function closeVoiceMode(){voiceModeActive=false;stopVoiceListening();stopKioSpeech();voicePanel.hidden=true;setVoiceStatus("Voice mode closed.");}
 document.getElementById("voiceInput")?.addEventListener("click",()=>{voiceModeActive=true;voiceFinalText="";voiceTranscript.textContent="Your speech will appear here…";voiceSendButton.disabled=true;voicePanel.hidden=false;setVoiceStatus("Tap Start listening when you're ready.");});
 document.getElementById("voiceModeClose")?.addEventListener("click",closeVoiceMode);
 voiceListenButton?.addEventListener("click",()=>{if(voiceListening)stopVoiceListening();else startVoiceListening();});

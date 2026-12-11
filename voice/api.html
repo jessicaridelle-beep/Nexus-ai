@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KIO Voice SDK</title><link rel="stylesheet" href="./style.css?v=1"></head><body><header class="top"><a class="logo" href="./">KIO<span class="brandlight">VOICE</span></a><a href="../">ORIVANE ↗</a></header><main class="main" style="max-width:850px;margin:auto"><div class="hero"><div><div class="eyebrow">OPEN BROWSER SDK</div><h1>Build with KIO.</h1><p>Use local speech and original sounds in your own web apps.</p></div></div><article class="card"><h2>Text to speech</h2><p class="muted">Copy engine.js and neural-worker.js from the KIO voice folder into your own website’s kio/ folder, then import the browser module. The first generation downloads the open-weight model from Hugging Face; inference runs locally. No API key or ORIVANE account is needed. 28 English voices; input up to 2,400 characters.</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#10111b;padding:16px;border-radius:10px">import { synthesize, VOICES } from
+  "./kio/engine.js";
+
+const audio = await synthesize("Hello from KIO!", {
+  voice: "af_heart", speed: 1,
+  onProgress: console.log
+});
+// audio.blob is a WAV, audio.samples is float PCM.
+const url = URL.createObjectURL(audio.blob);
+const player = new Audio(url);
+await player.play(); // call from a user interaction</pre><p class="muted">The worker must be same-origin with the importing app. Host copies of engine.js and neural-worker.js together with your own app, or use the public KIO website to create and download WAV. Browser cross-origin worker security rules apply. This is not a hosted server API and does not change third-party assistants' native voices.</p><h2>Voice effects & SFX</h2><pre style="white-space:pre-wrap;overflow-wrap:anywhere;background:#10111b;padding:16px;border-radius:10px">import { renderSound, wavResult, processPCM } from
+  "https://jessicaridelle-beep.github.io/Nexus-ai/voice/audio.js";
+
+const { samples, sampleRate } = renderSound("whoosh", 1.4);
+const wav = wavResult(samples, sampleRate);
+const altered = processPCM(samples, sampleRate, "robot", .7);</pre><h2>Responsible use</h2><p class="muted">Use original synthetic voices and audio you have permission to record or transform. Label synthetic narration when appropriate. Do not use KIO for deceptive impersonation.</p><a href="./">Return to KIO Voice ↗</a></article></main></body></html>

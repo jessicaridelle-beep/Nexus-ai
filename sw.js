@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v70";
+const VERSION = "orivane-shell-v71";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -8,7 +8,7 @@ const SHELL = [
   new URL("./modeling/host.js?v=1", BASE).href,
   new URL("./modeling/host.css?v=1", BASE).href,
   new URL("./developer.html", BASE).href,
-  new URL("./agent-tools.js?v=6", BASE).href,
+  new URL("./agent-tools.js?v=7", BASE).href,
   new URL("./local-ai.js?v=2", BASE).href,
   new URL("./local-ai-worker.js?v=1", BASE).href,
   new URL("./compact-ui.js?v=2", BASE).href,
@@ -19,7 +19,7 @@ const SHELL = [
   new URL("./control-center.js?v=4", BASE).href,
   new URL("./canvas.js?v=2", BASE).href,
   new URL("./motion.js?v=2", BASE).href,
-  new URL("./script.js?v=84", BASE).href,
+  new URL("./script.js?v=85", BASE).href,
   new URL("./owner-panel.js?v=39", BASE).href,
   new URL("./feature-suite.js?v=3", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,
@@ -27,10 +27,17 @@ const SHELL = [
   new URL("./features.js?v=5", BASE).href,
   new URL("./workspace.js?v=25", BASE).href,
   new URL("./gif-picker.js?v=20", BASE).href,
-  new URL("./studios.js?v=46", BASE).href,
+  new URL("./studios.js?v=47", BASE).href,
   new URL("./install.js?v=1", BASE).href,
   new URL("./manifest.json", BASE).href,
-  new URL("./orivane-icon.svg", BASE).href
+  new URL("./orivane-icon.svg", BASE).href,
+  new URL("./voice/index.html", BASE).href,
+  new URL("./voice/app.js?v=1", BASE).href,
+  new URL("./voice/style.css?v=1", BASE).href,
+  new URL("./voice/engine.js", BASE).href,
+  new URL("./voice/neural-worker.js", BASE).href,
+  new URL("./voice/audio.js", BASE).href,
+  new URL("./voice/api.html", BASE).href
 ];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -49,7 +56,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request,{cache:"no-cache"}).then(response => {
       if (response.ok) caches.open(VERSION).then(cache => cache.put(request, response.clone()));
       return response;
-    }).catch(async () => (await caches.match(request)) || (url.pathname.endsWith("/modeling/index.html") ? await caches.match(new URL("./modeling/index.html?v=1", BASE).href) : url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
+    }).catch(async () => (await caches.match(request)) || (/\/voice\/(?:index\.html)?$/.test(url.pathname) ? await caches.match(new URL("./voice/index.html", BASE).href) : url.pathname.endsWith("/modeling/index.html") ? await caches.match(new URL("./modeling/index.html?v=1", BASE).href) : url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
     return;
   }
   if (SHELL.includes(request.url) || /\.(?:css|js|svg|json)$/.test(url.pathname)) {
