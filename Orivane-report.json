@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-11T20:18:45.481Z",
-  "commit": "a79624fd73ac85b7b9086ae6fb0b9b7caa6f816e",
+  "generatedAt": "2026-12-11T20:25:29.525Z",
+  "commit": "0fa12f1db8e8ebd9daa7e6bbc996ad696049da81",
   "codeChecks": {
     "passed": 54,
     "failed": 2,
@@ -235,7 +235,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 10,
+    "passed": 11,
     "failed": 1,
     "skipped": 1,
     "checks": [
@@ -253,6 +253,10 @@
       },
       {
         "name": "Browser: typed streamed reply renders bold, italics, and clickable link",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: pasted GIF stays animated and sends one vision attachment",
         "status": "pass"
       },
       {
