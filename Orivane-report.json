@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-11T20:25:29.525Z",
-  "commit": "0fa12f1db8e8ebd9daa7e6bbc996ad696049da81",
+  "generatedAt": "2026-12-11T20:28:34.221Z",
+  "commit": "9f7ca9f5b4c03b5382150858354b6ae35c42826f",
   "codeChecks": {
     "passed": 54,
     "failed": 2,
@@ -256,7 +256,7 @@
         "status": "pass"
       },
       {
-        "name": "Browser: pasted GIF stays animated and sends one vision attachment",
+        "name": "Browser: pasted and keyboard-inserted GIFs stay animated and send one vision attachment",
         "status": "pass"
       },
       {
