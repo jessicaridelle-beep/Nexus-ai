@@ -48,17 +48,24 @@ function orivaneZip(files){
 function orivaneImageLink(parent,url,label){let parsed;try{parsed=new URL(url);if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw Error();}catch{parent.append(document.createTextNode(label+" ("+url+")"));return;}
  const card=document.createElement("span");card.className="orivane-inline-image";const load=orivaneArtifactButton("Preview image: "+(label||parsed.hostname),()=>{const img=document.createElement("img");img.className="chat-gif";img.alt=label||"Image";img.referrerPolicy="no-referrer";img.onerror=()=>{img.remove();load.textContent="Preview unavailable";load.hidden=false;};img.src=parsed.href;load.hidden=true;card.append(img);});card.append(load,document.createTextNode(" "));appendLink(card,parsed.href,"Open image");parent.append(card);
 }
+function orivaneDecodeProseEntities(text){
+  return String(text).replace(/&#(?:x([0-9a-f]{1,6})|([0-9]{1,7}));/gi,(entity,hex,decimal)=>{
+    const point=hex?parseInt(hex,16):Number(decimal);
+    if(point<32||point>0x10ffff||(point>=0xd800&&point<=0xdfff))return entity;
+    return String.fromCodePoint(point);
+  });
+}
 function orivaneInline(parent,text,depth=0,preview=false){
  const s=String(text);if(depth>4){parent.append(document.createTextNode(s));return;}
  const pattern=/\\([\\*_[\]~])|\x60([^\x60\n]+)\x60|\*\*\*([^*\n]+)\*\*\*|(?<!\*)\*(?:\*|(?=[^\s*](?:[^*\n]*[^\s*])?\*\*(?!\*)))([^\s*](?:[^*\n]*[^\s*])?)\*\*?(?!\*)|__([^_\n]+)__|~~([^~\n]+)~~|<u>([^<\n]+)<\/u>|\*([^*\n]+)\*|(?<!\w)_([^_\n]+)_(?!\w)|(!?)\[([^\]\n]+)\]\((https?:\/\/(?:[^\s()<>"']|\([^\s()<>"']*\))+)\)|(<https?:\/\/[^\s<>]+>|(?<![\w@])(?:https?:\/\/|www\.)[^\s<>"']+)/gi;
  let end=0;
- for(const m of s.matchAll(pattern)){parent.append(document.createTextNode(s.slice(end,m.index)));end=m.index+m[0].length;
+ for(const m of s.matchAll(pattern)){parent.append(document.createTextNode(orivaneDecodeProseEntities(s.slice(end,m.index))));end=m.index+m[0].length;
  if(m[1]){parent.append(document.createTextNode(m[1]));continue;}
- if(m[11]){if(m[10]){if(preview)parent.append(document.createTextNode(m[11]));else orivaneImageLink(parent,m[12],m[11]);}else{try{const u=new URL(m[12]);if(u.username||u.password)throw Error();appendLink(parent,u.href,m[11]);}catch{parent.append(document.createTextNode(m[0]));}}continue;}
+ if(m[11]){if(m[10]){if(preview)parent.append(document.createTextNode(m[11]));else orivaneImageLink(parent,m[12],m[11]);}else{try{const u=new URL(m[12]);if(u.username||u.password)throw Error();appendLink(parent,u.href,orivaneDecodeProseEntities(m[11]));}catch{parent.append(document.createTextNode(m[0]));}}continue;}
  if(m[13]){const original=m[13],angle=original.startsWith("<")&&original.endsWith(">"),raw=angle?original.slice(1,-1):orivaneTrimURL(original);try{const u=new URL(/^www\./i.test(raw)?"https://"+raw:raw);if(u.username||u.password)throw Error();appendLink(parent,u.href,raw);if(!angle)parent.append(document.createTextNode(original.slice(raw.length)));}catch{parent.append(document.createTextNode(original));}continue;}
  const n=document.createElement(m[2]?"code":m[3]||m[4]||m[5]?"strong":m[6]?"del":m[7]?"u":"em");
  if(m[2])n.textContent=m[2];else if(m[3]){const em=document.createElement("em");orivaneInline(em,m[3],depth+1,preview);n.append(em);}else orivaneInline(n,m[4]||m[5]||m[6]||m[7]||m[8]||m[9],depth+1,preview);parent.append(n);}
- parent.append(document.createTextNode(s.slice(end)));
+ parent.append(document.createTextNode(orivaneDecodeProseEntities(s.slice(end))));
 }
 function orivaneStreamPreview(container,text){
   if(/^\s*\x60\x60\x60(?:orivane-ui|file:)/im.test(text)){container.textContent=text;return;}
@@ -83,7 +90,8 @@ function orivanePlainText(text){
       .replace(/__([^_\n]+)__/g,"$1").replace(/~~([^~\n]+)~~/g,"$1")
       .replace(/<u>([^<\n]+)<\/u>/gi,"$1").replace(/\*([^*\n]+)\*/g,"$1")
       .replace(/(?<!\w)_([^_\n]+)_(?!\w)/g,"$1").replace(/^\s*#{1,6}\s+/,"")
-      .replace(/\u0001(\d+)\u0002/g,(_,i)=>tokens[Number(i)]??"");
+      .replace(/&#(?:x[0-9a-f]{1,6}|[0-9]{1,7});/gi,orivaneDecodeProseEntities)
+       .replace(/\u0001(\d+)\u0002/g,(_,i)=>tokens[Number(i)]??"");
   }).join("\n");
 }
 

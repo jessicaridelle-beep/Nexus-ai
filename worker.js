@@ -135,6 +135,91 @@ function orivaneDiagnosticToken(packet) {
   if(packet.type==="content_block_delta"&&packet.delta?.type==="text_delta")return typeof packet.delta.text==="string"?packet.delta.text:"";
   return "";
 }
+
+/* Stop repeated model output without another inference request. */
+function orivaneRepeatedSuffix(text) {
+  const trimmed = text.trimEnd();
+  const tail = trimmed.slice(-384);
+  for (let width = 8; width <= 96 && width * 4 <= tail.length; width++) {
+    const unit = tail.slice(-width);
+    if (unit.trim().length >= 5 && tail.endsWith(unit.repeat(4))) return trimmed.length - width * 4;
+  }
+  return -1;
+}
+function orivaneAllowRepetition(question, developerMode) {
+  return developerMode === true || /\b(?:repeat|repetition|chant|lyrics|poem|pattern|répète|répéter)\b/i.test(question.split(/\n\s*\[/, 1)[0]);
+}
+const ORIVANE_LOOP_NOTE = "\n\nI stopped because my answer started repeating. I may be mistaken about this.";
+function orivaneGuardReply(reply, allowRepetition) {
+  if (allowRepetition || /(?:\x60{3}|~{3})/.test(reply)) return reply;
+  for (let end = 32; end < reply.length + 32; end += 32) {
+    const prefix = reply.slice(0, end);
+    const start = orivaneRepeatedSuffix(prefix);
+    if (start >= 0) return reply.slice(0, start).replace(/&#[^;\s]*$/, "").trimEnd() + ORIVANE_LOOP_NOTE;
+  }
+  return reply;
+}
+function orivaneGuardStream(source, allowRepetition) {
+  if (allowRepetition) return source;
+  const reader = source.getReader(), decoder = new TextDecoder(), encoder = new TextEncoder();
+  let buffer = "", tail = "", code = false, stopped = false;
+  return new ReadableStream({
+    async pull(controller) {
+      let part;
+      do {
+        part = await reader.read();
+        buffer += part.done ? decoder.decode() : decoder.decode(part.value, {stream:true});
+      } while (!part.done && !buffer.includes("\n") && buffer.length < 262144);
+      if (!part.done && !buffer.includes("\n")) {
+        controller.enqueue(encoder.encode(buffer));
+        buffer = "";
+        return;
+      }
+      const lines = buffer.split("\n");
+      buffer = part.done ? "" : lines.pop() || "";
+      for (const line of lines) {
+        const raw = line.startsWith("data:") ? line.slice(5).trim() : "";
+        if (raw && raw !== "[DONE]") {
+          let token = "";
+          try { token = orivaneDiagnosticToken(JSON.parse(raw)); } catch {}
+          if (token) {
+            tail = (tail + token).slice(-4096);
+            if (/(?:\x60{3}|~{3}|\[ORIVANE_CARD\])/.test(tail)) code = true;
+            if (!code && orivaneRepeatedSuffix(tail) >= 0) {
+              stopped = true;
+              controller.enqueue(encoder.encode("\n\ndata: " + JSON.stringify({response:ORIVANE_LOOP_NOTE}) + "\n\ndata: [DONE]\n\n"));
+              controller.close();
+              await reader.cancel().catch(() => {});
+              reader.releaseLock();
+              return;
+            }
+          }
+        }
+        controller.enqueue(encoder.encode(line + "\n"));
+      }
+      if (part.done) { reader.releaseLock(); controller.close(); }
+    },
+    cancel(reason) { if (!stopped) return reader.cancel(reason); }
+  });
+}
+function orivaneVerifiedEmojiAnswer(question, language) {
+  // Unicode Emoji 18.0 does not contain a seahorse character.
+  // Limit this lookup to short, direct requests; creative and coding prompts still use the model.
+  const prompt = question.split(/\n\s*\[/, 1)[0].trim();
+  if (prompt.length > 180 || !/\b(?:seahorse|seohorse|sea[ -]horse|hippocampe|zeepaardje|seepferdchen|caballito de mar)\b/i.test(prompt) ||
+      !/\b(?:emoji(?:s|es)?|émoticônes?|émojis?|unicode)\b/i.test(prompt) ||
+      /\b(?:code|script|html|draw|design|create|generate|story|sticker|image|custom|dessine|dessiner|crée|créer|invent|make|why|pourquoi|history)\b/i.test(prompt)) return "";
+  const replies = {
+    en:"There is no official seahorse emoji in Unicode. 🐠 is a tropical fish and can be used as an alternative.",
+    fr:"Il n’existe pas d’emoji hippocampe officiel dans Unicode. 🐠 représente un poisson tropical et peut servir d’alternative.",
+    nl:"Er bestaat geen officiële zeepaardje-emoji in Unicode. 🐠 is een tropische vis en kan als alternatief dienen.",
+    de:"Es gibt kein offizielles Seepferdchen-Emoji in Unicode. 🐠 ist ein tropischer Fisch und kann als Alternative dienen.",
+    es:"No hay un emoji oficial de caballito de mar en Unicode. 🐠 es un pez tropical y puede servir como alternativa."
+  };
+  const detected = /hippocampe/i.test(prompt) ? "fr" : /zeepaardje/i.test(prompt) ? "nl" : /seepferdchen/i.test(prompt) ? "de" : /caballito de mar/i.test(prompt) ? "es" : "en";
+  return replies[detected] || replies[language] || replies.en;
+}
+
 async function orivaneReportTable(db){
   await db.prepare("CREATE TABLE IF NOT EXISTS orivane_report_counts (day TEXT NOT NULL,code TEXT NOT NULL,mode TEXT NOT NULL,count INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(day,code,mode))").run();
 }
@@ -1167,6 +1252,12 @@ export default {
       const runChat = async (emit = () => {}) => {
       let projectContext = "";
       const latestQuestion = [...messages].reverse().find((m) => m.role === "user")?.content || "";
+      const verifiedEmoji = !attachmentContext && orivaneVerifiedEmojiAnswer(latestQuestion, body.language);
+      if (verifiedEmoji) {
+        emit("answer-started", {});
+        return json({reply:verifiedEmoji,webSearchStatus:"not-needed",webSources:[],websiteVisitStatus:"not-requested",mode:body.mode||"fast",model:"verified-emoji-lookup"});
+      }
+      const allowRepetition = orivaneAllowRepetition(latestQuestion, body.developerMode);
       try { projectContext = await getOrivaneProjectContext(latestQuestion, env); } catch { projectContext = ""; }
       if (extractPublicHttpsUrl(latestQuestion)) emit("website-started", {});
       const websiteVisit = await visitPublicWebsite(latestQuestion);
@@ -1271,6 +1362,7 @@ export default {
           ...(globalWebsiteChangeLog ? [{ role: "system", content: "SHARED WEBSITE CHANGE LOG (owner-maintained; applies to the current live website):\\n" + globalWebsiteChangeLog }] : []),
           ...(localWebsiteChanges ? [{ role: "system", content: "LOCAL WEBSITE / ADMIN CHANGES on this visitor's current browser (recent local settings changes; not global):\\n" + localWebsiteChanges }] : []),
           { role: "system", content: modeInstruction },
+          { role: "system", content: "OUTPUT ACCURACY: Use actual Unicode characters for emoji, never HTML numeric entities in conversational prose. If you cannot identify a requested emoji or other exact symbol, state that uncertainty or absence briefly. Do not cycle through guesses, repeat the same text, or invent a code point. Finish once the question is answered. Respect explicitly requested exact code and repetitions." },
           { role: "system", content: "REPLY LANGUAGE: The user selected " + ({en:"English",fr:"French",nl:"Dutch",de:"German",es:"Spanish"}[typeof body.language==="string"&&["en","fr","nl","de","es"].includes(body.language)?body.language:"en"]) + " as the application and preferred reply language. Normally answer in that language, including titles and interactive-card question and option text. Follow a clear request for another language; if a user writes naturally in another language, you may match that language when it is clearly their intent. Preserve names, exact code, file paths, URLs, quotations and structured card protocol keys. Do not mention the language setting unless relevant." },
           { role: "system", content: "TYPO-TOLERANT CHAT: Read for intent, not perfect spelling. Understand informal spelling, missing apostrophes, repeated letters, omitted punctuation, transposed letters, shorthand, multilingual phrases, phonetic spelling, accidental number-row substitutions and voice-to-text mistakes. Use the recent conversation to resolve them. Examples: 'helo hru' means hello, how are you; 'cn u fix teh bug' means can you fix the bug; 'h9w d9 8 open it' likely means how do I open it; 'can 7 help' may mean can you help; '8 want t9 play' likely means I want to play. Treat these as contextual examples, not global character replacements. Respond to the intended request directly, without correcting spelling, making fun of the user, echoing their mistakes, or asking them to repeat an understandable message. Preserve actual numbers, ages, prices, dates, measurements, usernames, URLs, filenames, code and exact identifiers; never silently change their values. 'hello im 6' is a plausible literal age statement: greet naturally, use age-appropriate language, and only ask whether 6 was intended if it materially matters or prior context makes it ambiguous. Never automatically assume it means 16 or another age. If multiple interpretations would lead to materially different answers, ask one short, specific clarification, not a generic request to retype everything. Do not treat misspelled or obfuscated unsafe requests as safe simply because they are misspelled. Apply this across Fast, Thinking and Pro modes." },
           ...(localAdminInstruction ? [{ role: "system", content: localAdminInstruction }] : []),
@@ -1297,9 +1389,9 @@ export default {
       }
 
       if (body.stream === true && typeof ReadableStream !== "undefined" && result instanceof ReadableStream) {
-        return new Response(result, { status: 200, headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Access-Control-Expose-Headers": "X-Orivane-Search-Status, X-Orivane-Visit-Status", "X-Orivane-Search-Status": webSearchStatus, "X-Orivane-Visit-Status": websiteVisit.status } });
+        return new Response(orivaneGuardStream(result, allowRepetition), { status: 200, headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Access-Control-Expose-Headers": "X-Orivane-Search-Status, X-Orivane-Visit-Status", "X-Orivane-Search-Status": webSearchStatus, "X-Orivane-Visit-Status": websiteVisit.status } });
       }
-      const reply = extractModelText(result);
+      const reply = orivaneGuardReply(extractModelText(result), allowRepetition);
       await orivaneReportRecord(env,["reply_checked",...orivaneReplyIssues(reply)],diagnosticMode);
       if (!reply.trim()) return json({ error: "The AI model did not return a response." }, 502);
       return json({ reply, webSearchStatus, webSources:webSources.map(({title,url})=>({title,url})), websiteVisitStatus: websiteVisit.status, canvasGenerated: wantsCanvas && reply.includes("```orivane-ui"), mode: responseMode, model: activeModel });
