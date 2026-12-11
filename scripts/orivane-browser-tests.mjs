@@ -101,18 +101,28 @@ try{
   stage="link_render";assert.equal(await row.locator(".assistant-message-content a").getAttribute("href"),"https://example.com/");
   assert.ok(!(await body(row)).includes("**"));
  }));
- await check("Browser: pasted GIF stays animated and sends one vision attachment",()=>withPage(local,(_,payload)=>{
+ await check("Browser: pasted and keyboard-inserted GIFs stay animated and send one vision attachment",()=>withPage(local,(_,payload)=>{
   assert.match(payload.image,/^data:image\/jpeg;base64,/);
   assert.match(payload.messages.at(-1).content,/3 sampled frames/);
   return json("The GIF changes colors.");
  },async(page,count)=>{
   const encoded="R0lGODlhEAAMAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEgAAACwAAAAAEAAMAAAIGQABCBxIsKDBgwgTKlzIsKHDhxAjSpwoMCAAIfkEARIAAQAsAAAAABAADACBAAD/AAAAAAAAAAAACBkAAQgcSLCgwYMIEypcyLChw4cQI0qcKDAgACH5BAESAAEALAAAAAAQAAwAgQD/AAAAAAAAAAAAAAgZAAEIHEiwoMGDCBMqXMiwocOHECNKnCgwIAA7";
   const input=page.locator("#promptInput");
-  await input.evaluate((element,gif)=>{
-   const clipboard=new DataTransfer();
-   clipboard.items.add(new File([Uint8Array.from(atob(gif),char=>char.charCodeAt(0))],"colors.gif",{type:"image/gif"}));
-   element.dispatchEvent(new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:clipboard}));
-  },encoded);
+  assert.equal(await input.evaluate(element=>getComputedStyle(element).getPropertyValue("-webkit-user-modify")),"read-write");
+  const insertGIF=type=>input.evaluate((element,{gif,type})=>{
+   const transfer=new DataTransfer();
+   transfer.items.add(new File([Uint8Array.from(atob(gif),char=>char.charCodeAt(0))],"colors.gif",{type:"image/gif"}));
+   const options={bubbles:true,cancelable:true};
+   const event=type==="beforeinput"
+    ? new InputEvent(type,{...options,inputType:"insertFromPaste",dataTransfer:transfer})
+    : new ClipboardEvent(type,{...options,clipboardData:transfer});
+   element.dispatchEvent(event);
+   return event.defaultPrevented;
+  },{gif:encoded,type});
+  assert.equal(await insertGIF("paste"),true);
+  await page.locator("#orivaneAttachmentTray img").waitFor();
+  await page.getByRole("button",{name:"Remove GIF"}).click();
+  assert.equal(await insertGIF("beforeinput"),true);
   const preview=page.locator("#orivaneAttachmentTray img");
   await preview.waitFor();
   assert.equal(await preview.getAttribute("src"),"data:image/gif;base64,"+encoded);

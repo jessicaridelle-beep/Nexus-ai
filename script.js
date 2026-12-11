@@ -759,15 +759,19 @@ async function orivaneAttachImage(file,label){
  }
 }
 
-input.addEventListener("paste",event=>{
- const clipboard=event.clipboardData;
- if(!clipboard)return;
+function orivaneAttachTransferredImage(event,transfer){
+ if(!transfer||!event.cancelable)return;
  const isImage=file=>file&&(file.type.startsWith("image/")||/\.gif$/i.test(file.name));
- const image=Array.from(clipboard.files).find(isImage)||
-  Array.from(clipboard.items).filter(item=>item.kind==="file").map(item=>item.getAsFile()).find(isImage);
+ const image=Array.from(transfer.files).find(isImage)||
+  Array.from(transfer.items).filter(item=>item.kind==="file").map(item=>item.getAsFile()).find(isImage);
  if(!image)return;
  event.preventDefault();
  orivaneAttachImage(image);
+}
+
+input.addEventListener("paste",event=>orivaneAttachTransferredImage(event,event.clipboardData));
+input.addEventListener("beforeinput",event=>{
+ if(event.inputType==="insertFromPaste")orivaneAttachTransferredImage(event,event.dataTransfer);
 });
 async function orivaneAttachFiles(files){if(!files.length)return;const accepted=[],names=[];let size=0,skipped=0;for(const file of Array.from(files).slice(0,100)){const path=file.webkitRelativePath||file.name;if(!/\.(txt|md|csv|json|log|html?|css|js|ts|jsx|tsx|py|xml|yaml|yml|sql|ini|toml|java|cpp|c|h|rs|go|sh|svg)$/i.test(file.name)||/(^|\/)(\.git|node_modules|\.env|secrets?)(\/|\.|$)/i.test(path)||file.size>500000||size>=12000){skipped++;continue;}try{const value=await file.text();if(!value.trim()||value.includes("\u0000")){skipped++;continue;}const part="\n--- "+path.replace(/[\r\n]/g," ")+" ---\n"+value;const remain=12000-size;if(part.length>remain)skipped++;accepted.push(part.slice(0,remain));size+=Math.min(part.length,remain);names.push(path);}catch{skipped++;}}
 if(!accepted.length){chatNote.textContent="No supported text files found. Images and binary files are not included.";return;}attachedContext=accepted.join("");orivaneAttachmentNames=names;orivaneAttachmentLabel();chatNote.textContent="Ready to attach "+names.length+" text file(s). Contents will be sent to the AI when you send a message."+(skipped||files.length>100?" Some files or text were skipped to respect the limit.":"");}

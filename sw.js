@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v73";
+const VERSION = "orivane-shell-v74";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -12,14 +12,14 @@ const SHELL = [
   new URL("./local-ai.js?v=3", BASE).href,
   new URL("./local-ai-worker.js?v=1", BASE).href,
   new URL("./compact-ui.js?v=2", BASE).href,
-  new URL("./style.css?v=49", BASE).href,
+  new URL("./style.css?v=50", BASE).href,
   new URL("./motion.css?v=2", BASE).href,
   new URL("./control-center.css?v=1", BASE).href,
   new URL("./canvas.css?v=2", BASE).href,
   new URL("./control-center.js?v=4", BASE).href,
   new URL("./canvas.js?v=2", BASE).href,
   new URL("./motion.js?v=2", BASE).href,
-  new URL("./script.js?v=87", BASE).href,
+  new URL("./script.js?v=88", BASE).href,
   new URL("./owner-panel.js?v=39", BASE).href,
   new URL("./feature-suite.js?v=3", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,

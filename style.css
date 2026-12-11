@@ -518,3 +518,6 @@ body.studio-open,body.workspace-open,body.action-open{overflow:hidden}
 .orivane-image-preview {display:block;max-width:min(100%,240px);max-height:160px;object-fit:contain;border-radius:8px;}
 .orivane-image-attachment .orivane-image-preview {width:52px;height:48px;}
 .user-message .orivane-image-preview {margin-bottom:8px;}
+
+/* Allow Android keyboards to offer image content on browsers with IME media insertion. */
+#promptInput { -webkit-user-modify: read-write; }
