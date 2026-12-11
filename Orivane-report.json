@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-11T19:53:37.223Z",
-  "commit": "15e7dbc8586076dd92a108e18ad867b590fdcdb6",
+  "generatedAt": "2026-12-11T19:55:05.871Z",
+  "commit": "cd5009ef32b064ed00b1dbbb1ef1dd5e94ec5e09",
   "codeChecks": {
-    "passed": 49,
+    "passed": 54,
     "failed": 2,
     "checks": [
       {
@@ -113,6 +113,26 @@
       },
       {
         "name": "JavaScript syntax: sw.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: voice/app.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: voice/audio.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: voice/engine.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: voice/neural-worker.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: voice/tests/voice.test.mjs",
         "status": "pass"
       },
       {
