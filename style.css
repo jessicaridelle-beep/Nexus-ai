@@ -513,3 +513,8 @@ body.studio-open,body.workspace-open,body.action-open{overflow:hidden}
 .orivane-support-submit{justify-self:start;background:var(--accent,#ff8a32);color:#171717;font-weight:650}
 .orivane-support-submit:disabled{opacity:.6;cursor:wait}
 .orivane-support-status{min-height:1.2em;overflow-wrap:anywhere}
+
+.orivane-image-attachment {display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere;}
+.orivane-image-preview {display:block;max-width:min(100%,240px);max-height:160px;object-fit:contain;border-radius:8px;}
+.orivane-image-attachment .orivane-image-preview {width:52px;height:48px;}
+.user-message .orivane-image-preview {margin-bottom:8px;}

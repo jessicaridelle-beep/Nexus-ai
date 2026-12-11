@@ -29,6 +29,11 @@ const json=(obj,code=200)=>new Response(JSON.stringify(obj),{status:code,headers
 function localReady(){return worker&&readyModel===cfg.model?"webgpu":ollamaReady&&cfg.ollamaModel?"ollama":null;}
 async function request(body,onStatus=()=>{}){const mode=cfg.mode;const cloud=(stream)=>fetch(URL_CLOUD,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,stream})});
 const run=async backend=>{try{return json(await localReply(body,backend,onStatus));}catch(e){return json({error:e.message||"Local inference failed",code:"local_failure"},400);}};
+if(body.image){
+  if(mode==="webgpu"||mode==="ollama")return json({error:"Image analysis is available with the Cloudflare backend. Select Cloudflare or Auto to send this image.",code:"image_backend"},400);
+  if(quota)return json({error:"The cloud AI has reached its daily free limit.",code:"model_quota"},429);
+  return cloud(body.stream);
+}
 if(mode==="webgpu"||mode==="ollama")return run(mode);
 const available=mode==="auto"&&cfg.fallback?localReady():null;
 if(!available)return cloud(body.stream);
