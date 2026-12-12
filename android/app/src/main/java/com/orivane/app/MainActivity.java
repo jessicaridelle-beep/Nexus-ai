@@ -48,7 +48,10 @@ public final class MainActivity extends Activity {
         }
         LinearLayout bar = new LinearLayout(this);
         bar.setGravity(Gravity.CENTER_VERTICAL); bar.setPadding(dp(12), dp(4), dp(8), dp(4)); bar.setBackgroundColor(SURFACE);
-        TextView title = new TextView(this); title.setText("ORIVANE"); title.setTextColor(ACCENT); title.setTextSize(17);
+        ImageView brand = new ImageView(this); brand.setImageResource(R.drawable.ic_orivane); brand.setContentDescription("ORIVANE logo");
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(40), dp(40)); logoParams.setMarginEnd(dp(8));
+        bar.addView(brand, logoParams);
+        TextView title = new TextView(this); title.setText("ORIVANE"); title.setTextColor(ACCENT); title.setTextSize(17); title.setGravity(Gravity.CENTER_VERTICAL);
         bar.addView(title, new LinearLayout.LayoutParams(0, dp(48), 1));
         Button gif = new Button(this); gif.setText("Keyboard GIF"); gif.setAllCaps(false);
         bar.addView(gif); gif.setOnClickListener(v -> openKeyboard());
