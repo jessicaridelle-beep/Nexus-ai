@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-12T05:50:49.580Z",
-  "commit": "160379c8f3d4bde6e4cdde948d8e5c9ade1da6e0",
+  "generatedAt": "2026-12-12T10:53:01.419Z",
+  "commit": "575adeb4d641876e88f44af5d94a82d39a783bb2",
   "codeChecks": {
     "passed": 54,
     "failed": 2,
@@ -235,9 +235,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 11,
-    "failed": 2,
-    "skipped": 0,
+    "passed": 13,
+    "failed": 1,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: Studio discovery and launcher work without owner access or model calls",
@@ -257,6 +257,14 @@
       },
       {
         "name": "Browser: pasted and keyboard-inserted GIFs stay animated and send one vision attachment",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: native Ctrl+V and explicit clipboard read attach PNG with removable preview",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: clipboard denial, missing API, text-only clipboard, file picker and drop fallbacks",
         "status": "pass"
       },
       {
@@ -290,10 +298,9 @@
         "stage": "reply_rendered"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "reply_rendered"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
