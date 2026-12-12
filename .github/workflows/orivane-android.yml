@@ -26,6 +26,7 @@ jobs:
           mkdir -p /tmp/orivane-test
           javac -d /tmp/orivane-test android/app/src/main/java/com/orivane/app/MediaPayload.java android/tests/MediaPayloadTest.java
           java -cp /tmp/orivane-test com.orivane.app.MediaPayloadTest
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
