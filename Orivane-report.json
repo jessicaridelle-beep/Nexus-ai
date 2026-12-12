@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-12T10:53:01.419Z",
-  "commit": "575adeb4d641876e88f44af5d94a82d39a783bb2",
+  "generatedAt": "2026-12-12T10:57:19.692Z",
+  "commit": "a45b3040de52a24ff9bfec0bcf5dee82b977add0",
   "codeChecks": {
     "passed": 54,
     "failed": 2,
@@ -235,7 +235,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 13,
+    "passed": 14,
     "failed": 1,
     "skipped": 1,
     "checks": [
@@ -265,6 +265,10 @@
       },
       {
         "name": "Browser: clipboard denial, missing API, text-only clipboard, file picker and drop fallbacks",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: Gboard rich GIF field accepts keyboard media and preserves animation and draft",
         "status": "pass"
       },
       {
