@@ -759,29 +759,78 @@ async function orivaneAttachImage(file,label){
  }
 }
 
+// Prefer the browser's native paste event; plain text must still paste normally.
+function orivaneIsImage(file){
+ return Boolean(file&&(file.type?.startsWith("image/")||(!file.type&&/\.(png|jpe?g|gif|webp|bmp|avif|heic|heif)$/i.test(file.name||""))));
+}
+function orivaneTransferredImage(transfer){
+ if(!transfer)return null;
+ return Array.from(transfer.files||[]).find(orivaneIsImage)||
+  Array.from(transfer.items||[]).filter(item=>item.kind==="file").map(item=>item.getAsFile?.()).find(orivaneIsImage)||null;
+}
 function orivaneAttachTransferredImage(event,transfer){
- if(!transfer||!event.cancelable)return;
- const isImage=file=>file&&(file.type.startsWith("image/")||/\.gif$/i.test(file.name));
- const image=Array.from(transfer.files).find(isImage)||
-  Array.from(transfer.items).filter(item=>item.kind==="file").map(item=>item.getAsFile()).find(isImage);
+ if(!event.cancelable)return;
+ const image=orivaneTransferredImage(transfer);
  if(!image)return;
  event.preventDefault();
- orivaneAttachImage(image);
+ orivaneAttachImage(image,event.type==="drop"?image.name:undefined);
 }
 
-input.addEventListener("paste",event=>orivaneAttachTransferredImage(event,event.clipboardData));
+form.addEventListener("paste",event=>orivaneAttachTransferredImage(event,event.clipboardData));
 input.addEventListener("beforeinput",event=>{
- if(event.inputType==="insertFromPaste")orivaneAttachTransferredImage(event,event.dataTransfer);
+ if(event.inputType==="insertFromPaste"&&!event.defaultPrevented)orivaneAttachTransferredImage(event,event.dataTransfer);
 });
+form.addEventListener("dragover",event=>{
+ const items=Array.from(event.dataTransfer?.items||[]);
+ if(items.some(item=>item.kind==="file"&&(!item.type||item.type.startsWith("image/")))||
+    (!items.length&&Array.from(event.dataTransfer?.types||[]).includes("Files")))event.preventDefault();
+});
+form.addEventListener("drop",event=>orivaneAttachTransferredImage(event,event.dataTransfer));
+
+// Mobile keyboards may not expose image blobs through paste/beforeinput.
+// Read only on an explicit button tap; never request clipboard permission on load.
+async function orivaneReadClipboardImage(){
+ const fallback="Use + Image to choose your screenshot or photo from your device.";
+ if(!window.isSecureContext||typeof navigator.clipboard?.read!=="function"){
+  chatNote.textContent="Image clipboard access is unavailable in this browser. "+fallback;
+  return;
+ }
+ const version=++imageReadVersion;
+ preparingImage=true;
+ orivaneAttachmentLabel();
+ try{
+  const items=await navigator.clipboard.read();
+  if(version!==imageReadVersion)return;
+  for(const item of items){
+   const type=item.types.find(type=>type==="image/gif")||item.types.find(type=>type==="image/png")||item.types.find(type=>type.startsWith("image/"));
+   if(!type)continue;
+   const blob=await item.getType(type);
+   if(version!==imageReadVersion)return;
+   const suffix=type.split("/")[1].replace("jpeg","jpg").replace(/[^a-z0-9]/gi,"")||"png";
+   preparingImage=false;
+   orivaneAttachmentLabel();
+   await orivaneAttachImage(new File([blob],"clipboard."+suffix,{type:blob.type||type}));
+   return;
+  }
+  chatNote.textContent="No image was found on the clipboard. Copy a screenshot or image first. "+fallback;
+ }catch{
+  if(version===imageReadVersion)chatNote.textContent="Clipboard image access was blocked or is unsupported. "+fallback;
+ }finally{
+  if(version===imageReadVersion){
+   preparingImage=false;
+   orivaneAttachmentLabel();
+  }
+ }
+}
 async function orivaneAttachFiles(files){if(!files.length)return;const accepted=[],names=[];let size=0,skipped=0;for(const file of Array.from(files).slice(0,100)){const path=file.webkitRelativePath||file.name;if(!/\.(txt|md|csv|json|log|html?|css|js|ts|jsx|tsx|py|xml|yaml|yml|sql|ini|toml|java|cpp|c|h|rs|go|sh|svg)$/i.test(file.name)||/(^|\/)(\.git|node_modules|\.env|secrets?)(\/|\.|$)/i.test(path)||file.size>500000||size>=12000){skipped++;continue;}try{const value=await file.text();if(!value.trim()||value.includes("\u0000")){skipped++;continue;}const part="\n--- "+path.replace(/[\r\n]/g," ")+" ---\n"+value;const remain=12000-size;if(part.length>remain)skipped++;accepted.push(part.slice(0,remain));size+=Math.min(part.length,remain);names.push(path);}catch{skipped++;}}
 if(!accepted.length){chatNote.textContent="No supported text files found. Images and binary files are not included.";return;}attachedContext=accepted.join("");orivaneAttachmentNames=names;orivaneAttachmentLabel();chatNote.textContent="Ready to attach "+names.length+" text file(s). Contents will be sent to the AI when you send a message."+(skipped||files.length>100?" Some files or text were skipped to respect the limit.":"");}
 document.getElementById("attachTextInput")?.addEventListener("change",async e=>{await orivaneAttachFiles(e.target.files||[]);e.target.value="";});
 (()=>{const tools=form.querySelector(".composer-tools");if(!tools)return;const tray=document.createElement("div");tray.id="orivaneAttachmentTray";tray.className="orivane-attachment-tray";tray.hidden=true;form.prepend(tray);const file=document.getElementById("attachTextInput");if(file){file.multiple=true;file.accept=".txt,.md,.csv,.json,.log,.html,.css,.js,.ts,.jsx,.tsx,.py,.xml,.yaml,.yml,.sql,.ini,.toml,.java,.cpp,.c,.h,.rs,.go,.sh,.svg";}
 const folder=document.createElement("input");folder.type="file";folder.multiple=true;folder.setAttribute("webkitdirectory","");folder.hidden=true;form.append(folder);folder.addEventListener("change",async()=>{await orivaneAttachFiles(folder.files||[]);folder.value="";});
 const imageFile=document.createElement("input");
-imageFile.type="file";imageFile.accept="image/*,.gif";imageFile.hidden=true;form.append(imageFile);
+imageFile.type="file";imageFile.id="orivaneImageInput";imageFile.accept="image/*,.gif";imageFile.hidden=true;form.append(imageFile);
 imageFile.addEventListener("change",()=>{const image=imageFile.files[0];if(image)orivaneAttachImage(image,image.name);imageFile.value="";});
-const picker=document.createElement("div");picker.className="orivane-chat-tools";const addTool=(label,title,action)=>{const b=orivaneArtifactButton(label,action);b.title=title;picker.append(b);return b;};addTool("+ File","Attach text or code files",()=>file?.click());addTool("Folder","Attach text files from a folder",()=>folder.click());addTool("+ Image","Attach a photo, screenshot or GIF",()=>imageFile.click());addTool("Image","Create an image directly in chat",()=>{input.value="/image "+input.value.replace(/^\/image\s*/i,"");input.focus();input.dispatchEvent(new Event("input"));});const web=addTool("Web","Toggle live research for the next answer",()=>researchButton?.click());const sync=()=>{web.setAttribute("aria-pressed",String(researchEnabled));web.classList.toggle("mode-active",researchEnabled);};researchButton?.addEventListener("click",sync);window.addEventListener("orivane-admin-settings-updated",sync);sync();form.insertBefore(picker,form.querySelector(".composer-bottom"));document.getElementById("newChat")?.addEventListener("click",()=>{attachedContext="";orivaneAttachmentNames=[];imageReadVersion++;preparingImage=false;attachedImage=null;orivaneAttachmentLabel();});})();
+const picker=document.createElement("div");picker.className="orivane-chat-tools";const addTool=(label,title,action)=>{const b=orivaneArtifactButton(label,action);b.title=title;picker.append(b);return b;};addTool("+ File","Attach text or code files",()=>file?.click());addTool("Folder","Attach text files from a folder",()=>folder.click());addTool("+ Image","Attach a photo, screenshot or GIF from your device",()=>imageFile.click());addTool("Paste image","Read an image from your clipboard (or use + Image if unavailable)",orivaneReadClipboardImage);addTool("Image","Create an image directly in chat",()=>{input.value="/image "+input.value.replace(/^\/image\s*/i,"");input.focus();input.dispatchEvent(new Event("input"));});const web=addTool("Web","Toggle live research for the next answer",()=>researchButton?.click());const sync=()=>{web.setAttribute("aria-pressed",String(researchEnabled));web.classList.toggle("mode-active",researchEnabled);};researchButton?.addEventListener("click",sync);window.addEventListener("orivane-admin-settings-updated",sync);sync();form.insertBefore(picker,form.querySelector(".composer-bottom"));document.getElementById("newChat")?.addEventListener("click",()=>{attachedContext="";orivaneAttachmentNames=[];imageReadVersion++;preparingImage=false;attachedImage=null;orivaneAttachmentLabel();});})();
 
 
 

@@ -133,6 +133,59 @@ try{
   assert.equal(await page.locator("#chatContent .user-message img").getAttribute("src"),"data:image/gif;base64,"+encoded);
   assert.equal(await preview.count(),0);
  }));
+ await check("Browser: native Ctrl+V and explicit clipboard read attach PNG with removable preview",()=>withPage(local,(_,payload)=>{
+  assert.match(payload.image,/^data:image\/jpeg;base64,/);
+  return json("Image received.");
+ },async(page,count)=>{
+  await page.context().grantPermissions(["clipboard-read","clipboard-write"]);
+  await page.evaluate(async()=>{
+   const canvas=document.createElement("canvas");canvas.width=32;canvas.height=32;
+   canvas.getContext("2d").fillRect(0,0,32,32);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+   await navigator.clipboard.write([new ClipboardItem({"image/png":blob})]);
+  });
+  const input=page.locator("#promptInput"),preview=page.locator("#orivaneAttachmentTray img");
+  await input.fill("Keep this draft");
+  await input.press("Control+V");
+  await preview.waitFor();
+  assert.equal(await input.inputValue(),"Keep this draft");
+  await page.getByRole("button",{name:"Remove image",exact:true}).click();
+  await page.getByRole("button",{name:"Paste image",exact:true}).click();
+  await preview.waitFor();
+  assert.match(await preview.getAttribute("src"),/^data:image\/jpeg;base64,/);
+  assert.equal(count(),0);
+  const row=await send(page,"Describe this screenshot");
+  assert.match(await body(row),/Image received/);
+  assert.equal(count(),1);
+  assert.equal(await preview.count(),0);
+ }));
+ await check("Browser: clipboard denial, missing API, text-only clipboard, file picker and drop fallbacks",()=>withPage(local,()=>json("Unexpected reply"),async(page,count)=>{
+  const button=page.getByRole("button",{name:"Paste image",exact:true});
+  const preview=page.locator("#orivaneAttachmentTray img");
+  await page.evaluate(()=>{Object.defineProperty(navigator.clipboard,"read",{configurable:true,value:async()=>{throw new DOMException("Denied","NotAllowedError");}});});
+  await button.click();
+  await page.waitForFunction(()=>document.querySelector(".chat-note").textContent.includes("blocked"));
+  assert.equal(await preview.count(),0);
+  await page.evaluate(()=>{Object.defineProperty(navigator.clipboard,"read",{configurable:true,value:undefined});});
+  await button.click();
+  assert.match(await page.locator(".chat-note").innerText(),/unavailable/);
+  await page.evaluate(()=>{Object.defineProperty(navigator.clipboard,"read",{configurable:true,value:async()=>[{types:["text/plain"]}]});});
+  await button.click();
+  await page.waitForFunction(()=>document.querySelector(".chat-note").textContent.includes("No image"));
+  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=16;c.height=16;return c.toDataURL("image/png").split(",")[1];});
+  await page.locator("#orivaneImageInput").setInputFiles({name:"screenshot.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  await preview.waitFor();
+  await page.getByRole("button",{name:"Remove image",exact:true}).click();
+  const prevented=await page.locator("#chatForm").evaluate((form,png)=>{
+   const transfer=new DataTransfer();transfer.items.add(new File([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],"drop.png",{type:"image/png"}));
+   const event=new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:transfer});
+   form.dispatchEvent(event);return event.defaultPrevented;
+  },png);
+  assert.equal(prevented,true);
+  await preview.waitFor();
+  assert.match(await page.locator("#orivaneAttachmentTray").innerText(),/drop.png/);
+  assert.equal(count(),0);
+ }));
  await check("Browser: unfinished bold is repaired and reported",()=>withPage(local,()=>json("Here is **bold..."),async page=>{
   const row=await send(page,"Unfinished markup test");
   stage="unfinished_bold_render";assert.ok((await body(row)).includes("bold..."));assert.ok(!(await body(row)).includes("**"));assert.equal(await row.locator(".assistant-message-content strong").innerText(),"bold...");
