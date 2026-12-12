@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
         refresh.setOnClickListener(v -> web.reload()); bar.addView(refresh);
         root.addView(bar);
 
-        web = new WebView(this); web.setBackgroundColor(BG);
+        web = new MediaWebView(this); web.setBackgroundColor(BG);
         root.addView(web, new LinearLayout.LayoutParams(-1, 0, 1));
         keyboardPanel = new LinearLayout(this); keyboardPanel.setOrientation(LinearLayout.VERTICAL);
         keyboardPanel.setPadding(dp(12), dp(8), dp(12), dp(8)); keyboardPanel.setBackgroundColor(SURFACE);
@@ -72,7 +72,7 @@ public final class MainActivity extends Activity {
         Button close = new Button(this); close.setText("Close keyboard"); close.setAllCaps(false);
         close.setOnClickListener(v -> { closeKeyboard(); if (busy.get()) { generation++; status.setText("Attachment cancelled."); } }); keyboardPanel.addView(close);
         keyboardPanel.setVisibility(View.GONE); root.addView(keyboardPanel);
-        status = new TextView(this); status.setText("Open Keyboard GIF to attach from Gboard.");
+        status = new TextView(this); status.setText("Select a GIF from the normal message box, or use Keyboard GIF.");
         status.setTextColor(0xffd3d8e3); status.setTextSize(12); status.setPadding(dp(12), dp(5), dp(12), dp(5));
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE); root.addView(status);
         setContentView(root);
@@ -114,7 +114,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v, String url) {
                 ready = trusted(url) && trusted(v.getUrl());
-                if (ready && !busy.get()) status.setText("Ready · tap Keyboard GIF for Gboard.");
+                if (ready && !busy.get()) status.setText("Ready · GIFs in the message box; Keyboard GIF is the backup.");
             }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) { ready = false; status.setText("Could not load ORIVANE. Check your connection and reload."); }
@@ -153,65 +153,114 @@ public final class MainActivity extends Activity {
         gifInput.clearFocus(); gifInput.setText(""); keyboardPanel.setVisibility(View.GONE);
     }
 
+    private static void advertiseMimes(EditorInfo info) {
+        info.contentMimeTypes = MIME_TYPES.clone();
+        if (info.extras == null) info.extras = new Bundle();
+        info.extras.putStringArray("androidx.core.view.inputmethod.EditorInfoCompat.CONTENT_MIME_TYPES", MIME_TYPES.clone());
+        info.extras.putStringArray("android.support.v13.view.inputmethod.EditorInfoCompat.CONTENT_MIME_TYPES", MIME_TYPES.clone());
+    }
+    private static boolean isTextEditor(EditorInfo info) {
+        int type = info.inputType;
+        if ((type & InputType.TYPE_MASK_CLASS) != InputType.TYPE_CLASS_TEXT) return false;
+        int variation = type & InputType.TYPE_MASK_VARIATION;
+        return variation != InputType.TYPE_TEXT_VARIATION_PASSWORD &&
+                variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD &&
+                variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD;
+    }
+    private final class MediaWebView extends WebView {
+        MediaWebView(Context context) { super(context); }
+        @Override public InputConnection onCreateInputConnection(EditorInfo info) {
+            InputConnection base = super.onCreateInputConnection(info);
+            if (base == null || !ready || !isTextEditor(info)) return base;
+            advertiseMimes(info);
+            return mediaConnection(base, true);
+        }
+    }
     private final class GifInput extends EditText {
         GifInput() { super(MainActivity.this); }
         @Override public InputConnection onCreateInputConnection(EditorInfo info) {
             InputConnection base = super.onCreateInputConnection(info);
             if (base == null) return null;
-            info.contentMimeTypes = MIME_TYPES.clone();
-            return new InputConnectionWrapper(base, false) {
-                @Override public boolean commitContent(InputContentInfo content, int flags, Bundle opts) {
-                    if (!ready || content == null || content.getDescription() == null) return false;
-                    boolean accepted = false;
-                    for (String mime : MIME_TYPES) if (content.getDescription().hasMimeType(mime)) accepted = true;
-                    Uri uri = content.getContentUri();
-                    if (!accepted || uri == null || !"content".equals(uri.getScheme()) || !busy.compareAndSet(false, true)) return false;
-                    final int page = generation;
-                    final boolean grant = (flags & InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0;
-                    try {
-                        if (grant) content.requestPermission();
-                        runOnUiThread(() -> status.setText("Reading GIF from Gboard…"));
-                        io.execute(() -> {
-                            MediaPayload payload = null;
-                            try (InputStream stream = getContentResolver().openInputStream(uri)) {
-                                payload = MediaPayload.read(stream);
-                            } catch (Exception ignored) {
-                                runOnUiThread(() -> finish("Could not read the image (supported formats, up to 8 MB)."));
-                            } finally {
-                                if (grant) try { content.releasePermission(); } catch (RuntimeException ignored) {}
+            advertiseMimes(info);
+            return mediaConnection(base, false);
+        }
+    }
+    private InputConnection mediaConnection(InputConnection base, boolean direct) {
+        return new InputConnectionWrapper(base, false) {
+            @Override public boolean commitContent(InputContentInfo content, int flags, Bundle opts) {
+                if (!ready || content == null || content.getDescription() == null) return false;
+                boolean accepted = false;
+                for (String mime : MIME_TYPES) if (content.getDescription().hasMimeType(mime)) accepted = true;
+                Uri uri = content.getContentUri();
+                if (!accepted || uri == null || !"content".equals(uri.getScheme()) || !busy.compareAndSet(false, true)) return false;
+                final int page = generation;
+                final boolean grant = (flags & InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION) != 0;
+                try {
+                    if (grant) content.requestPermission();
+                    runOnUiThread(() -> {
+                        if (!validPage(page)) { release(content, grant); finish("Page changed; attachment cancelled."); return; }
+                        if (!direct) {
+                            readImeContent(content, grant, uri, page, false);
+                            return;
+                        }
+                        // WebView's EditorInfo does not expose the HTML element ID. Before reading
+                        // a URI, verify that the normal composer, not a login/search field, is focused.
+                        web.evaluateJavascript("(function(){return document.activeElement===document.getElementById('promptInput')&&document.getElementById('promptInput')!==null;})()", result -> {
+                            if (!validPage(page) || !"true".equals(result)) {
+                                release(content, grant); finish("Select the message box to insert a GIF."); return;
                             }
-                            if (payload != null) {
-                                MediaPayload finalPayload = payload;
-                                runOnUiThread(() -> transfer(finalPayload, page));
-                            }
+                            readImeContent(content, grant, uri, page, true);
                         });
-                        return true;
-                    } catch (RuntimeException e) {
-                        if (grant) try { content.releasePermission(); } catch (RuntimeException ignored) {}
-                        busy.set(false);
-                        runOnUiThread(() -> status.setText("Gboard did not grant access to the image."));
-                        return false;
-                    }
+                    });
+                    return true;
+                } catch (RuntimeException e) {
+                    release(content, grant); busy.set(false);
+                    runOnUiThread(() -> { if (!destroyed) status.setText("Gboard did not grant access to the image."); });
+                    return false;
                 }
-            };
+            }
+        };
+    }
+    private void release(InputContentInfo content, boolean grant) {
+        if (grant) try { content.releasePermission(); } catch (RuntimeException ignored) {}
+    }
+    private void readImeContent(InputContentInfo content, boolean grant, Uri uri, int page, boolean direct) {
+        status.setText("Reading GIF from Gboard…");
+        try {
+            io.execute(() -> {
+                MediaPayload payload = null;
+                try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                    payload = MediaPayload.read(stream);
+                } catch (Exception ignored) {
+                    runOnUiThread(() -> finish("Could not read the image (supported formats, up to 8 MB)."));
+                } finally {
+                    release(content, grant);
+                }
+                if (payload != null) {
+                    MediaPayload finalPayload = payload;
+                    runOnUiThread(() -> transfer(finalPayload, page, direct));
+                }
+            });
+        } catch (RuntimeException e) {
+            release(content, grant); finish("Attachment cancelled.");
         }
     }
 
     // No JavaScript interface exposed to web pages. Native code only evaluates harmless,
     // escaped data snippets against the project's trusted top-level HTTPS origin.
     private boolean validPage(int page) { return !destroyed && ready && generation == page && trusted(web.getUrl()); }
-    private void transfer(MediaPayload payload, int page) {
+    private void transfer(MediaPayload payload, int page, boolean direct) {
         if (!validPage(page)) { finish("Page changed; attachment cancelled."); return; }
-        closeKeyboard();
+        if (!direct) closeKeyboard();
         status.setText("Preparing animated attachment…");
         String key = "__orivaneNative_" + UUID.randomUUID().toString().replace("-", "");
         String encoded = Base64.encodeToString(payload.bytes, Base64.NO_WRAP);
         web.evaluateJavascript("(function(){if(typeof orivaneAttachImage!=='function')return false;window[" + JSONObject.quote(key) + "]=[];return true;})()", result -> {
             if (!"true".equals(result)) { finish("ORIVANE attachment handler unavailable. Reload the page."); return; }
-            transferChunk(payload, page, key, encoded, 0);
+            transferChunk(payload, page, key, encoded, 0, direct);
         });
     }
-    private void transferChunk(MediaPayload payload, int page, String key, String encoded, int start) {
+    private void transferChunk(MediaPayload payload, int page, String key, String encoded, int start, boolean direct) {
         if (!validPage(page)) { finish("Page changed; attachment cancelled."); return; }
         String quotedKey = JSONObject.quote(key);
         if (start < encoded.length()) {
@@ -219,11 +268,12 @@ public final class MainActivity extends Activity {
             String chunk = JSONObject.quote(encoded.substring(start, end));
             web.evaluateJavascript("(function(){var a=window[" + quotedKey + "];if(!Array.isArray(a))return false;a.push(" + chunk + ");return true;})()", result -> {
                 if (!"true".equals(result)) { finish("Attachment interrupted. Try again."); return; }
-                transferChunk(payload, page, key, encoded, end);
+                transferChunk(payload, page, key, encoded, end, direct);
             });
             return;
         }
         String script = "(function(){try{var a=window[" + quotedKey + "];delete window[" + quotedKey + "];if(!Array.isArray(a))return false;"
+                + (direct ? "if(document.activeElement!==document.getElementById('promptInput')||document.getElementById('promptInput')===null)return false;" : "")
                 + "var parts=a.map(function(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;});"
                 + "var f=new File(parts," + JSONObject.quote(payload.name) + ",{type:" + JSONObject.quote(payload.mime) + "});"
                 + "if(typeof orivaneAttachImage!=='function')return false;orivaneAttachImage(f,f.name);return true;}catch(e){return false;}})()";
