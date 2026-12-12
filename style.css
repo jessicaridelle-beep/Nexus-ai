@@ -521,3 +521,10 @@ body.studio-open,body.workspace-open,body.action-open{overflow:hidden}
 
 /* Allow Android keyboards to offer image content on browsers with IME media insertion. */
 #promptInput { -webkit-user-modify: read-write; }
+
+/* Dedicated rich input for Android keyboard GIF insertion. */
+.orivane-keyboard-gif{display:grid;gap:8px;padding:10px;border:1px solid var(--line,#444);border-radius:12px;font-size:12px;line-height:1.4}
+.orivane-keyboard-gif[hidden]{display:none}
+#orivaneKeyboardGIFInput{min-height:44px;padding:10px;border:1px dashed currentColor;border-radius:8px;outline-offset:2px;-webkit-user-modify:read-write;overflow-wrap:anywhere}
+#orivaneKeyboardGIFInput:empty::before{content:attr(data-placeholder);opacity:.65;pointer-events:none}
+.orivane-keyboard-gif>.orivane-artifact-button{justify-self:start}

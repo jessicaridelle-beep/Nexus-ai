@@ -186,6 +186,43 @@ try{
   assert.match(await page.locator("#orivaneAttachmentTray").innerText(),/drop.png/);
   assert.equal(count(),0);
  }));
+ await check("Browser: Gboard rich GIF field accepts keyboard media and preserves animation and draft",()=>withPage(local,(_,payload)=>{
+  assert.match(payload.image,/^data:image\/jpeg;base64,/);
+  assert.match(payload.messages.at(-1).content,/3 sampled frames/);
+  return json("Keyboard GIF received.");
+ },async(page,count)=>{
+  const encoded="R0lGODlhEAAMAIEAAP8AAAAAAAAAAAAAACH/C05FVFNDQVBFMi4wAwEAAAAh+QQAEgAAACwAAAAAEAAMAAAIGQABCBxIsKDBgwgTKlzIsKHDhxAjSpwoMCAAIfkEARIAAQAsAAAAABAADACBAAD/AAAAAAAAAAAACBkAAQgcSLCgwYMIEypcyLChw4cQI0qcKDAgACH5BAESAAEALAAAAAAQAAwAgQD/AAAAAAAAAAAAAAgZAAEIHEiwoMGDCBMqXMiwocOHECNKnCgwIAA7";
+  const input=page.locator("#promptInput"),picker=page.getByRole("button",{name:"Keyboard GIF",exact:true});
+  const target=page.getByRole("textbox",{name:"Gboard GIF insertion field"}),preview=page.locator("#orivaneAttachmentTray img");
+  await input.fill("Preserve my message");
+  await picker.click();
+  assert.equal(await target.evaluate(e=>e.isContentEditable&&document.activeElement===e),true);
+  const insert=type=>target.evaluate((element,{gif,type})=>{
+   const data=new DataTransfer();
+   if(type==="paste"){
+    data.setData("text/html","<img src='https://invalid.example/gif.gif'>");
+   }else{
+    const canvas=document.createElement("canvas");canvas.width=2;canvas.height=2;
+    const png=canvas.toDataURL().split(",")[1];
+    data.items.add(new File([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],"still.png",{type:"image/png"}));
+    data.items.add(new File([Uint8Array.from(atob(gif),c=>c.charCodeAt(0))],"keyboard.gif",{type:"application/octet-stream"}));
+   }
+   const event=type==="paste"?new ClipboardEvent("paste",{bubbles:true,cancelable:true,clipboardData:data}):new InputEvent("beforeinput",{bubbles:true,cancelable:true,inputType:"insertFromPaste",dataTransfer:data});
+   element.dispatchEvent(event);return event.defaultPrevented;
+  },{gif:encoded,type});
+  assert.equal(await insert("paste"),true);
+  assert.equal(await target.locator("img").count(),0);
+  assert.equal(await preview.count(),0);
+  assert.equal(await insert("beforeinput"),true);
+  await preview.waitFor();
+  assert.equal(await preview.getAttribute("src"),"data:image/gif;base64,"+encoded);
+  assert.equal(await input.inputValue(),"Preserve my message");
+  assert.equal(await page.locator("#orivaneKeyboardGIFPanel").isVisible(),false);
+  assert.equal(count(),0);
+  const row=await send(page,"Describe my Gboard GIF");
+  assert.match(await body(row),/Keyboard GIF received/);
+  assert.equal(count(),1);
+ }));
  await check("Browser: unfinished bold is repaired and reported",()=>withPage(local,()=>json("Here is **bold..."),async page=>{
   const row=await send(page,"Unfinished markup test");
   stage="unfinished_bold_render";assert.ok((await body(row)).includes("bold..."));assert.ok(!(await body(row)).includes("**"));assert.equal(await row.locator(".assistant-message-content strong").innerText(),"bold...");
