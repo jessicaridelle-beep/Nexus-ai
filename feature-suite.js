@@ -61,7 +61,9 @@ function branchAssistant(row){
  actions.append(b);
 }
 function decorateMessages(){ $$("#chatContent .assistant-message").forEach(branchAssistant); }
-const chat=$("#chatContent");if(chat)new MutationObserver(decorateMessages).observe(chat,{childList:true,subtree:true});decorateMessages();
+const chat=$("#chatContent");if(chat)new MutationObserver(records=>{
+ for(const record of records)for(const n of record.addedNodes)if(n.matches?.(".assistant-message"))branchAssistant(n);
+}).observe(chat,{childList:true});decorateMessages();
 // Preserve previous code-draft snapshots whenever Code Studio saves a changed draft.
 const originalSet=Storage.prototype.setItem;
 Storage.prototype.setItem=function(key,value){

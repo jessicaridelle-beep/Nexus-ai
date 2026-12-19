@@ -168,3 +168,26 @@ test("Single-file preview builds with offline controls and rejects remote reques
   assert.equal(files.get("orivane-studio-v2"),"real context");
  }finally{rmSync(folder,{recursive:true,force:true});}
 });
+
+test("A warm shell serves exact versioned assets locally and refreshes documents, reports and new versions",async()=>{
+ const handlers={},network=[],hit=new Response("cached"),cache={match:async()=>hit,put:async()=>{}};
+ const origin="https://example.test/ORIVANE/";
+ const scope=vm.createContext({URL,Request,Response,caches:{open:async()=>cache},
+  self:{location:new URL("sw.js",origin),addEventListener:(type,fn)=>{handlers[type]=fn;}},
+  fetch:async request=>{network.push(request.url);return new Response("live");}});
+ vm.runInContext(readFileSync("sw.js","utf8"),scope);
+ const current=readFileSync("index.html","utf8").match(/src="(script\.js\?v=\d+)"/)[1];
+ async function get(path,cache="default",mode="cors"){
+  let promise;
+  handlers.fetch({request:{url:new URL(path,origin).href,method:"GET",mode,cache},respondWith:p=>promise=p});
+  return (await promise)?.text();
+ }
+ assert.equal(await get(current),"cached");
+ assert.equal(network.length,0);
+ assert.equal(await get(current,"reload"),"live");
+ assert.equal(await get("script.js?v=999999"),"live");
+ assert.equal(await get("Orivane-report.json"),"live");
+ assert.equal(await get("index.html","default","navigate"),"live");
+ assert.equal(await get("https://example.org/chat"),undefined);
+ assert.equal(network.length,4);
+});

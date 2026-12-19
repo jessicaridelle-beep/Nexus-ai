@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v78";
+const VERSION = "orivane-shell-v79";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -29,12 +29,12 @@ const SHELL = [
   new URL("./control-center.js?v=5", BASE).href,
   new URL("./canvas.js?v=3", BASE).href,
   new URL("./motion.js?v=2", BASE).href,
-  new URL("./script.js?v=92", BASE).href,
+  new URL("./script.js?v=93", BASE).href,
   new URL("./owner-panel.js?v=39", BASE).href,
-  new URL("./feature-suite.js?v=3", BASE).href,
+  new URL("./feature-suite.js?v=4", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,
   new URL("./gif-accessibility.js?v=4", BASE).href,
-  new URL("./features.js?v=6", BASE).href,
+  new URL("./features.js?v=7", BASE).href,
   new URL("./workspace.js?v=25", BASE).href,
   new URL("./gif-picker.js?v=20", BASE).href,
   new URL("./studios.js?v=47", BASE).href,
@@ -49,6 +49,7 @@ const SHELL = [
   new URL("./voice/audio.js", BASE).href,
   new URL("./voice/api.html", BASE).href
 ];
+const VERSIONED = new Set(SHELL.filter(url=>/\.(?:css|js)\?v=\d+$/.test(url)));
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(VERSION).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
 });
@@ -72,6 +73,10 @@ self.addEventListener("fetch", event => {
   if (SHELL.includes(request.url) || /\.(?:css|js|svg|json)$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(VERSION);
+      if(VERSIONED.has(request.url) && request.cache!=="reload" && request.cache!=="no-store"){
+        const hit=await cache.match(request);
+        if(hit)return hit;
+      }
       try {
         const response = await fetch(request,{cache:"no-cache"});
         if(response.ok){await cache.put(request,response.clone());return response;}

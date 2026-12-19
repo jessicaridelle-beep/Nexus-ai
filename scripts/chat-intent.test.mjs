@@ -271,3 +271,34 @@ test("A failed review does not waste another request or overwrite a new draft",a
  assert.equal(app.context.input.value,"New idea");
  assert.equal(app.context.sendButton.disabled,false);
 });
+
+test("Stream bursts paint the first text immediately and preserve the final token with frames paused",async()=>{
+ const app=composer([],{}),paints=[],scheduled=new Map();
+ let frame=0,writer;
+ app.context.requestAnimationFrame=fn=>{scheduled.set(++frame,fn);return frame;};
+ app.context.cancelAnimationFrame=id=>scheduled.delete(id);
+ app.context.orivaneStreamPreview=(_,text)=>paints.push(text);
+ app.context.OrivaneLocal.request=async()=>new Response(new ReadableStream({start(c){writer=c;}}),{headers:{"Content-Type":"text/event-stream"}});
+ const send=app.send("Test the stream.");
+ const tick=()=>new Promise(resolve=>setImmediate(resolve));
+ await tick();
+ const data=token=>"data: "+JSON.stringify({response:token})+"\n\n";
+ const tokens=Array.from({length:500},(_,i)=>i+"💡");
+ const raw=new TextEncoder().encode(tokens.map(data).join(""));
+ const cut=raw.indexOf(240)+2;
+ writer.enqueue(raw.slice(0,cut));writer.enqueue(raw.slice(cut));
+ await tick();
+ assert.deepEqual(paints,[tokens[0]]);
+ assert.equal(scheduled.size,1);
+ for(const fn of scheduled.values())fn();
+ scheduled.clear();
+ assert.deepEqual(paints,[tokens[0],tokens.join("")]);
+ writer.enqueue(new TextEncoder().encode(data(" end").trimEnd()));
+ writer.close();
+ const result=await send;
+ assert.equal(result,tokens.join("")+" end");
+ assert.equal(app.conversation.at(-1).content,result);
+ assert.equal(paints.length,2);
+ assert.equal(app.summaries[0].events.filter(e=>e.label==="First response text received").length,1);
+ assert.equal(app.summaries[0].calls,1);
+});

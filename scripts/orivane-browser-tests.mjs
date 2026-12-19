@@ -19,7 +19,16 @@ async function withPage(url,fixture,fn){
  const context=await browser.newContext({locale:"en-US",serviceWorkers:"block"});
  try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
-  const errors=[];page.on("pageerror",()=>errors.push("uncaught_page_error"));
+  const errors=[];
+  page.on("pageerror",error=>{
+   // Only the local, synthetic fixture can report source locations. Never log page content.
+   if(fixture){
+    const location=error.stack?.match(/127\.0\.0\.1:\d+\/([a-z0-9./-]+\.(?:js|html))(?:\?v=\d+)?:(\d+):(\d+)/i);
+    const kind=["TypeError","SyntaxError","ReferenceError","RangeError","SecurityError"].includes(error.name)?error.name:"Error";
+    console.log("Fixture page error",stage,kind,location?.slice(1).join(":")||"inline");
+   }
+   errors.push("uncaught_page_error");
+  });
   let requests=0;
   if(fixture){
    await page.route(API+"/**",async route=>{
@@ -66,24 +75,24 @@ try{
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
  await check("Browser: phone workspace navigation, chart and Forge preview",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
-  for(const width of [320,390,768,1024,1440]){
+  stage="viewport";for(const width of [320,390,768,1024,1440]){
    await page.setViewportSize({width,height:830});
    const overflow=await page.locator("#chatForm .composer-tools").evaluate(n=>n.scrollWidth-n.clientWidth);
    assert.ok(overflow<=1,"Composer overflow at "+width);
   }
   await page.setViewportSize({width:390,height:830});
-  await page.getByRole("button",{name:"Build a tool",exact:true}).click();
+  stage="open_forge";await page.getByRole("button",{name:"Build a tool",exact:true}).click();
   const panel=page.locator("#odPanel");
-  await panel.getByRole("button",{name:"Preview",exact:true}).click();
+  stage="preview_forge";await panel.getByRole("button",{name:"Preview",exact:true}).click();
   const preview=page.frameLocator(".od-preview");
-  await preview.getByText("Complete one").click();
+  stage="use_forge";await preview.getByText("Complete one").click();
   assert.equal(await preview.locator("#count").innerText(),"1 / 5");
-  await panel.getByRole("button",{name:"All workspaces"}).click();
+  stage="leave_forge";await panel.getByRole("button",{name:"All workspaces"}).click();
   await panel.getByRole("searchbox").fill("evolution");
-  await panel.getByRole("button",{name:/Evolution Lab/}).click();
+  stage="evolution_lab";await panel.getByRole("button",{name:/Evolution Lab/}).click();
   await panel.getByRole("button",{name:"Failures",exact:true}).click();
   assert.match(await panel.locator(".ev-list").innerText(),/No failures/);
-  await panel.getByRole("button",{name:"Close workspace"}).click();
+  stage="close_lab";await panel.getByRole("button",{name:"Close workspace"}).click();
   const reply=await send(page,"/chart Mon=4, Tue=9");
   await reply.getByRole("button",{name:"Sort by value"}).click();
   assert.match(await reply.locator(".od-bar").first().innerText(),/Tue/);

@@ -170,7 +170,11 @@
     }
     function schedule(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;decorate();if(!panel.hidden)search();});}
     panel.append(field,counter,prev,next,close);toolbar.append(find,copyChat,savedToggle,jump,panel,savedPanel);chat.before(toolbar);
-    new MutationObserver(schedule).observe(chat,{childList:true,subtree:true,characterData:true});
+    // End-of-stream replacement inserts a new direct child. Skip scanning the entire
+    // history for every partial text node unless the user is actively searching.
+    new MutationObserver(records=>{
+      if(!panel.hidden||records.some(r=>r.target===chat))schedule();
+    }).observe(chat,{childList:true,subtree:true,characterData:true});
     new MutationObserver(()=>{field.placeholder=t("Search messages…");field.setAttribute("aria-label",field.placeholder);for(const b of [...toolbar.querySelectorAll("[data-chat-tool-label]"),...chat.querySelectorAll("[data-chat-tool-label]")])b.textContent=t(b.dataset.chatToolLabel);if(!panel.hidden)search();savedHint.textContent=t("Saved replies stay on this device.");if(!savedPanel.hidden)renderSaved();}).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
     $("newChat")?.addEventListener("click",closeSearch);
     decorate();
