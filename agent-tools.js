@@ -1,7 +1,20 @@
 /* ORIVANE Agent: validated, explicit local workspace actions, no arbitrary execution. */
 (function(root){
 "use strict";
-const views=["dashboard","projects","images","gif","plugins","canvas","settings","code","models","modeling","engine","native","memory","automation","operations","video","voice","research","study","help"];
+const deskViews=[
+ ["forge", "Forge", "Start with the example, edit the HTML and select Preview. Save a version on this device or download the tool."],
+ ["vision", "Vision", "Choose a recording, then step through frames or scan for changes. You can attach one still to a message."],
+ ["lab", "Evolution Lab", "Explore synthetic chat tests and filter the results by category."],
+ ["overdrive", "Overdrive", "Set a request limit and a time limit, then arm the next text reply."],
+ ["personality", "Personality Studio", "Choose a voice or test a custom phrase and reply."],
+ ["genesis", "Genesis", "Create a specialist for your next message with an objective and optional notes."],
+ ["vault", "Knowledge Vault", "Save private reference notes here. Select a note to attach it to the next message."],
+ ["timeline", "Timeline", "Pick an earlier reply to start a separate conversation."],
+ ["dna", "DNA", "Choose an earlier version of your chat preferences to restore it."],
+ ["handoff", "Team handoff", "Exchange a project brief and feedback with a teammate using a review file."],
+ ["hub", "Workspaces", "Search all the tools available in ORIVANE."]
+];
+const views=[...deskViews.map(v=>v[0]),"dashboard","projects","images","gif","plugins","canvas","settings","code","models","modeling","engine","native","memory","automation","operations","video","voice","research","study","help"];
 const shapes=["cube","sphere","cylinder","cone","plane","torus","pyramid"];
 const effects=["matte","metal","glow","wireframe","glass"];
 const numeric=["x","y","z","rx","rot","rz","sx","sy","sz","taper","twist","strength"];
@@ -55,25 +68,42 @@ if(Object.keys(next.files).length>80)throw Error("File limit reached");return {p
 function queue(plan){sessionStorage.setItem(key,JSON.stringify({plan:validate(plan),time:Date.now()}));}
 function take(){const raw=sessionStorage.getItem(key);sessionStorage.removeItem(key);if(!raw)return null;const item=JSON.parse(raw);if(!finite(item.time,Date.now()-600000,Date.now()+1000))throw Error("Action plan expired");return validate(item.plan);}
 const instruction="ORIVANE developer tools: For a requested complete runnable app/game/script, output COMPLETE named files in fenced file:path blocks, no ellipses or partial files. For small browser games prefer a single self-contained index.html. Do not claim execution or test success. To propose real workspace operations output exactly one fenced orivane-actions JSON object {\"actions\":[...]} using only: {\"op\":\"open\",\"view\":\"dashboard|projects|images|gif|plugins|canvas|settings|code|models|modeling|engine|native|memory|automation|operations|video|research|study|help\"}; {\"op\":\"write_file\",\"path\":\"main.py\",\"content\":\"complete file\"}; {\"op\":\"add_object\",\"type\":\"cube|sphere|cylinder|cone|plane|torus|pyramid\",\"name\":\"unique name\",\"props\":{\"x\":0,\"y\":1,\"z\":0,\"rx\":0,\"rot\":0,\"rz\":0,\"sx\":1,\"sy\":1,\"sz\":1,\"color\":\"#ff8800\",\"effect\":\"matte|metal|glow|wireframe|glass\",\"strength\":0.5,\"taper\":0,\"twist\":0}}; {\"op\":\"update_object\",\"name\":\"existing name\",\"props\":{...}}; {\"op\":\"keyframe\",\"name\":\"existing name\",\"t\":2,\"props\":{\"x\":2,\"rot\":90}}. Additional modeling ops: add_mesh with name, mesh {v:[[x,y,z],...],f:[[zero-based vertex indices],...]}, props; replace_mesh with name and mesh; duplicate_object with name,newName,props; delete_object with name; export_scene (writes scene.js with globalThis.ORIVANE_SCENE after all changes). Props may include hidden and locked booleans. For 3D games, use export_scene and reference scene.js before game scripts; the scene has objects with mesh (world vertices v and faces f), sourceMesh, transform, color, effect, strength, taper, twist and keys. Use existing object names, create custom meshes for detailed geometry, and do not claim a finished game without tested code. Include only needed properties. User must approve tool changes. Never propose arbitrary shell commands, privileged changes, or claim a native app launched. Native tool setup and local ML training require hardware and explicit local execution. For ordinary chat do not use action blocks.";
+const codeInstruction="For a runnable project, provide complete files in fenced file:path blocks, including every dependency you create. Use a single index.html for a small browser game. Only propose changes. The user reviews files before opening them in Developer. Do not claim execution or test success.";
 const studioCapability="ORIVANE 3D Studio is installed inside the main ORIVANE workspace. Open it with the Modeling launcher or an open action with view modeling. Start a message with 3D: to ask for actual scene edits in the new editor. Chat proposes validated edits for user approval. The older Developer model workspace and the separate ORIVANE video editor are still available. Avoid claiming work was executed before approval and verification.";
-function studioReply(input){
- const q=String(input||"").normalize("NFKC").toLowerCase().trim().replace(/[’‘]/g,"'");
- if(q.length>220||/\b(?:code|build|create|implement|integrate|replace|delete|fix|debug|compare|vs|versus|tutorial|how to edit|edit my|apply|export my)\b/i.test(q))return null;
- const video=/\bdp[-\s]+editing\s+(?:tools?|app|studio)\b|\borivane\s+studio\b|\b(?:video|editing|video editing|montage|montage vidéo)\s+(?:app|studio|editor|tool|tools|application)\b|\b(?:video editor|video editing|editing app|editing studio|studio vidéo|montage vidéo)\b/i.test(q);
- const voice=/\b(?:kio\s*voice|voice studio|audio studio)\b/i.test(q);
- if(voice&&/\b(?:open|launch|find|where|show|access|what|available|ouvre|ouvrir|où)\b/i.test(q)||/^(?:kio voice|voice studio)[?!. ]*$/.test(q)){const fence=String.fromCharCode(96,96,96);return "KIO Voice 2.0 is part of ORIVANE. Create local neural speech, voice effects and WAV sound effects. Open it to choose a voice or generate audio.\n\n"+fence+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view:"voice"}]})+"\n"+fence;}
- const model=/\b(?:modeling|modelling|3d modeling|3d modelling|modélisation)\s+(?:studio|app|editor|3d)\b|\b(?:orivane 3d|3d studio|studio de modélisation)\b/i.test(q);
- if(video&&model)return null;
- const ask=/\b(?:open|launch|find|where|access|unlock|available|have|know|show|locate|what is|what's|can you|do you|is there|permission|permissions|unlocked|ou|où|ouvre|ouvrir|trouver|accès|acces|disponible)\b/i.test(q)||/^(?:orivane studio|video editor|editing app|modeling studio|modelling studio|orivane 3d)[?!. ]*$/.test(q);
- if(!ask||(!video&&!model))return null;
- const french=/\b(?:ouvre|ouvrir|trouver|où|accès|acces|montage|modélisation|disponible)\b/i.test(q);
- if(model){
-  const blurb=french?"ORIVANE 3D Studio est installé. Ouvre l’éditeur de modélisation ou commence un message par 3D: pour proposer une modification.":"ORIVANE 3D Studio is installed. Open it here, or start a message with 3D: to ask for a scene edit.";
+// Navigation may suggest one button. It never clicks, writes, or applies an edit.
+function studioReply(input,turn=root.OrivaneChat?.interpret(input)){
+ const raw=String(input||"").trim();
+ if(raw.length>220 || turn && !turn.canSuggest)return null;
+ const q=(turn?.query??raw.normalize("NFD").toLowerCase().replace(/\p{M}/gu,"").replace(/[’‘]/g,"'").replace(/[^\p{L}\d']+/gu," ").trim())
+   .replace(/^(?:hey |hi |bro |orivane )?(?:(?:please|can you|could you|would you|peux tu|s'il te plait|s'il vous plait) )+/,"")
+   .replace(/ (?:please|for me|s'il te plait|s'il vous plait)$/,"");
+ const french=/\b(?:ouvre|ouvrir|trouver|ou|acces|montage|modelisation|disponible|reglages|parametres|editeur|studio video)\b/.test(q);
+ function offer(view,message){
   const fence=String.fromCharCode(96,96,96);
-  return blurb+"\n\n"+fence+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view:"modeling"}]})+"\n"+fence;
+  return message+"\n\n"+fence+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view}]})+"\n"+fence;
  }
- const message=french?"ORIVANE Studio est le studio de montage vidéo. Aucun rôle propriétaire n'est nécessaire pour ouvrir son raccourci; le site hébergé peut demander une connexion ChatGPT. Le contrôle direct des montages par l'IA n'est pas encore connecté.":"ORIVANE Studio is the video editor, separate from Developer and Modeling Studio. You don't need an owner role to open its workspace launcher. The hosted editor may require ChatGPT sign-in. Direct AI editing is not connected yet.";
- return message+"\n\n"+String.fromCharCode(96,96,96)+"orivane-actions\n"+JSON.stringify({actions:[{op:"open",view:"video"}]})+"\n"+String.fromCharCode(96,96,96);
+ const target=q.replace(/^(?:(?:where (?:is|are)|where's|where can i find|how (?:do|can) i (?:open|access)|open|launch|find|show(?: me)?|access|locate|unlock|do you (?:have|know)|is there|what is|what's|are|is|ou (?:est|sont)|ouvre|ouvrir|trouver|openen) )?(?:(?:a|an|the|my|le|la|les|mes|de|het) )?/,"")
+   .replace(/ (?:available|unlocked|disponible)$/,"");
+ const name=target.replace(/^(?:help me use|how do i use|how to use|comment utiliser|aide moi a utiliser) /,"").replace(/^orivane /,"");
+ const deskTarget=deskViews.find(([id,label])=>name===label.toLowerCase() && (q!==target||target!==name||["workspaces","evolution lab","personality studio","knowledge vault"].includes(name)));
+ if(deskTarget){
+  const [view,label,help]=deskTarget;
+  return offer(view,french?"Ouvre "+label+" dans les espaces de travail ORIVANE.":"**"+label+"** · "+help);
+ }
+ if(/^(?:orivane )?(?:settings|reglages|parametres|instellingen)$/.test(target) ||
+    /^(?:change|changer|modifie) (?:the |my |les |mes )?(?:settings|reglages|parametres)$/.test(q)){
+  return offer("settings",french?"Ouvre les paramètres pour choisir ce que tu veux modifier.":"Open Settings to choose what you’d like to change.");
+ }
+ if(/^(?:kio ?voice|voice studio|audio studio)$/.test(target)){
+  return offer("voice",french?"Ouvre KIO Voice pour créer des voix et des effets sonores.":"KIO Voice 2.0 is part of ORIVANE. Create local neural speech, voice effects and WAV sound effects. Open it to choose a voice or generate audio.");
+ }
+ if(/^(?:orivane 3d|(?:orivane )?(?:3d studio|studio 3d|studio de modelisation|(?:3d )?(?:modeling|modelling|modelisation) (?:studio|app|editor|3d)))$/.test(target)){
+  return offer("modeling",french?"ORIVANE 3D Studio est installé. Ouvre l’éditeur de modélisation ou commence un message par 3D: pour proposer une modification.":"ORIVANE 3D Studio is installed. Open it here, or start a message with 3D: to ask for a scene edit.");
+ }
+ if(/^(?:orivane studio|(?:dp editing|video|editing|video editing|montage|montage video) (?:app|studio|editor|tools?|application)|video editing|studio video|montage video|editeur video)$/.test(target)){
+  return offer("video",french?"ORIVANE Studio est le studio de montage vidéo. Tu peux ouvrir le raccourci sans rôle propriétaire. Le site peut demander une connexion ChatGPT. Le montage direct par IA n’est pas encore connecté.":"ORIVANE Studio is the video editor. You don't need an owner role to open its workspace launcher. The hosted editor may require ChatGPT sign-in. Direct AI editing is not connected yet.");
+ }
+ return null;
 }
-root.OrivaneAgent={normalizeActionReply,studioReply,studioCapability,validate,parseReply,apply,queue,take,instruction,views,safePath};
+root.OrivaneAgent={deskViews,normalizeActionReply,studioReply,studioCapability,codeInstruction,validate,parseReply,apply,queue,take,instruction,views,safePath};
 })(globalThis);

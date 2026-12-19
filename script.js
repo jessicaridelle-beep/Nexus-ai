@@ -137,6 +137,7 @@ function orivaneProjectCard(container,files,incomplete){
   buttons.append(orivaneArtifactButton("Open in Developer",()=>{try{OrivaneAgent.queue({actions:[...Array.from(files,([path,content])=>({op:"write_file",path,content})),{op:"open",view:"code"}]});location.assign("./developer.html#agent");}catch(e){status.textContent=e.message;}}));
  }
  if(!incomplete&&[...files.keys()].some(p=>/\.html?$/i.test(p))){
+  if(window.OrivaneDesk)buttons.append(orivaneArtifactButton("Edit in Forge",()=>{try{window.OrivaneDesk.openForge(orivaneProjectDocument(files));}catch(e){status.textContent=e.message;}}));
   const frame=document.createElement("iframe");frame.title="Generated application preview";frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";frame.style.cssText="width:100%;height:420px;min-height:250px;resize:vertical;border:1px solid #667080;border-radius:8px;background:white;";frame.hidden=true;
   const start=orivaneArtifactButton("▶ Play / Preview",()=>{try{const html=orivaneProjectDocument(files);frame.srcdoc=html;frame.hidden=false;stop.hidden=false;status.textContent="Preview started in an isolated browser frame. Execution has not been verified."; }catch(e){status.textContent=e.message;}});
   const stop=orivaneArtifactButton("Stop preview",()=>{frame.srcdoc="";frame.hidden=true;stop.hidden=true;status.textContent="Preview stopped.";});stop.hidden=true;buttons.prepend(start,stop);card.append(title,summary,buttons,list,status,frame);
@@ -159,6 +160,7 @@ function orivaneAgentCard(container,plan){
  if(developer){OrivaneAgent.queue(plan);location.assign("./developer.html#agent");return;}
  if(plan.actions.length!==1)throw Error("Open one tool at a time.");
  const a=plan.actions[0],ids={dashboard:()=>window.orivaneOpenDashboard?.(),projects:"projectsOpen",gif:"gifStudioOpen",plugins:"pluginsOpen",canvas:"canvasOpen",settings:"settingsOpen",research:"researchMode",study:"studyMode",help:"orivaneSupportOpen"},studio={images:"image",memory:"memory",automation:"automation",operations:"operations",video:"video",voice:"voice"};let target;
+ if(window.OrivaneDesk&&window.OrivaneAgent?.deskViews?.some(([id])=>a.view===id)){window.OrivaneDesk.open(a.view);return;}
  if(a.view==="modeling"&&window.Orivane3DHost){window.Orivane3DHost.open();return;}if(a.view==="video"&&typeof window.orivaneOpenStudio==="function"){window.orivaneOpenStudio("video");return;}if(typeof ids[a.view]==="function"){ids[a.view]();return;}
  if(ids[a.view])target=document.getElementById(ids[a.view]);else if(studio[a.view])target=document.querySelector('[data-studio="'+studio[a.view]+'"]');
  if(!target)throw Error("That tool is not available in this browser.");target.click();status.textContent="Tool opened or requested; follow any setup shown.";
@@ -178,7 +180,9 @@ function orivaneMarkdown(container,text){
   while(i<lines.length){
     const l=lines[i];if(!l.trim()){i++;continue;}
     const fence=l.match(/^\s*\x60\x60\x60(?:file:([A-Za-z0-9._/-]+)|([\w+-]*))\s*$/);
-    if(fence){const buf=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))buf.push(lines[i++]);const closed=i<lines.length;if(closed)i++;const value=buf.join("\n"),path=fence[1];if(fence[2]==="orivane-actions"){if(!closed)incomplete=true;continue;}const bar=add("div");bar.className="orivane-code-tools";const name=add("span",path||fence[2]||"Code",bar);const copy=orivaneArtifactButton("Copy code",async()=>{try{await navigator.clipboard.writeText(value);copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy code",1200);}catch{copy.textContent="Select code to copy";}});bar.append(copy);if(path&&closed&&orivaneSafePath(path)&&(!artifacts.has(path)||artifacts.get(path)===value)){artifacts.set(path,value);bar.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}else if(path){incomplete=true;name.textContent=path+" (incomplete, duplicate or invalid)";}else if(fence[2]?.toLowerCase()==="html"&&closed&&/<(?:html|!doctype|body)\b/i.test(value)&&!artifacts.has("index.html")){artifacts.set("index.html",value);}const pre=add("pre"),code=add("code",undefined,pre);code.textContent=value;if(fence[2])code.dataset.language=fence[2];continue;}
+    if(fence){const buf=[];i++;while(i<lines.length&&!/^\s*\x60\x60\x60\s*$/.test(lines[i]))buf.push(lines[i++]);const closed=i<lines.length;if(closed)i++;const value=buf.join("\n"),path=fence[1];
+    if(closed&&fence[2]==="orivane-chart"&&window.OrivaneDesk?.drawChart(container,value))continue;
+    if(fence[2]==="orivane-actions"){if(!closed)incomplete=true;continue;}const bar=add("div");bar.className="orivane-code-tools";const name=add("span",path||fence[2]||"Code",bar);const copy=orivaneArtifactButton("Copy code",async()=>{try{await navigator.clipboard.writeText(value);copy.textContent="Copied";setTimeout(()=>copy.textContent="Copy code",1200);}catch{copy.textContent="Select code to copy";}});bar.append(copy);if(path&&closed&&orivaneSafePath(path)&&(!artifacts.has(path)||artifacts.get(path)===value)){artifacts.set(path,value);bar.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}else if(path){incomplete=true;name.textContent=path+" (incomplete, duplicate or invalid)";}else if(fence[2]?.toLowerCase()==="html"&&closed&&/<(?:html|!doctype|body)\b/i.test(value)&&!artifacts.has("index.html")){artifacts.set("index.html",value);}const pre=add("pre"),code=add("code",undefined,pre);code.textContent=value;if(fence[2])code.dataset.language=fence[2];continue;}
     const flash=l.match(/^>\s*\[!FLASHCARD\]\s+(.+)$/i);
     if(flash){const node=add("details");node.className="orivane-answer-callout orivane-callout-details";add("summary",flash[1],node);i++;while(i<lines.length&&/^\s*>/.test(lines[i]))add("p",lines[i++].replace(/^\s*>\s?/,""),node);continue;}
     const progress=l.match(/^\[!PROGRESS\]\s+(\d{1,3})%\s+(.+)$/i);
@@ -304,13 +308,13 @@ function orivaneImagePrompt(value){
   const match=String(value).trim().match(/^(?:(?:please|can you|could you|would you)\s+)?(?:generate|create|make|draw|render)\s+(?:me\s+)?(?:(?:an?|the)\s+)?(?:image|picture|illustration|artwork|photo)\s+(?:of|showing|depicting|with|for|:)\s*(.+)$/is);
   return match?match[1].trim():null;
 }
-async function orivaneGenerateImage(prompt){
+async function orivaneGenerateImage(prompt,signal){
   const row=addMessage("assistant",""),host=orivaneCardHost(row);
   const card=orivaneChatElement("section","orivane-chat-card orivane-image-card"),status=orivaneChatElement("div","orivane-card-status","✦ Generating image…");status.setAttribute("role","status");
   card.append(status);host.append(card);
   try{
     if(prompt.length>500)throw Error("Please shorten the image prompt to 500 characters.");
-    const response=await fetch(ORIVANE_API_URL+"?action=create-image",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt})});
+    const response=await fetch(ORIVANE_API_URL+"?action=create-image",{signal,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt})});
     const data=await response.json();if(!response.ok)throw Error(data.error||"Image generation failed.");
     const url=data.image_data_url;
     if(typeof url!=="string"||url.length>6000030||!/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(url))throw Error("The image service returned no usable preview.");
@@ -318,7 +322,7 @@ async function orivaneGenerateImage(prompt){
     if(typeof img.decode==="function")await img.decode();
     const download=orivaneChatElement("a","",orivaneT("Download image"));download.href=url;download.download="orivane-image."+(url.startsWith("data:image/png")?"png":url.startsWith("data:image/webp")?"webp":"jpg");
     card.append(img,download);status.textContent="✓ Image generated";return "Image generated: "+prompt;
-  }catch(error){status.textContent="Image generation failed: "+String(error.message||"Try again.").slice(0,250);return "Image generation failed.";}
+  }catch(error){if(signal?.aborted){row.remove();throw error;}status.textContent="Image generation failed: "+String(error.message||"Try again.").slice(0,250);return "Image generation failed.";}
 }
 
 function renderMessageText(container,text){try{orivaneRenderMessageText(container,text);}catch{container.textContent=String(text||"");if(typeof orivaneBrowserReport==="function")orivaneBrowserReport(["browser_render_error"]);}}
@@ -328,8 +332,8 @@ function addMessage(role,text,restore=false,image=null){content.hidden=false;con
 if(image)el.append(orivaneImagePreview(image));
 const messageText=image?document.createElement("div"):el;
 renderMessageText(messageText,text);if(image)el.append(messageText);
-content.appendChild(el);return;}
- const row=document.createElement("div");row.className="assistant-message";const icon=document.createElement("span");icon.className="message-icon";icon.textContent="O";const body=document.createElement("div");body.className="message-body";const title=document.createElement("b");title.textContent=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}").assistantName||"ORIVANE"}catch{return "ORIVANE"}})()+" 🟠";const p=document.createElement("div");p.className="assistant-message-content";const parsed=orivaneParseCard(text);orivaneMessageSources.set(row,String(text));renderMessageText(p,orivaneUnclosedBold(parsed.text,true).text);const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent=orivaneT("Copy");copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(orivanePlainText(orivaneReadableReply(text)));copy.textContent=orivaneT("Copied!");setTimeout(()=>copy.textContent=orivaneT("Copy"),1400);}catch{copy.textContent="Select text to copy";}});actions.append(copy);const speak=document.createElement("button");speak.type="button";speak.textContent=orivaneT("Read aloud");speak.addEventListener("click",()=>{if(!("speechSynthesis" in window)){speak.textContent="Not supported";return;}if(window.speechSynthesis.speaking){window.speechSynthesis.cancel();speak.textContent=orivaneT("Read aloud");return;}const utterance=new SpeechSynthesisUtterance(orivanePlainText(orivaneReadableReply(text)));utterance.onend=()=>speak.textContent=orivaneT("Read aloud");utterance.onerror=()=>speak.textContent="Try again";speak.textContent=orivaneT("Stop");window.speechSynthesis.speak(utterance);});actions.append(speak);body.append(title,p,actions);row.append(icon,body);content.appendChild(row);if(parsed.card)orivaneRenderCard(row,parsed.card);return row;}
+content.appendChild(el);return el;}
+ const row=document.createElement("div");row.className="assistant-message";const icon=document.createElement("span");icon.className="message-icon";icon.textContent="O";const body=document.createElement("div");body.className="message-body";const title=document.createElement("b");title.textContent=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}").assistantName||"ORIVANE"}catch{return "ORIVANE"}})();const p=document.createElement("div");p.className="assistant-message-content";const parsed=orivaneParseCard(text);orivaneMessageSources.set(row,String(text));renderMessageText(p,orivaneUnclosedBold(parsed.text,true).text);const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.textContent=orivaneT("Copy");copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(orivanePlainText(orivaneReadableReply(text)));copy.textContent=orivaneT("Copied!");setTimeout(()=>copy.textContent=orivaneT("Copy"),1400);}catch{copy.textContent="Select text to copy";}});actions.append(copy);const speak=document.createElement("button");speak.type="button";speak.textContent=orivaneT("Read aloud");speak.addEventListener("click",()=>{if(!("speechSynthesis" in window)){speak.textContent="Not supported";return;}if(window.speechSynthesis.speaking){window.speechSynthesis.cancel();speak.textContent=orivaneT("Read aloud");return;}const utterance=new SpeechSynthesisUtterance(orivanePlainText(orivaneReadableReply(text)));utterance.onend=()=>speak.textContent=orivaneT("Read aloud");utterance.onerror=()=>speak.textContent="Try again";speak.textContent=orivaneT("Stop");window.speechSynthesis.speak(utterance);});actions.append(speak);body.append(title,p,actions);row.append(icon,body);content.appendChild(row);if(parsed.card)orivaneRenderCard(row,parsed.card);return row;}
 function restoreMemory(){if(!memoryEnabled)return;try{const saved=JSON.parse(localStorage.getItem(MEMORY_KEY)||"[]");if(Array.isArray(saved)){saved.slice(-30).forEach(m=>{if(m&&["user","assistant"].includes(m.role)&&typeof m.content==="string"){conversation.push(m);addMessage(m.role,m.content,true);}});if(conversation.length)welcome.hidden=true;}}catch{localStorage.removeItem(MEMORY_KEY);}}
 
 /* Local reply watchdog. Only fixed diagnostic codes are saved or sent by the authenticated owner. */
@@ -436,18 +440,124 @@ async function sendMessage(value){
  const imageAttachment=attachedImage;
  const originalPrompt=value;
  if(!value)value=imageAttachment.gifFrames?"Describe this GIF.":"Describe this image.";
- if(value.length>5500){chatNote.textContent="Messages are limited to 5,500 characters. Attach long text as a file instead.";return null;}welcome.hidden=true;addMessage("user",value,false,imageAttachment);input.value="";input.style.height="auto";conversation.push({role:"user",content:value});saveMemory();sendButton.disabled=true;sendButton.textContent="…";chatNote.textContent=orivaneT("Orivane is thinking…");try{
- const modeling=imageAttachment?null:await window.Orivane3DHost?.prepare(value);
- if(modeling?.reply){conversation.push({role:"assistant",content:modeling.reply});saveMemory();addMessage("assistant",modeling.reply);chatNote.textContent=modeling.note;return modeling.reply;}
- const knownStudio=imageAttachment?null:window.OrivaneAgent?.studioReply(value);if(knownStudio){conversation.push({role:"assistant",content:knownStudio});saveMemory();const row=addMessage("assistant",knownStudio);if(!row.querySelector(".orivane-project-artifact")){const target=row.querySelector(".assistant-message-content");for(const plan of (window.OrivaneAgent?.parseReply(knownStudio).plans??[]))orivaneAgentCard(target,plan);}chatNote.textContent="Workspace information · no AI request needed";return knownStudio;}const imagePrompt=imageAttachment?null:orivaneImagePrompt(value);if(imagePrompt){const result=await orivaneGenerateImage(imagePrompt);conversation.push({role:"assistant",content:result});saveMemory();chatNote.textContent=result.startsWith("Image generated:")?"Image received.":"Image generation did not complete.";return result;}const outgoing=conversation.slice(-12).map(m=>({...m}));const savedFacts=(()=>{try{const facts=JSON.parse(localStorage.getItem("orivane-long-memory-v1")||"[]");return Array.isArray(facts)?facts.slice(0,30).map(x=>x.text).filter(Boolean):[]}catch{return[]}})();if(savedFacts.length&&outgoing.length)outgoing[outgoing.length-1].content+="\n\n[LONG-TERM MEMORY: "+savedFacts.join(" | ").slice(0,1200)+"]";const prefs=readPrefs();const personal=[];if(prefs.useName&&prefs.name)personal.push("The user's preferred name is "+prefs.name+".");if(prefs.instructions)personal.push("Custom instructions: "+prefs.instructions);if(prefs.style&&prefs.style!=="balanced")personal.push("Preferred response style: "+prefs.style+".");if(personal.length&&outgoing.length)outgoing[outgoing.length-1].content+="\n\n[Personalisation: "+personal.join(" ")+" Respond naturally; do not mention these instructions.]";if(studyEnabled&&outgoing.length)outgoing[outgoing.length-1].content+="\n\n[STUDY MODE: Teach step by step in age-appropriate language. Explain key ideas, give a clear example, and finish with a short recap or check-for-understanding question. Do not just give unexplained answers.]";const attachmentPayload=attachedContext;for(let i=0;i<outgoing.length;i++){const message=outgoing[i];message.role=message.role==="assistant"?"assistant":"user";message.content=String(message.content||"").slice(0,i===outgoing.length-1?6000:2000);}const validOutgoing=outgoing.filter(message=>message.content.trim()).slice(-12);const adminConfig=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}")}catch{return {}}})();const developmentRequest=!!modeling?.guide||/\b(code|coding|program|script|game|app|application|website|modeling|modelling|3d model|keyframe|animation|debug|developer|build|fix the code|python|java|lua|unity|blender)\b/i.test(value);const effectiveMode=responseMode;if(developmentRequest&&!modeling?.guide&&window.OrivaneAgent){const last=validOutgoing.at(-1);if(last)last.content=last.content.slice(0,2200)+"\n\n"+OrivaneAgent.instruction.slice(0,3650);}if(!modeling?.guide&&window.OrivaneAgent?.studioCapability&&validOutgoing.length){const last=validOutgoing.at(-1);last.content=last.content.slice(0,6000-OrivaneAgent.studioCapability.length-45)+"\n\n[Current workspace capability: "+OrivaneAgent.studioCapability+"]";}if(modeling?.guide&&validOutgoing.length){const last=validOutgoing.at(-1);last.content=(value.slice(0,6000-modeling.guide.length-2)+"\n\n"+modeling.guide).slice(0,6000);}if(imageAttachment?.gifFrames){
+ if(value.length>5500){chatNote.textContent="Messages are limited to 5,500 characters. Attach long text as a file instead.";return null;}welcome.hidden=true;
+ const userRow=addMessage("user",value,false,imageAttachment),pending={role:"user",content:value};
+ input.value="";input.style.height="auto";conversation.push(pending);saveMemory();sendButton.disabled=true;sendButton.textContent="…";chatNote.textContent=orivaneT("Orivane is thinking…");
+ let run,finalRow,failed=false;
+ try{
+ run=window.OrivaneDesk?.begin();
+
+ const turn=OrivaneChat.interpret(value);
+ // Only the original request may enter an editor, change a scene or generate an image.
+ const withAttachment=!!(imageAttachment||attachedContext);
+ const modeling=withAttachment||turn.literal||turn.noStudio?null:await window.Orivane3DHost?.prepare(value);
+ run?.check();
+ if(modeling?.reply){conversation.push({role:"assistant",content:modeling.reply});saveMemory();finalRow=addMessage("assistant",modeling.reply);chatNote.textContent=modeling.note;return modeling.reply;}
+ if(run&&!withAttachment&&/^\/chart(?:\s|$)/i.test(value)){
+  const reply=OrivaneRuntime.chartCommand(value);
+  run.step("Built local chart response");
+  conversation.push({role:"assistant",content:reply});saveMemory();finalRow=addMessage("assistant",reply);
+  chatNote.textContent="Chart command · on this device";return reply;
+ }
+ const knownStudio=withAttachment||modeling?.guide?null:window.OrivaneAgent?.studioReply(value,turn);
+ if(knownStudio){
+  conversation.push({role:"assistant",content:knownStudio});saveMemory();
+  const row=finalRow=addMessage("assistant",knownStudio);
+  if(!row.querySelector(".orivane-project-artifact")){
+   const target=row.querySelector(".assistant-message-content");
+   for(const plan of (window.OrivaneAgent?.parseReply(knownStudio).plans??[]))orivaneAgentCard(target,plan);
+  }
+  chatNote.textContent="Workspace information · no AI request needed";
+  return knownStudio;
+ }
+ const imagePrompt=withAttachment?null:orivaneImagePrompt(value);
+ if(imagePrompt){
+  run?.step("Generating image");const result=await orivaneGenerateImage(imagePrompt,run?.signal);run?.check();
+  conversation.push({role:"assistant",content:result});saveMemory();
+  chatNote.textContent=result.startsWith("Image generated:")?"Image received.":"Image generation did not complete.";
+  return result;
+ }
+ if(run&&!withAttachment&&!modeling?.guide){
+  const local=OrivaneRuntime.scripted(value,run.settings);
+  if(local){
+   run.step("Custom reply matched");
+   conversation.push({role:"assistant",content:local});saveMemory();
+   finalRow=addMessage("assistant",local);chatNote.textContent="Personality Studio · on this device";return local;
+  }
+ }
+ const validOutgoing=OrivaneChat.recentMessages(conversation,turn);
  const latest=validOutgoing.at(-1);
- const note=imageAttachment.gifFrames>1
-  ? "\n\n[Attached GIF: "+imageAttachment.gifFrames+" sampled frames in reading order, left to right then top to bottom. Ignore unused blank space. Use the frames to describe visible changes and acknowledge uncertainty between samples.]"
-  : "\n\n[Attached GIF: one frame is available. Describe what is visible and avoid inferring motion from the still frame.]";
- latest.content=latest.content.slice(0,6000-note.length)+note;
-}
-const requestBody={messages:validOutgoing,language:orivaneLanguage(),attachments:attachmentPayload,...(imageAttachment?{image:imageAttachment.dataUrl}:{}),research:researchEnabled||adminConfig.research===true,mode:effectiveMode,developerMode:developmentRequest,localAIInstructions:String(adminConfig.instructions||"").slice(0,1200),localModel:["fast","thinking","pro"].includes(adminConfig.model)?adminConfig.model:"auto",localTemperature:adminConfig.temperature,localMaxTokens:adminConfig.maxTokens,localAssistantName:String(adminConfig.assistantName||"").slice(0,32),localWebsiteChanges:(()=>{try{return JSON.stringify(JSON.parse(localStorage.getItem("orivane-website-change-log-v1")||"[]").slice(0,20)).slice(0,5000)}catch{return "[]"}})(),stream:true,richChat:true};const requestAI=(stream)=>OrivaneLocal.request({...requestBody,stream,richChat:true},message=>{chatNote.textContent=message;});let response,data;let retried=false,streamedAttachmentError="";
+ const attachmentPayload=attachedContext;
+ const adminConfig=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}")||{}}catch{return {}}})();
+ run?.enable(!imageAttachment&&!modeling?.guide);
+ const effectiveMode=run?OrivaneRuntime.modeFor(value,responseMode,run.settings,run.overdrive):responseMode;
+ const developmentRequest=!!modeling?.guide||turn.development;
+ // Keep the entire prompt. Add complete, bounded notes only if there is space.
+ const annotate=(label,note)=>{
+  const suffix="\n\n["+label+": "+note+"]";
+  if(!note || latest.content.length+suffix.length>6000)return false;
+  latest.content+=suffix;
+  return true;
+ };
+ if(imageAttachment?.gifFrames){
+  annotate("Attached GIF",imageAttachment.gifFrames>1
+   ? imageAttachment.gifFrames+" sampled frames in reading order, left to right then top to bottom. Ignore unused blank space. Use the frames to describe visible changes and acknowledge uncertainty between samples."
+   : "One frame is available. Describe what is visible and avoid inferring motion from the still frame.");
+ }
+ if(modeling?.guide){
+  if(!annotate("Current workspace capability",modeling.guide))throw Error("Please shorten the scene request so the complete edit instructions fit.");
+ }else{
+  if(developmentRequest&&window.OrivaneAgent){
+   const modelingTools=turn.studio||/\b(?:3d|mesh|keyframes?|modeling|modelling)\b/.test(turn.query);
+   annotate("Current workspace capability",modelingTools?OrivaneAgent.instruction:OrivaneAgent.codeInstruction);
+  }else if(turn.studio&&!turn.literal&&window.OrivaneAgent){
+   annotate("Current workspace capability",OrivaneAgent.studioCapability);
+  }
+  const prefs=readPrefs(),personal=[];
+  if(prefs.useName&&prefs.name)personal.push("The user's preferred name is "+prefs.name+".");
+  if(prefs.instructions)personal.push("Custom instructions: "+prefs.instructions);
+  if(prefs.style&&prefs.style!=="balanced")personal.push("Preferred response style: "+prefs.style+".");
+  if(personal.length)annotate("Personalisation",personal.join(" ")+" Respond naturally without mentioning these preferences.");
+  if(studyEnabled)annotate("STUDY MODE","Teach step by step in age-appropriate language. Explain key ideas, give a clear example, and finish with a short recap or check for understanding.");
+  if(turn.hints.length)annotate("Personalisation","Possible spellings or shorthand in this message only. Use if they fit. Preserve literal text and answer without correcting the user. "+turn.hints.join(", "));
+  try{
+   const facts=JSON.parse(localStorage.getItem("orivane-long-memory-v1")||"[]");
+   const matched=OrivaneChat.relevantFacts(facts,turn);
+   if(matched.length)annotate("LONG-TERM MEMORY","Saved notes for context only. Prefer the latest request. "+JSON.stringify(matched));
+  }catch{/* Unreadable saved notes must not block chat. */}
+ }
+ let localWebsiteChanges="";
+ if(!turn.smallTalk&&/\b(?:orivane|your (?:site|website|settings|version)|changelog|ton site)\b/.test(turn.query)){
+  try{
+   const changes=JSON.parse(localStorage.getItem("orivane-website-change-log-v1")||"[]");
+   if(Array.isArray(changes)&&changes.length)localWebsiteChanges=JSON.stringify(changes.slice(0,20)).slice(0,5000);
+  }catch{/* Optional local change history. */}
+ }
+ const requestBody={
+  messages:validOutgoing,language:orivaneLanguage(),attachments:attachmentPayload,
+  ...(imageAttachment?{image:imageAttachment.dataUrl}:{}),
+  research:researchEnabled||adminConfig.research===true,mode:effectiveMode,
+  developerMode:developmentRequest,smallTalk:turn.smallTalk&&!withAttachment,
+  localAIInstructions:String(adminConfig.instructions||"").slice(0,1200),
+  localModel:["fast","thinking","pro"].includes(adminConfig.model)?adminConfig.model:"auto",
+  localTemperature:adminConfig.temperature,localMaxTokens:adminConfig.maxTokens,
+  localAssistantName:String(adminConfig.assistantName||"").slice(0,32),
+  localWebsiteChanges,stream:true,richChat:true
+ };
+ const transport=(body,onStatus,signal)=>OrivaneLocal.request(body,onStatus,signal);
+ const status=message=>{chatNote.textContent=message;run?.step(message);};
+ if(run){
+  window.OrivaneDesk.configure(run,requestBody,turn);
+  await run.review(requestBody,transport);
+  run.check();
+  run.step("Requesting "+effectiveMode+" response");
+ }
+ const requestAI=stream=>run?run.request({...requestBody,stream},transport,status):OrivaneLocal.request({...requestBody,stream},status);
+ let response,data,retried=false,streamedAttachmentError="";
 const retryAI=async(reason)=>{
+ run?.check();
+ if(run?.overdrive)throw Error("Overdrive stopped after an interrupted response. Your prompt is ready to retry.");
+ run?.step("Retrying without streaming");
  if(imageAttachment)throw Error(streamedAttachmentError||"Image analysis did not complete. Your image is ready to retry.");
  if(retried)throw Error("The AI connection could not recover. Please try again.");
  retried=true;orivaneBrowserReport([reason]);chatNote.textContent="Connection interrupted. Retrying without live streaming…";
@@ -460,16 +570,42 @@ const retryAI=async(reason)=>{
  }catch(error){orivaneBrowserReport(["browser_retry_failed"]);if(error.orivaneUsageLimit)throw error;throw Error("The AI could not reconnect. Your prompt is still available to retry.");}
 };
 try{response=await requestAI(true);}catch(error){data=await retryAI("browser_network_error");}
-let sources=[];let websiteStatus=response.headers.get("X-Orivane-Visit-Status")||"not-requested";let searchStatus=response.headers.get("X-Orivane-Search-Status")||"not-needed";let streamedError="",streamedLimit="";let richDone=false;let richSeen=false;if(!data&&response.headers.get("content-type")?.includes("text/event-stream")){if(!response.ok||!response.body){data=await retryAI("browser_reply_error");}else{const streamRow=addMessage("assistant","");const streamContent=streamRow?.querySelector(".assistant-message-content");let streamedReply="";let buffer="";let previewCard=null;const reader=response.body.getReader();const decoder=new TextDecoder();const consumeLine=line=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;try{const packet=JSON.parse(raw);if(packet.orivaneEvent){richSeen=true;switch(packet.orivaneEvent){case "request-started":orivaneStatus(streamRow,"Preparing response…");break;case "website-started":orivaneStatus(streamRow,"Reading the supplied website…");break;case "website-status":websiteStatus=packet.status;break;case "search-started":orivaneStatus(streamRow,"Searching the web…");break;case "search-status":searchStatus=packet.status;sources=Array.isArray(packet.sources)?packet.sources:[];orivaneStatus(streamRow,searchStatus==="searched"?"✓ Web sources received":searchStatus==="billing-required"?"Web search requires billing setup":searchStatus==="no-results"?"No web results":"Web search unavailable");break;case "answer-started":orivaneStatus(streamRow,"Preparing answer…");break;case "done":richDone=true;break;case "error":streamedError=String(packet.message||"The response failed.");streamedLimit=orivaneUsageLimit(packet.status,packet.code);break;}}const token=orivaneStreamToken(packet);if(token){streamedReply+=token;const parsed=orivaneParseCard(streamedReply,true);if(streamContent)orivaneStreamPreview(streamContent,parsed.text.replace(/\[ORIVANE_ACTIONS\][\s\S]*?(?:\[\/ORIVANE_ACTIONS\]|$)/gi,""));if(parsed.card&&!previewCard){previewCard=parsed.card;orivaneRenderCard(streamRow,previewCard,true);orivaneStatus(streamRow,"Question received…");}else if(!previewCard)orivaneStatus(streamRow,"Writing response…");}}catch{}};try{while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";for(const line of lines)consumeLine(line.replace(/\r$/,""));}buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer.replace(/\r$/,""));}catch(streamError){streamedError="The live response was interrupted.";}finally{try{reader.releaseLock();}catch{}streamRow?.remove();}
+let sources=[];let websiteStatus=response.headers.get("X-Orivane-Visit-Status")||"not-requested";let searchStatus=response.headers.get("X-Orivane-Search-Status")||"not-needed";let streamedError="",streamedLimit="";let richDone=false;let richSeen=false;if(!data&&response.headers.get("content-type")?.includes("text/event-stream")){if(!response.ok||!response.body){data=await retryAI("browser_reply_error");}else{const streamRow=addMessage("assistant","");const streamContent=streamRow?.querySelector(".assistant-message-content");let streamedReply="";let buffer="";let previewCard=null;const reader=response.body.getReader();
+const cancelReader=()=>reader.cancel().catch(()=>{});
+run?.signal.addEventListener("abort",cancelReader,{once:true});
+const decoder=new TextDecoder();const consumeLine=line=>{if(!line.startsWith("data:"))return;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")return;try{const packet=JSON.parse(raw);if(packet.orivaneEvent){richSeen=true;window.OrivaneDesk?.onEvent(run,packet);switch(packet.orivaneEvent){case "request-started":orivaneStatus(streamRow,"Preparing response…");break;case "website-started":orivaneStatus(streamRow,"Reading the supplied website…");break;case "website-status":websiteStatus=packet.status;break;case "search-started":orivaneStatus(streamRow,"Searching the web…");break;case "search-status":searchStatus=packet.status;sources=Array.isArray(packet.sources)?packet.sources:[];orivaneStatus(streamRow,searchStatus==="searched"?"✓ Web sources received":searchStatus==="billing-required"?"Web search requires billing setup":searchStatus==="no-results"?"No web results":"Web search unavailable");break;case "answer-started":orivaneStatus(streamRow,"Preparing answer…");break;case "done":richDone=true;break;case "error":streamedError=String(packet.message||"The response failed.");streamedLimit=orivaneUsageLimit(packet.status,packet.code);break;}}const token=orivaneStreamToken(packet);if(token){streamedReply+=token;const parsed=orivaneParseCard(streamedReply,true);if(streamContent)orivaneStreamPreview(streamContent,parsed.text.replace(/\[ORIVANE_ACTIONS\][\s\S]*?(?:\[\/ORIVANE_ACTIONS\]|$)/gi,""));if(parsed.card&&!previewCard){previewCard=parsed.card;orivaneRenderCard(streamRow,previewCard,true);orivaneStatus(streamRow,"Question received…");}else if(!previewCard)orivaneStatus(streamRow,"Writing response…");}}catch{}};try{while(true){const part=await reader.read();if(part.done)break;buffer+=decoder.decode(part.value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";for(const line of lines)consumeLine(line.replace(/\r$/,""));}buffer+=decoder.decode();if(buffer.trim())consumeLine(buffer.replace(/\r$/,""));}catch(streamError){streamedError="The live response was interrupted.";}finally{run?.signal.removeEventListener("abort",cancelReader);try{reader.releaseLock();}catch{}streamRow?.remove();}
+run?.check();
 if(streamedLimit)throw Error(streamedLimit);
 if(streamedError||(richSeen&&!richDone)){streamedAttachmentError=streamedError;data=await retryAI("browser_reply_error");}
 else if(!streamedReply.trim()){data=await retryAI("browser_empty_stream");}
 else{data={reply:streamedReply,webSearchStatus:searchStatus,webSources:sources,websiteVisitStatus:websiteStatus};}}}
 else if(!data){try{data=await response.json();}catch{data=await retryAI("browser_reply_error");}
 const limit=orivaneUsageLimit(response.status,data?.code);if(limit)throw Error(limit);
-if(!retried&&!imageAttachment&&(response.status>=500||(response.ok&&(typeof data.reply!=="string"||!data.reply.trim())))){data=await retryAI("browser_reply_error");}}if(!response.ok)throw new Error(data.error||"The AI service returned an error.");if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("The AI returned an empty response.");let reply=data.reply;const artifactCheck=window.OrivaneAgent?.parseReply(reply);if(developmentRequest&&artifactCheck?.incomplete&&!retried&&!imageAttachment){chatNote.textContent="The code was cut off. Requesting one complete replacement…";try{const repairResponse=await OrivaneLocal.request({...requestBody,stream:false,developerMode:true,research:false,messages:[...validOutgoing.slice(-3),{role:"assistant",content:reply.slice(0,5000)},{role:"user",content:"Your previous answer was cut off. Regenerate the requested complete project from the beginning. Prefer one compact self-contained index.html if a browser game. Use complete fenced file:path blocks, and close every block. Do not repeat explanations."}]},message=>{chatNote.textContent=message;});if(repairResponse.ok){const repair=await repairResponse.json(),checked=window.OrivaneAgent?.parseReply(repair.reply);if(typeof repair.reply==="string"&&checked&&!checked.incomplete&&!checked.invalid&&(checked.files.size||checked.plans.length))reply=repair.reply;}}catch{}}orivaneCheckReply(reply);conversation.push({role:"assistant",content:reply});saveMemory();const finalRow=addMessage("assistant",reply);orivaneCheckRenderedReply(finalRow,reply);requestAnimationFrame(()=>{if(finalRow?.isConnected)orivaneCheckRenderedReply(finalRow,reply);});orivaneStatus(finalRow,data.backend==="webgpu"?"✓ Generated on-device · "+data.model:data.backend==="ollama"?"✓ Generated by local Ollama · "+data.model:"✓ Response received");if(data.websiteVisitStatus==="visited")orivaneStatus(finalRow,"✓ Website read · Response received");else if(data.websiteVisitStatus==="unavailable")orivaneStatus(finalRow,"Website could not be read · Response received");orivaneSources(finalRow,data.webSources);if(attachmentPayload===attachedContext){attachedContext="";orivaneAttachmentNames=[];}
+if(!retried&&!imageAttachment&&(response.status>=500||(response.ok&&(typeof data.reply!=="string"||!data.reply.trim())))){data=await retryAI("browser_reply_error");}}if(!response.ok)throw new Error(data.error||"The AI service returned an error.");if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("The AI returned an empty response.");let reply=data.reply;const artifactCheck=window.OrivaneAgent?.parseReply(reply);run?.check();if(developmentRequest&&artifactCheck?.incomplete&&!retried&&!imageAttachment&&!run?.overdrive){chatNote.textContent="The code was cut off. Requesting one complete replacement…";try{run?.step("Requesting complete code");const repairBody={...requestBody,stream:false,developerMode:true,research:false,messages:[...validOutgoing.slice(-3),{role:"assistant",content:reply.slice(0,5000)},{role:"user",content:"Your previous answer was cut off. Regenerate the requested complete project from the beginning. Prefer one compact self-contained index.html if a browser game. Use complete fenced file:path blocks, and close every block. Do not repeat explanations."}]};const repairResponse=run?await run.request(repairBody,transport,status):await OrivaneLocal.request(repairBody,status);if(repairResponse.ok){const repair=await repairResponse.json(),checked=window.OrivaneAgent?.parseReply(repair.reply);if(typeof repair.reply==="string"&&checked&&!checked.incomplete&&!checked.invalid&&(checked.files.size||checked.plans.length))reply=repair.reply;}}catch{}}run?.check();orivaneCheckReply(reply);conversation.push({role:"assistant",content:reply});saveMemory();finalRow=addMessage("assistant",reply);orivaneCheckRenderedReply(finalRow,reply);requestAnimationFrame(()=>{if(finalRow?.isConnected)orivaneCheckRenderedReply(finalRow,reply);});orivaneStatus(finalRow,data.backend==="webgpu"?"✓ Generated on-device · "+data.model:data.backend==="ollama"?"✓ Generated by local Ollama · "+data.model:"✓ Response received");if(data.websiteVisitStatus==="visited")orivaneStatus(finalRow,"✓ Website read · Response received");else if(data.websiteVisitStatus==="unavailable")orivaneStatus(finalRow,"Website could not be read · Response received");orivaneSources(finalRow,data.webSources);if(attachmentPayload===attachedContext){attachedContext="";orivaneAttachmentNames=[];}
 if(imageAttachment===attachedImage)attachedImage=null;
-orivaneAttachmentLabel();const searchState=data.webSearchStatus;if(researchEnabled||searchState&&searchState!=="not-needed"){const labels={searched:"Web search completed · check cited sources in the reply.",unavailable:"Live web search is temporarily unavailable.", "billing-required":"Live search needs Cloudflare AI Gateway billing or a provider API key.", "no-results":"Live search returned no usable results."};chatNote.textContent=labels[searchState]||"Research mode is on · search availability depends on the Worker.";}else{chatNote.textContent=orivaneT("AI responses can be wrong. Check important information.");}return reply;}catch(error){orivaneBrowserReport([error instanceof TypeError?"browser_network_error":"browser_reply_error"]);if(conversation.at(-1)?.role==="user")conversation.pop();saveMemory();if(!input.value.trim()){input.value=originalPrompt;input.dispatchEvent(new Event("input",{bubbles:true}));}addMessage("assistant",error.message||"I couldn't reach the AI service. Please try again.");chatNote.textContent=/daily free AI usage limit/i.test(error.message||"")?"Cloud quota reached. Open AI backend to load a local model.":"Connection issue — check your selected AI backend.";return null;}finally{sendButton.disabled=false;sendButton.textContent="↑";content.scrollIntoView({behavior:"smooth",block:"end"});}}
+orivaneAttachmentLabel();const searchState=data.webSearchStatus;if(researchEnabled||searchState&&searchState!=="not-needed"){const labels={searched:"Web search completed · check cited sources in the reply.",unavailable:"Live web search is temporarily unavailable.", "billing-required":"Live search needs Cloudflare AI Gateway billing or a provider API key.", "no-results":"Live search returned no usable results."};chatNote.textContent=labels[searchState]||"Research mode is on · search availability depends on the Worker.";}else{chatNote.textContent=orivaneT("AI responses can be wrong. Check important information.");}return reply;
+ }catch(error){
+  failed=true;
+  const stopped=run?.signal.aborted;
+  if(!stopped)orivaneBrowserReport([error instanceof TypeError?"browser_network_error":"browser_reply_error"]);
+  if(conversation.at(-1)===pending){
+   conversation.pop();userRow?.remove();saveMemory();
+   if(!input.value.trim()){input.value=originalPrompt;input.dispatchEvent(new Event("input",{bubbles:true}));}
+   if(stopped){
+    chatNote.textContent=run.reason+" · "+OrivaneRuntime.elapsed(run.elapsed);
+    if(!conversation.length)welcome.hidden=false;
+   }else{
+    addMessage("assistant",error.message||"I couldn't reach the AI service. Please try again.");
+    chatNote.textContent=/daily free AI usage limit/i.test(error.message||"")?"Cloud quota reached. Open AI backend to load a local model.":"Check the message above before retrying.";
+   }
+  }
+  return null;
+ }finally{
+  sendButton.disabled=false;sendButton.textContent="↑";
+  if(run)window.OrivaneDesk.end(run,finalRow,failed);
+  content.scrollIntoView({behavior:"smooth",block:"end"});
+ }
+}
 let voiceModeActive=false,voiceRecognition=null,voiceFinalText="",voiceListening=false;
 const voicePanel=document.getElementById("voiceMode"),voiceStatus=document.getElementById("voiceModeStatus"),voiceTranscript=document.getElementById("voiceTranscript"),voiceListenButton=document.getElementById("voiceListen"),voiceSendButton=document.getElementById("voiceSend"),voiceOrb=document.getElementById("voiceOrb");
 function setVoiceStatus(message,state=""){voiceStatus.textContent=message;voiceOrb.classList.toggle("is-listening",state==="listening");voiceOrb.classList.toggle("is-speaking",state==="speaking");}
@@ -505,7 +641,7 @@ form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value);}
 input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
-document.getElementById("newChat").addEventListener("click",()=>{conversation.length=0;content.replaceChildren();if(memoryEnabled)localStorage.removeItem(MEMORY_KEY);welcome.hidden=false;chatNote.textContent=orivaneT("New conversation started.");input.value="";sidebar.classList.remove("open");document.getElementById("currentPage").textContent="Chat";window.scrollTo({top:0,behavior:"smooth"});});
+document.getElementById("newChat").addEventListener("click",()=>{window.OrivaneDesk?.cancel();conversation.length=0;content.replaceChildren();if(memoryEnabled)localStorage.removeItem(MEMORY_KEY);welcome.hidden=false;chatNote.textContent=orivaneT("New conversation started.");input.value="";sidebar.classList.remove("open");document.getElementById("currentPage").textContent="Chat";window.scrollTo({top:0,behavior:"smooth"});});
 const desktopSidebarQuery=window.matchMedia("(min-width: 801px)");
 if(localStorage.getItem("orivane-sidebar-collapsed")==="true"&&desktopSidebarQuery.matches)document.body.classList.add("sidebar-collapsed");
 document.getElementById("menuButton").setAttribute("aria-label","Toggle navigation");
@@ -523,7 +659,8 @@ if(localStorage.getItem("orivane-theme")==="light")document.body.classList.add("
 document.querySelectorAll(".side-link").forEach(button=>button.addEventListener("click",()=>{if(button.dataset.view!=="chat"){chatNote.textContent=button.dataset.view==="projects"?"Projects workspace opened.":"Saved ideas are planned for a future update.";setTimeout(()=>{if(chatNote.textContent.includes("planned for a future update"))chatNote.textContent="Orivane can make mistakes. Check important information.";},3500);}else document.getElementById("currentPage").textContent="Chat";document.querySelectorAll(".side-link").forEach(b=>b.classList.toggle("active",b===button));sidebar.classList.remove("open");}));
 document.getElementById("memoryButton").addEventListener("click",()=>{memoryEnabled=!memoryEnabled;localStorage.setItem(MEMORY_FLAG,String(memoryEnabled));if(memoryEnabled){saveMemory();chatNote.textContent="Memory on: this device will remember up to 30 recent messages.";}else{localStorage.removeItem(MEMORY_KEY);chatNote.textContent="Memory off: saved conversation data was cleared from this device.";}renderMemoryButton();});
 document.getElementById("emojiButton").addEventListener("click",()=>{const emoji=emojiChoices[Math.floor(Math.random()*emojiChoices.length)];const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;input.value=input.value.slice(0,start)+emoji+input.value.slice(end);input.focus();input.setSelectionRange(start+emoji.length,start+emoji.length);input.dispatchEvent(new Event("input"));});
-renderMemoryButton();restoreMemory();
+renderMemoryButton();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",restoreMemory,{once:true});else restoreMemory();
 
 /* Profile and personalisation settings */
 const PREF_KEY="orivane-preferences-v1",PROFILE_KEY="orivane-profile-v1";

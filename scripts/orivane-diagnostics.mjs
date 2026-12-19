@@ -74,6 +74,14 @@ check("Workspace assistant identifies Studio without guessing permissions",()=>{
  assert.equal(a.studioReply("Fix the video editor"),null);
  assert.equal(a.studioReply("Hello"),null);
 });
+check("Chat intent, memory selection and tool routing",()=>{
+ const suite=spawnSync(process.execPath,["--test","scripts/chat-intent.test.mjs"],{timeout:30000,encoding:"utf8"});
+ assert.equal(suite.status,0);
+});
+check("Guardian checks workspace controls, model budgets, synthetic prompts and video indexing",()=>{
+ const suite=spawnSync(process.execPath,["--test","scripts/workspaces.test.mjs","scripts/frames.test.mjs"],{timeout:45000,encoding:"utf8"});
+ assert.equal(suite.status,0);
+});
 check("Reply watchdog catches known empty and error replies",()=>{
   const ctx=vm.createContext({});
   vm.runInContext(extract(worker,"function orivaneUnclosedBold(","function orivaneDiagnosticToken("),ctx);
@@ -122,7 +130,7 @@ check("Chat links are clickable and unsafe schemes rejected",()=>{
   const makeNode=tag=>({tag,children:[],append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);}});
   const ctx=vm.createContext({URL,document:{createElement:makeNode,createTextNode:text=>({tag:"#text",text})}});
   vm.runInContext(extract(browser,"function appendLink(","function getGifUrlFromText("),ctx);
-  vm.runInContext(extract(browser,"function orivaneInline(","function orivaneMarkdown("),ctx);
+  vm.runInContext(extract(browser,"function orivaneDecodeProseEntities(","function orivaneMarkdown("),ctx);
   const links=text=>{const n=makeNode("div");ctx.orivaneInline(n,text);return n.children.filter(x=>x.tag==="a");};
   assert.equal(links("Visit https://example.com/test.")[0].href,"https://example.com/test");
   assert.equal(links("www.example.com")[0].href,"https://www.example.com/");
@@ -136,7 +144,7 @@ check("Streaming Markdown and readable copy formatting",()=>{
   const makeNode=tag=>({tag,children:[],classList:{remove(){}},append(...items){this.children.push(...items);},appendChild(item){this.children.push(item);},replaceChildren(...items){this.children=items;}});
   const ctx=vm.createContext({URL,document:{createElement:makeNode,createDocumentFragment:()=>makeNode("fragment"),createTextNode:text=>({tag:"#text",text})}});
   vm.runInContext(extract(browser,"function appendLink(","function getGifUrlFromText("),ctx);
-  vm.runInContext(extract(browser,"function orivaneInline(","function orivaneMarkdown("),ctx);
+  vm.runInContext(extract(browser,"function orivaneDecodeProseEntities(","function orivaneMarkdown("),ctx);
   const target=makeNode("div");ctx.orivaneStreamPreview(target,"**Bold** *italic* ~~old~~");
   const tags=target.children[0].children.map(n=>n.tag);
   assert.ok(tags.includes("strong"));assert.ok(tags.includes("em"));assert.ok(tags.includes("del"));

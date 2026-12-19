@@ -3,6 +3,42 @@ Your personal AI platform.
 
 [![OpenRepos](https://img.shields.io/endpoint?url=https://openrepos.org/status/orivane.openrepos.org.json&style=flat-square)](https://orivane.openrepos.org/)
 
+## Chat and saved notes
+
+Chat keeps your original wording. Common typos and shorthand can help identify a request or supply spelling hints to the model. For example, `chnage teh setings` offers a button to open Settings. You choose whether to open it. Use `new topic` to leave the previous discussion out of the next request while keeping it in the transcript.
+
+Long-term Memory stores notes separately from the recent chat history setting. Chat selects up to three notes by matching words in the current request. A general request to recall saved notes can return the three newest. Selected notes travel with the message to your chosen AI backend. You can review or remove notes in Long-term Memory.
+
+Run `node --test scripts/chat-intent.test.mjs` from the repository root with Node 22.12 or later. These tests use simulated model and search responses and require no account or network access.
+
+## Workspaces and chat controls
+
+Open **Workspaces** in the sidebar. On a phone, use the menu in the upper left. The plus button next to the prompt holds file, image, GIF keyboard, research, memory, emoji, chart and video tools. To make a local chart, try `/chart Mon=12, Tue=18, Wed=9`. To see a workspace shortcut, try `help me use ORIVANE Forge`.
+
+- **Forge** edits one HTML document. Choose Preview to run it in a sandbox, then save locally or download. Review unfamiliar code before opening an exported file outside the sandbox.
+- **Personality Studio** controls the response style and optional short local replies. **DNA** keeps the last twelve settings changes on this device. These versions can include private instructions and custom reply text.
+- **Genesis** creates a single-response specialist. Its goal and notes accompany the prompt sent to the chosen model. Its optional text check only looks for the specified phrase.
+- **Knowledge Vault** holds local notes. Attach a note explicitly to include it in a request. **Timeline** branches at a previous reply. **Team handoff** shares just the brief, title and feedback through a manually exchanged JSON file.
+- **Evolution Lab** checks synthetic requests against local routing rules. Its static read-only observer is `lab.html`. The optional Dream check runs when an enabled tab is idle. No model is trained. These results measure routing and give no score for generated answers.
+
+### Overdrive
+
+Arm one text reply from the composer. The selected limit of 2–16 requests includes the final answer. Each review runs sequentially on the selected backend and can use quota. Earlier reviews are tentative suggestions. Only the final answer can use web research. These roles cannot execute code or independently check external facts. The time limit is a maximum of 2, 10, 30 or 60 minutes. Stop cancels local work and prevents retries. A provider may already have processed a sent request.
+
+The timer measures elapsed time. Expand the summary under the answer to see recorded steps. Private model reasoning is never requested or displayed. Adaptive mode is optional. It can select Thinking for difficult prompts in Fast mode.
+
+### Vision
+
+Choose a local recording. For precise stepping and complete scans, Vision needs browser WebCodecs support and a compatible non-fragmented H.264 MP4 up to 256 MB and 120,000 frames. Other playable recordings use approximate seeking. A sampled scan checks up to 600 moments. Click a spot to follow a small patch by brightness. It may drift. Timeline markers identify brightness changes for review. Attach a still to send it with your next message.
+
+Import SRT or VTT captions, edit individual lines and export a VTT transcript. The optional local transcriber accepts up to five minutes and 64 MB when the browser can decode the audio. It asks before loading the pinned Transformers.js runtime and Whisper Tiny model from external hosts. The worker receives mono audio at 16 kHz. Review generated captions for errors. Local text recognition requires browser support for TextDetector.
+
+### Preview and checks
+
+Run `node scripts/build-workspace-preview.mjs` to build a single offline HTML file from the app. It separates preview storage, blocks model and network requests, and omits the separately hosted apps. Open it in a JavaScript-enabled browser. The full site also requires the matching Worker update for the review and chart behavior.
+
+Run `node --test scripts/*.test.mjs voice/tests/*.test.mjs` and `node scripts/orivane-diagnostics.mjs` from a Git working tree. FFmpeg with libx264 and ffprobe enable the generated MP4 fixture checks. The browser suite in `scripts/orivane-browser-tests.mjs` requires Playwright and Chromium.
+
 ## 3D Studio
 
 Open **3D Studio** from the main ORIVANE workspace. In chat, try `3D: Add a purple sphere named Core` or `3D: Move Core to 0, 3, 0`. Approve the proposed changes to apply them together to the editable scene. The command presets and local scene inspection work without a model request. The selected ORIVANE model can propose more complex edits. Sharing the bounded scene summary with the model is optional and disabled by default.

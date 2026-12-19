@@ -65,6 +65,40 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ await check("Browser: phone workspace navigation, chart and Forge preview",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  for(const width of [320,390,768,1024,1440]){
+   await page.setViewportSize({width,height:830});
+   const overflow=await page.locator("#chatForm .composer-tools").evaluate(n=>n.scrollWidth-n.clientWidth);
+   assert.ok(overflow<=1,"Composer overflow at "+width);
+  }
+  await page.setViewportSize({width:390,height:830});
+  await page.getByRole("button",{name:"Build a tool",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:"Preview",exact:true}).click();
+  const preview=page.frameLocator(".od-preview");
+  await preview.getByText("Complete one").click();
+  assert.equal(await preview.locator("#count").innerText(),"1 / 5");
+  await panel.getByRole("button",{name:"All workspaces"}).click();
+  await panel.getByRole("searchbox").fill("evolution");
+  await panel.getByRole("button",{name:/Evolution Lab/}).click();
+  await panel.getByRole("button",{name:"Failures",exact:true}).click();
+  assert.match(await panel.locator(".ev-list").innerText(),/No failures/);
+  await panel.getByRole("button",{name:"Close workspace"}).click();
+  const reply=await send(page,"/chart Mon=4, Tue=9");
+  await reply.getByRole("button",{name:"Sort by value"}).click();
+  assert.match(await reply.locator(".od-bar").first().innerText(),/Tue/);
+  assert.equal(count(),0);
+ }));
+ await check("Browser: one reply with Overdrive followed by normal mode",()=>withPage(local,(_,payload)=>json(payload.reviewOnly?"Review":"Final answer"),async(page,count)=>{
+  await page.getByRole("button",{name:"Overdrive",exact:true}).click();
+  await page.getByRole("button",{name:"Arm next text reply"}).click();
+  const first=await send(page,"Explain motion.");
+  assert.match(await first.locator(".od-time summary").innerText(),/Overdrive.+3 model requests/);
+  assert.equal(count(),3);
+  assert.equal(await page.locator(".od-drive").getAttribute("aria-pressed"),"false");
+  await send(page,"Why?");
+  assert.equal(count(),4);
+ }));
  await check("Browser: Studio discovery and launcher work without owner access or model calls",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
   const row=await send(page,"Can you find the editing app?");
   assert.ok((await body(row)).includes("ORIVANE Studio"));
@@ -150,6 +184,7 @@ try{
   await preview.waitFor();
   assert.equal(await input.inputValue(),"Keep this draft");
   await page.getByRole("button",{name:"Remove image",exact:true}).click();
+  await page.getByRole("button",{name:"Attachments and tools",exact:true}).click();
   await page.getByRole("button",{name:"Paste image",exact:true}).click();
   await preview.waitFor();
   assert.match(await preview.getAttribute("src"),/^data:image\/jpeg;base64,/);
@@ -160,6 +195,7 @@ try{
   assert.equal(await preview.count(),0);
  }));
  await check("Browser: clipboard denial, missing API, text-only clipboard, file picker and drop fallbacks",()=>withPage(local,()=>json("Unexpected reply"),async(page,count)=>{
+  await page.getByRole("button",{name:"Attachments and tools",exact:true}).click();
   const button=page.getByRole("button",{name:"Paste image",exact:true});
   const preview=page.locator("#orivaneAttachmentTray img");
   await page.evaluate(()=>{Object.defineProperty(navigator.clipboard,"read",{configurable:true,value:async()=>{throw new DOMException("Denied","NotAllowedError");}});});
@@ -195,6 +231,7 @@ try{
   const input=page.locator("#promptInput"),picker=page.getByRole("button",{name:"Keyboard GIF",exact:true});
   const target=page.getByRole("textbox",{name:"Gboard GIF insertion field"}),preview=page.locator("#orivaneAttachmentTray img");
   await input.fill("Preserve my message");
+  await page.getByRole("button",{name:"Attachments and tools",exact:true}).click();
   await picker.click();
   assert.equal(await target.evaluate(e=>e.isContentEditable&&document.activeElement===e),true);
   const insert=type=>target.evaluate((element,{gif,type})=>{
@@ -267,6 +304,7 @@ try{
   await detail.locator("summary").click();
   assert.notEqual(await detail.getAttribute("open"),null);
   await row.getByRole("button",{name:"Save reply",exact:true}).click();
+  if(!(await page.locator("details.compact-more").evaluate(n=>n.open)))await page.locator("details.compact-more > summary").click();
   await page.getByRole("button",{name:"Saved replies",exact:true}).click();
   assert.ok((await page.locator("#orivaneSavedReplies").innerText()).includes("Main answer"));
   await row.getByRole("button",{name:"Follow-up",exact:true}).click();

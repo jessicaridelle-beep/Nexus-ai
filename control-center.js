@@ -6,7 +6,7 @@ const safeRead=(key,fallback)=>{try{const value=JSON.parse(localStorage.getItem(
 const safeWrite=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value));}catch{}};
 const HISTORY_KEY="orivane-chat-history-v1",FOLDER_KEY="orivane-chat-folders-v1",THEME_KEY="orivane-theme-preset-v1",SOUND_KEY="orivane-sounds-enabled";
 const themes={
- ember:{name:"Ember",swatch:"linear-gradient(120deg,#090b12,#ff8a32)",vars:["#090b12","#10141e","#131927","#f4f5fa","#929bad","#ff8a32","#ffc16e","rgba(188,200,226,.13)","rgba(0,0,0,.22)"]},
+ ember:{name:"Ember",swatch:"linear-gradient(120deg,#101012,#ffb144)",vars:["#101012","#171719","#222225","#f6f5f2","#a19fa6","#ffb144","#ffcb78","#ffffff1a","rgba(0,0,0,.22)"]},
  arctic:{name:"Arctic",swatch:"linear-gradient(120deg,#f2f7fd,#3988d8)",vars:["#edf2f8","#ffffff","#e3ebf5","#182233","#65748a","#2676d2","#6eb5ff","rgba(36,63,96,.15)","rgba(35,55,80,.12)"]},
  violet:{name:"Nebula",swatch:"linear-gradient(120deg,#100d1b,#a78bfa)",vars:["#0d0b16","#171326","#211a35","#f5f0ff","#a99fbd","#a78bfa","#d5b8ff","rgba(205,180,255,.15)","rgba(0,0,0,.28)"]},
  forest:{name:"Forest",swatch:"linear-gradient(120deg,#0a1512,#50c99a)",vars:["#09130f","#101e18","#16271f","#effaf3","#94aa9c","#50c99a","#a4edc9","rgba(174,225,195,.14)","rgba(0,0,0,.25)"]}
@@ -76,6 +76,7 @@ function buildDashboard(){
  return dashboard;
 }
 function buildAmbient(){
+ if(window.OrivaneDesk)return;
  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  const canvas=document.createElement("canvas");canvas.id="orivaneParticleCanvas";canvas.setAttribute("aria-hidden","true");document.body.prepend(canvas);
  const ctx=canvas.getContext("2d");if(!ctx)return;

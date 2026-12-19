@@ -131,6 +131,12 @@
       setTimeout(() => { if (copy.isConnected) copy.textContent = "Copy HTML"; }, 1500);
     });
     actions.append(open, copy);
+    if(window.OrivaneDesk){
+      const edit=document.createElement("button");
+      edit.type="button";edit.textContent="Edit in Forge";
+      edit.onclick=()=>window.OrivaneDesk.openForge(artifact.document);
+      actions.append(edit);
+    }
     card.append(head, preview, actions);
     body.appendChild(card);
     artifactStore.push(artifact);
