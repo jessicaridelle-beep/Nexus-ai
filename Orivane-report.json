@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-19T17:37:10.556Z",
-  "commit": "a720e2aba28e2b3e9e1c10ac91e226434a127fc6",
+  "generatedAt": "2026-12-19T17:53:02.394Z",
+  "commit": "261f29f21fa4cab9f0e3ef2443942c9be2e0a46e",
   "codeChecks": {
-    "passed": 70,
+    "passed": 71,
     "failed": 0,
     "checks": [
       {
@@ -97,6 +97,10 @@
       },
       {
         "name": "JavaScript syntax: owner-panel.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: reply-ui.js",
         "status": "pass"
       },
       {
@@ -291,8 +295,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 17,
-    "failed": 0,
+    "passed": 18,
+    "failed": 1,
     "skipped": 1,
     "checks": [
       {
@@ -356,8 +360,18 @@
         "status": "pass"
       },
       {
-        "name": "Browser: inline code and file fences stay literal",
+        "name": "Browser: compact code, exact clipboard, wrapping and expansion on phone",
         "status": "pass"
+      },
+      {
+        "name": "Browser: speech toggle, live code updates and Stop work during a delayed stream",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: inline code and file fences stay literal",
+        "status": "fail",
+        "code": "assertion_failed",
+        "stage": "file_download_control"
       },
       {
         "name": "Browser: expandable answers, saved replies and follow-up drafts",
