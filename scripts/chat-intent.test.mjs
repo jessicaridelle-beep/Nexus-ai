@@ -371,3 +371,16 @@ test("Fast finishes split UTF-8 streams without waiting for diagnostic writes",a
  }finally{writes.resolve();await Promise.all(tasks);}
  assert.deepEqual(steps.slice(-2),["batch","DELETE"]);
 });
+test("Fast code requests keep the full code budget and skip unrelated card instructions",async()=>{
+ const runs=[],env={AI:{async run(name,options){runs.push(options);return {response:"Fixture"};}}};
+ for(const [text,mode] of [["Write a JS counter","fast"],["Write a JS counter","thinking"],["Write a quiz","fast"]]){
+  const result=await worker.fetch(fastRequest(text,{mode,developerMode:true}),env);
+  assert.equal(result.status,200);
+ }
+ assert.equal(runs[0].max_tokens,4096);
+ assert.match(systemText(runs[0]),/language-tagged Markdown fence/);
+ assert.match(systemText(runs[0]),/file:relative\/path.ext/);
+ assert.doesNotMatch(systemText(runs[0]),/INTERACTIVE CHAT CARDS/);
+ assert.match(systemText(runs[2]),/INTERACTIVE CHAT CARDS/);
+ assert.ok(systemText(runs[1]).length-systemText(runs[0]).length>2100);
+});

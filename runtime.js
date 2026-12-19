@@ -148,5 +148,55 @@ function chartCommand(text){
  const fence=String.fromCharCode(96,96,96);
  return fence+"orivane-chart\n"+data+"\n"+fence;
 }
-root.OrivaneRuntime=Object.freeze({config,defaults,voices,tone,scripted,modeFor,job,elapsed,chart,chartCommand});
+// Only speak fixed descriptions of events. No generated text, tool results,
+// attachment names or private review notes are sent to the speech engine.
+const captions={
+ preparing:["I’m getting ready…","Je me prépare…","Ik bereid me voor…","Ich bereite mich vor…","Me estoy preparando…"],
+ request:["I’m preparing your answer…","Je prépare ma réponse…","Ik bereid je antwoord voor…","Ich bereite die Antwort vor…","Estoy preparando tu respuesta…"],
+ coding:["I’m preparing the code…","Je prépare le code…","Ik bereid de code voor…","Ich bereite den Code vor…","Estoy preparando el código…"],
+ page:["I’m reading the page…","Je lis la page…","Ik lees de pagina…","Ich lese die Seite…","Estoy leyendo la página…"],
+ search:["I’m searching the web…","Je cherche sur le Web…","Ik zoek op het web…","Ich suche im Web…","Estoy buscando en la web…"],
+ writing:["I’m writing the reply…","Je rédige ma réponse…","Ik schrijf het antwoord…","Ich schreibe die Antwort…","Estoy escribiendo la respuesta…"],
+ code:["I’m writing the code…","J’écris le code…","Ik schrijf de code…","Ich schreibe den Code…","Estoy escribiendo el código…"],
+ image:["I’m generating the image…","Je génère l’image…","Ik maak de afbeelding…","Ich erstelle das Bild…","Estoy generando la imagen…"],
+ review:["I’m reviewing the request…","Je vérifie la demande…","Ik bekijk de vraag…","Ich prüfe die Anfrage…","Estoy revisando la solicitud…"],
+ repair:["I’m requesting the missing code…","Je demande le code manquant…","Ik vraag de ontbrekende code op…","Ich fordere den fehlenden Code an…","Estoy solicitando el código que falta…"],
+ retry:["I’m reconnecting…","Je me reconnecte…","Ik maak opnieuw verbinding…","Ich verbinde mich erneut…","Estoy reconectando…"],
+ wait:["I’m still waiting for the first text…","J’attends encore le début de la réponse…","Ik wacht nog op de eerste tekst…","Ich warte noch auf den ersten Text…","Sigo esperando el primer texto…"],
+ enabled:["I’ll speak progress updates.","J’annoncerai les étapes.","Ik zal de voortgang voorlezen.","Ich werde den Fortschritt ansagen.","Te contaré el progreso."],
+ lines:["lines","lignes","regels","Zeilen","líneas"],chars:["chars","car.","tekens","Zeichen","car."]
+};
+function languageIndex(lang){return Math.max(0,["en","fr","nl","de","es"].indexOf(lang.split("-")[0]));}
+function phrase(key,lang="en"){return captions[key][languageIndex(lang)];}
+const phaseNames={
+ "Preparing response":"preparing","Generating image":"image","Reading the supplied page":"page",
+ "Searching the web":"search","First response text received":"writing","Writing code":"code",
+ "Requesting complete code":"repair","Reconnecting":"retry","Writing the reply":"writing"
+};
+function activity(label,developer){
+ if(/^Requesting (?:fast|thinking|pro) response$/.test(label)||label==="Writing the answer")return developer?"coding":"request";
+ if(/ · \d+ of \d+$/.test(label)&&!label.startsWith("Final answer"))return "review";
+ return Object.hasOwn(phaseNames,label)?phaseNames[label]:"";
+}
+function narrator(engine,Utterance,now=()=>performance.now()){
+ let current=null,last=-Infinity,previous="";
+ const stop=()=>{
+  const playing=current;current=null;last=-Infinity;previous="";
+  if(playing)try{engine.cancel();}catch{}
+ };
+ const say=(key,lang,force=false)=>{
+  if(!Object.hasOwn(captions,key)||!engine||!Utterance)return false;
+  if(!force&&(key===previous||current||now()-last<3800))return false;
+  if(force)stop();
+  try{
+   if(engine.speaking||engine.pending)return false;
+   const line=new Utterance(phrase(key,lang));
+   line.lang=lang;line.rate=1.04;
+   line.onerror=line.onend=()=>{if(current===line)current=null;};
+   current=line;previous=key;last=now();engine.speak(line);return true;
+  }catch{current=null;return false;}
+ };
+ return {say,stop};
+}
+root.OrivaneRuntime=Object.freeze({activity,narrator,phrase,config,defaults,voices,tone,scripted,modeFor,job,elapsed,chart,chartCommand});
 })(globalThis);

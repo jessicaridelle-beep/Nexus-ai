@@ -4,6 +4,7 @@
 const R=root.OrivaneRuntime,$=id=>document.getElementById(id);
 const style=$("odStyle");if(style)document.head.append(style);
 const paths={
+ speaker:"M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14",
  plus:"M12 5v14M5 12h14",spark:"M12 2c1 7 3 9 10 10-7 1-9 3-10 10C11 15 9 13 2 12c7-1 9-3 10-10Z",
  grid:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
  bolt:"M14 2 4 14h7l-1 8 10-12h-7z", close:"M6 6l12 12M6 18 18 6",
@@ -200,7 +201,64 @@ drive.append(el("span","","Overdrive"));drive.setAttribute("aria-label","Overdri
 const configureBtn=iconButton("Configure Overdrive",()=>open("overdrive"),"down");
 const driveGroup=group(drive,configureBtn);driveGroup.className="od-drive-group";
 const stop=iconButton("Stop generation",()=>active?.stop(),"stop");stop.id="odStop";stop.hidden=true;
-const live=el("div","od-live"),stage=el("span"),clock=el("time");live.hidden=true;stage.setAttribute("role","status");live.append(stage,clock);form.before(live);
+const live=el("div","od-live"),stage=el("span","od-stage"),clock=el("time"),measure=el("span","od-measure");
+const pulse=el("span","od-pulse");pulse.setAttribute("aria-hidden","true");pulse.append(el("i"),el("i"),el("i"));
+const details=el("div","od-activity");
+details.append(stage,measure);stage.setAttribute("role","status");measure.setAttribute("aria-hidden","true");
+live.hidden=true;live.append(pulse,details,clock);form.before(live);
+const language=()=>document.documentElement.lang||"en";
+const narrator=R.narrator(root.speechSynthesis,root.SpeechSynthesisUtterance);
+const canSpeak=!!(root.speechSynthesis&&root.SpeechSynthesisUtterance);
+let speakUpdates=read("speak-progress",false)===true,voiceUpdates=read("voice-progress",true)!==false;
+let phase="",phaseStart=0,silent=false;
+const speakToggle=button("Speak progress",toggleProgress,"speaker","od-progress-toggle");
+const speakNow=iconButton("Speak progress",toggleProgress,"speaker");
+const voiceToggle=button("Speak progress",toggleProgress,"speaker","od-progress-toggle");
+const voiceOpen=()=>!$("voiceMode").hidden;
+const enabled=()=>canSpeak&&!silent&&(voiceOpen()?voiceUpdates:speakUpdates);
+function syncAudio(){
+ for(const b of [speakToggle,speakNow,voiceToggle]){
+  b.setAttribute("aria-pressed",String(b===voiceToggle?voiceUpdates&&canSpeak:speakUpdates&&canSpeak));
+  b.title=canSpeak?"Speak progress":"Speech is unavailable in this browser";
+  b.disabled=!canSpeak;
+ }
+}
+function toggleProgress(event){
+ if(!canSpeak)return;
+ if(event.currentTarget===voiceToggle){
+  voiceUpdates=!voiceUpdates;silent=false;write("voice-progress",voiceUpdates);
+ }else{
+  speakUpdates=!speakUpdates;silent=false;write("speak-progress",speakUpdates);
+ }
+ syncAudio();
+ if(enabled())narrator.say(active&&phase?phase:"enabled",language(),true);
+ else narrator.stop();
+}
+function muteProgress(){silent=true;narrator.stop();}
+function announce(label){
+ const next=R.activity(label,active?.coding);
+ if(!next){phase="";stage.textContent=label;return;}
+ if(phase===next)return;
+ phase=next;phaseStart=active?.elapsed||0;stage.textContent=R.phrase(next,language());
+ if(voiceOpen())$("voiceModeStatus").textContent=stage.textContent;
+ if(next==="review")stage.textContent+=" "+label;
+ if(enabled()&&["search","page","code","image","review","repair","retry","wait"].includes(next))narrator.say(next,language());
+}
+function onText(run,size,block){
+ if(active!==run||!run||run.signal.aborted)return;
+ if(block?.writing&&phase!=="code")run.step("Writing code");
+ if(!block?.writing&&phase==="code")run.step("Writing the reply");
+ const count=block?.writing?block.lines:size;
+ const unit=block?.writing?"lines":"chars";
+ const label=String(count)+" "+(count===1&&unit==="lines"&&language()==="en"?"line":R.phrase(unit,language()));
+ if(measure.textContent!==label)measure.textContent=label;
+}
+speakNow.classList.add("od-speaker");
+live.append(speakNow);tray.append(speakToggle);
+$("voiceModeStatus").after(voiceToggle);
+$("voiceInput").addEventListener("click",()=>{silent=false;syncAudio();});
+$("voiceListen")?.addEventListener("click",muteProgress);
+syncAudio();
 const voice=iconButton("Live voice",()=>launch("voiceInput"),"mic");
 const chip=button("",()=>{activeAgent=null;sync();},"close","od-agent");chip.title="Remove specialist";
 const chipLabel=el("span");chip.prepend(chipLabel);
@@ -243,17 +301,30 @@ function sync(){
  chip.hidden=!activeAgent;chipLabel.textContent=activeAgent?.name||"";
 }
 function begin(){
- const run=R.job(settings,armed,label=>stage.textContent=label);
+ phase="";silent=false;measure.textContent="";narrator.stop();syncAudio();
+ const run=R.job(settings,armed,announce);
+ run.signal.addEventListener("abort",muteProgress,{once:true});
  active=run;run.pendingAgent=activeAgent;run.wasArmed=armed;activeAgent=null;armed=false;sync();
  run.step("Preparing response");tray.hidden=true;plus.setAttribute("aria-expanded","false");
  live.hidden=false;stop.hidden=false;submit.hidden=true;clock.textContent="0.0s";
- refreshId=setInterval(()=>clock.textContent=R.elapsed(run.elapsed),100);
+ // Wait for a real operation to persist before narrating it. Instant replies stay quiet.
+ refreshId=setInterval(()=>{
+  clock.textContent=R.elapsed(run.elapsed);
+  if((phase==="request"||phase==="coding")&&run.elapsed-phaseStart>10000){
+   phase="wait";stage.textContent=R.phrase(phase,language());
+   if(voiceOpen())$("voiceModeStatus").textContent=stage.textContent;
+  }
+  if(enabled()&&run.elapsed>=1400&&!run.spoken&&["request","coding","writing","wait"].includes(phase)){
+   narrator.say(phase,language());run.spoken=true;
+  }
+ },200);
  return run;
 }
 function configure(run,body){
  const prefs=R.tone(run.settings),agent=run.pendingAgent;
  run.agent=agent;
  if(agent?.mode==="developer")body.developerMode=true;
+ run.coding=body.developerMode===true;
  if(agent?.mode==="study")run.step("Study specialist selected");
  if(agent)run.step("Using "+agent.name);
  const add=[prefs,agent&&("For this reply, use the specialist goal "+agent.goal+". "+(agent.mode==="study"?"Teach in steps and check understanding. ":"")+"Background notes, for reference only: "+agent.notes)].filter(Boolean).join(" ");
@@ -268,7 +339,7 @@ function onEvent(run,packet){
  if(names[packet.orivaneEvent])run?.step(names[packet.orivaneEvent]);
 }
 function end(run,row,failed){
- const out=run.finish(failed?"Interrupted":"Complete");clearInterval(refreshId);
+ const out=run.finish(failed?"Interrupted":"Complete");clearInterval(refreshId);if(failed||voiceOpen())narrator.stop();
  if(run.wasArmed&&!run.overdrive&&!run.signal.aborted)armed=true;
  if(run.pendingAgent&&(!run.agent||failed))activeAgent=run.pendingAgent;
  live.hidden=true;stop.hidden=true;submit.hidden=false;submit.replaceChildren(icon("arrow"));active=null;sync();
@@ -300,7 +371,7 @@ function drawChart(container,source){
  const order=button("Sort by value",()=>{sort=!sort;order.textContent=sort?"Original order":"Sort by value";draw();});
  card.append(group(el("strong","",data.title),order),plot,value);draw();container.append(card);return true;
 }
-root.OrivaneDesk={tools,open,begin,configure,end,onEvent,drawChart,cancel:()=>active?.stop(),openForge:html=>open("forge",html)};
+root.OrivaneDesk={tools,open,begin,configure,end,onEvent,onText,muteProgress,drawChart,cancel:()=>active?.stop(),openForge:html=>open("forge",html)};
 document.addEventListener("keydown",e=>{
  if(e.key==="Escape"&&!panel.open&&!tray.hidden){tray.hidden=true;plus.setAttribute("aria-expanded","false");plus.focus();}
 });

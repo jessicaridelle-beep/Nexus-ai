@@ -302,6 +302,82 @@ try{
   const events=await page.evaluate(()=>JSON.parse(localStorage.getItem("orivane-report-local-v1")||"[]"));
   assert.ok(events.some(e=>e.code==="browser_empty_stream"));
  }));
+ await check("Browser: compact code, exact clipboard, wrapping and expansion on phone",async()=>{
+  const code=["const star = '💡';","  // a blank line follows","","  const html = '<span>literal</span>';",
+   ...Array.from({length:90},(_,i)=>"  const veryLongName"+i+" = Math.round("+i+" + 0.3);"),"\tconsole.log(star);"].join("\n");
+  const mark="\x60\x60\x60";
+  await withPage(local,()=>sse("Example\n"+mark+"file:src/main.js\n"+code+"\n"+mark+"\n\n"+mark+"py\nprint(42)\n"+mark),async(page,count)=>{
+   await page.setViewportSize({width:360,height:800});
+   const row=await send(page,"Please show the snippet.");
+   const cards=row.locator(".oc-card"),first=cards.first();
+   stage="card_summary";
+   assert.equal(await cards.count(),2);
+   assert.equal(await first.locator(".oc-name").innerText(),"src/main.js");
+   assert.equal(await first.locator(".oc-count").innerText(),"95 lines");
+   assert.equal(await cards.last().locator(".oc-name").innerText(),"Python");
+   assert.ok(await first.locator(".oc-key").count());
+   assert.equal(await first.locator("code span span").count(),0);
+   assert.ok((await first.boundingBox()).height<400);
+   const more=first.getByRole("button",{name:"Show all 95 lines"});
+   assert.equal(await more.getAttribute("aria-expanded"),"false");
+   const wrap=first.getByRole("button",{name:"Wrap lines"});
+   assert.equal(await wrap.getAttribute("aria-pressed"),"true");
+   stage="copy_compact";
+   await page.context().grantPermissions(["clipboard-read","clipboard-write"],{origin:local});
+   await first.getByRole("button",{name:"Copy code",exact:true}).click();
+   await first.getByRole("button",{name:"Copied",exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),code);
+   stage="expand_source";await more.click();
+   assert.equal(await first.locator("pre code").textContent(),code);
+   await wrap.click();assert.equal(await wrap.getAttribute("aria-pressed"),"false");
+   for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:800});
+    const bounds=await first.boundingBox();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1);
+    assert.ok(await first.evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+   }
+   await first.getByRole("button",{name:"Collapse code"}).click();
+   assert.equal(await more.getAttribute("aria-expanded"),"false");
+   assert.equal(count(),1);
+  });
+ });
+ await check("Browser: speech toggle, live code updates and Stop work during a delayed stream",()=>withPage(local,()=>json("Unexpected remote request"),async(page,count)=>{
+  await page.setViewportSize({width:360,height:800});
+  stage="simulate_stream";
+  // Hold a synthetic response open until the user presses Stop.
+  await page.evaluate(()=>{
+   const real=window.fetch;
+   window.fetch=async(url,options)=>{
+    if(!options?.body||!String(options.body).includes("test a long snippet"))return real(url,options);
+    const encoder=new TextEncoder(),msg=packet=>encoder.encode("data: "+JSON.stringify(packet)+"\n\n");
+    return new Response(new ReadableStream({start(c){
+     c.enqueue(msg({orivaneEvent:"request-started"}));
+     c.enqueue(msg({orivaneEvent:"answer-started"}));
+     c.enqueue(msg({response:"Here it is.\n\x60\x60\x60js\nconst n = 1;\nconsole.log(n);"}));
+     window.moreCode=()=>c.enqueue(msg({response:"\nconst m = n+1;"}));
+    }}),{headers:{"Content-Type":"text/event-stream"}});
+   };
+  });
+  await page.locator("#promptInput").fill("test a long snippet");
+  await page.locator(submitSelector).click();
+  stage="live_preview";
+  const writing=page.locator(".oc-writing");await writing.waitFor();
+  assert.match(await page.locator(".od-stage").innerText(),/writing the code/i);
+  assert.equal(await page.locator(".od-measure").innerText(),"2 lines");
+  assert.equal(await page.locator(".od-live .od-speaker").getAttribute("aria-pressed"),"false");
+  assert.ok(await page.locator(".od-live").evaluate(n=>n.scrollWidth<=n.clientWidth+1));
+  assert.equal(await writing.locator("pre code").textContent(),"const n = 1;\nconsole.log(n);");
+  stage="incremental_update";
+  const first=await writing.elementHandle();
+  await page.evaluate(()=>window.moreCode());
+  await page.getByText("3 lines",{exact:true}).waitFor();
+  assert.ok(await first.evaluate(el=>el.isConnected));
+  assert.match(await writing.locator("pre code").textContent(),/const m = n\+1;/);
+  stage="stop_live_code";
+  await page.getByRole("button",{name:"Stop generation"}).click();
+  await page.locator(".od-live").waitFor({state:"hidden"});
+  assert.equal(await page.locator("#promptInput").inputValue(),"test a long snippet");
+  assert.equal(await writing.count(),0);assert.equal(count(),0);
+ }));
  await check("Browser: inline code and file fences stay literal",()=>withPage(local,()=>json("Example: \x60**literal**\x60\n\n\x60\x60\x60file:example.txt\n**unchanged**\n\x60\x60\x60"),async page=>{
   const row=await send(page,"Code test");
   stage="inline_code_render";assert.equal(await row.locator(".assistant-message-content p code").innerText(),"**literal**");

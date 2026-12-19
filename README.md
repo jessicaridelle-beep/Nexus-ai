@@ -11,6 +11,12 @@ Long-term Memory stores notes separately from the recent chat history setting. C
 
 Fast mode sends shorter instructions for ordinary text questions. The first text appears as soon as the browser receives it. Later updates are grouped by display frame. Open the timing summary under a reply to see when the first text arrived and how many model requests ran.
 
+### Code and progress
+
+Code arrives in a compact card. **Copy** copies the entire block, including hidden lines, indentation and blank lines. While a block is still being written, it copies the text received so far. **Show all** expands long code. Use **Wrap lines** to fit long statements on a phone. Complete project files keep their download buttons.
+
+During a reply, the bar above the composer shows the current operation, elapsed time and incoming line or character count. Tap its speaker or open **+ → Speak progress** to hear short status updates. Text chat starts muted. Live Voice has a separate progress switch that starts on. These updates use browser speech synthesis when supported and never send a second prompt to the model. The spoken phrases describe observed events only.
+
 The Worker reads shared settings on each request while it gathers context. It uses Cloudflare's `waitUntil` to finish aggregate diagnostics in the background. Chat replies are never cached by this optimization.
 
 Run `node --test scripts/chat-intent.test.mjs` from the repository root with Node 22.12 or later. These tests use simulated model and search responses and require no account or network access.

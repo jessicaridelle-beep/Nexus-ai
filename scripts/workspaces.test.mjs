@@ -191,3 +191,37 @@ test("A warm shell serves exact versioned assets locally and refreshes documents
  assert.equal(await get("https://example.org/chat"),undefined);
  assert.equal(network.length,4);
 });
+test("Activity descriptions follow actual phases and restrict speech to supported phrases",()=>{
+ assert.equal(R.activity("Requesting fast response",true),"coding");
+ assert.equal(R.activity("Requesting fast response",false),"request");
+ assert.equal(R.activity("Searching the web"),"search");
+ assert.equal(R.activity("Writing code"),"code");
+ assert.equal(R.activity("Using custom name"),"");
+ assert.equal(R.phrase("code","fr-BE"),"J’écris le code…");
+ let now=0,cancels=0;const spoken=[];
+ const narrator=R.narrator({speak:u=>spoken.push(u),cancel:()=>cancels++},
+  class {constructor(text){this.text=text;}},()=>now);
+ assert.equal(narrator.say("private task from user","en"),false);
+ assert.equal(narrator.say("search","en"),true);
+ assert.equal(narrator.say("code","en"),false);
+ spoken[0].onend();
+ assert.equal(narrator.say("code","en"),false);
+ now=4100;
+ assert.equal(narrator.say("code","fr"),true);
+ assert.equal(spoken[1].text,R.phrase("code","fr"));
+ narrator.stop();narrator.stop();
+ assert.equal(cancels,1);
+ assert.equal(spoken.length,2);
+});
+test("Code fence types retain file names, languages and matching lengths",async()=>{
+ await import("../reply-ui.js");
+ const ui=globalThis.OrivaneReplies;
+ assert.equal(ui.fence("\x60\x60\x60file:src/components/main.js").path,"src/components/main.js");
+ assert.equal(ui.fence("~~~C#").language,"c#");
+ assert.equal(ui.fence("\x60\x60\x60 python").language,"python");
+ assert.equal(ui.fence("normal prose"),null);
+ assert.ok(ui.closes("  ~~~ ","~~~"));
+ assert.ok(!ui.closes("\x60\x60\x60","~~~"));
+ assert.ok(!ui.closes("~~~js","~~~"));
+ assert.ok(!ui.closes("~~~","~~~~"));
+});
