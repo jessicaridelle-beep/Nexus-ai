@@ -9,6 +9,10 @@ Chat keeps your original wording. Common typos and shorthand can help identify a
 
 Long-term Memory stores notes separately from the recent chat history setting. Chat selects up to three notes by matching words in the current request. A general request to recall saved notes can return the three newest. Selected notes travel with the message to your chosen AI backend. You can review or remove notes in Long-term Memory.
 
+Fast mode sends shorter instructions for ordinary text questions. The first text appears as soon as the browser receives it. Later updates are grouped by display frame. Open the timing summary under a reply to see when the first text arrived and how many model requests ran.
+
+The Worker reads shared settings on each request while it gathers context. It uses Cloudflare's `waitUntil` to finish aggregate diagnostics in the background. Chat replies are never cached by this optimization.
+
 Run `node --test scripts/chat-intent.test.mjs` from the repository root with Node 22.12 or later. These tests use simulated model and search responses and require no account or network access.
 
 ## Workspaces and chat controls

@@ -16,7 +16,9 @@ const sse=(reply)=>({status:200,contentType:"text/event-stream",body:[{orivaneEv
 const json=reply=>({status:200,contentType:"application/json",body:JSON.stringify({reply})});
 const submitSelector="#chatForm button[type=submit]";
 async function withPage(url,fixture,fn){
- const context=await browser.newContext({locale:"en-US",serviceWorkers:"block"});
+ // Local fixtures run over HTTP, where install.js skips registration. Playwright's
+ // block shim reads navigator.serviceWorker even inside Forge's opaque iframe.
+ const context=await browser.newContext({locale:"en-US",serviceWorkers:fixture?"allow":"block"});
  try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];
@@ -84,6 +86,7 @@ try{
   stage="open_forge";await page.getByRole("button",{name:"Build a tool",exact:true}).click();
   const panel=page.locator("#odPanel");
   stage="preview_forge";await panel.getByRole("button",{name:"Preview",exact:true}).click();
+  assert.equal(await panel.locator(".od-preview").getAttribute("sandbox"),"allow-scripts");
   const preview=page.frameLocator(".od-preview");
   stage="use_forge";await preview.getByText("Complete one").click();
   assert.equal(await preview.locator("#count").innerText(),"1 / 5");

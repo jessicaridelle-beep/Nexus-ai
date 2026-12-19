@@ -302,3 +302,72 @@ test("Stream bursts paint the first text immediately and preserve the final toke
  assert.equal(app.summaries[0].events.filter(e=>e.label==="First response text received").length,1);
  assert.equal(app.summaries[0].calls,1);
 });
+
+function fastRequest(prompt,overrides={}){
+ return new Request("https://test.invalid/",{method:"POST",
+  headers:{Origin:"https://jessicaridelle-beep.github.io","Content-Type":"application/json"},
+  body:JSON.stringify({messages:[user(prompt)],richChat:true,mode:"fast",...overrides})});
+}
+const systemText=options=>options.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
+test("Fast uses compact instructions for ordinary text and preserves special output formats",async()=>{
+ const runs=[];
+ const env={AI:{async run(name,options){runs.push(options);return {response:"Fixture"};}}};
+ const run=async(text,props)=>{
+  assert.equal((await worker.fetch(fastRequest(text,props),env)).status,200);
+  return systemText(runs.at(-1));
+ };
+ const greeting=await run("Hello",{localAIInstructions:"Use a short greeting."});
+ assert.match(greeting,/Use a short greeting/);
+ assert.doesNotMatch(greeting,/CHAT ARTIFACTS:|INTERACTIVE CHAT CARDS:/);
+ assert.equal(runs[0].max_tokens,768);
+ assert.match(await run("Quiz me on fractions"),/INTERACTIVE CHAT CARDS:/);
+ assert.match(await run("Another one",{messages:[answer("[ORIVANE_CARD]{}[/ORIVANE_CARD]"),user("Another one")]}),/INTERACTIVE CHAT CARDS:/);
+ assert.match(await run("Build a dashboard"),/ORIVANE CANVAS OUTPUT:/);
+ assert.match(await run("Continue",{developerMode:true}),/DEVELOPMENT:/);
+ const full=await run("Hello",{mode:"thinking"});
+ assert.ok(full.length>greeting.length+1000);
+ assert.match(full,/CHAT ARTIFACTS:/);
+ assert.equal(runs.length,6);
+});
+test("Settings and search start together, and each turn reads fresh settings",async()=>{
+ const pending=Promise.withResolvers(),started=Promise.withResolvers(),runs=[];
+ let reads=0;
+ const env={
+  DB:{prepare(){return {bind(){return this;},async run(){},
+   all(){reads++;return reads===1?pending.promise:{results:[]};}};},async batch(){}},
+  AI:{async websearch(){started.resolve();return Response.json({items:[{url:"https://example.org",snippet:"Fixture source"}]});},
+   async run(name,options){runs.push(systemText(options));return {response:"OK"};}}
+ };
+ const response=worker.fetch(fastRequest("Search the web for a recipe"),env,{waitUntil(){}});
+ await started.promise;
+ assert.equal(reads,1);
+ assert.equal(runs.length,0);
+ pending.resolve({results:[{setting_key:"instructions",setting_value:"First setting only."}]});
+ assert.equal((await response).status,200);
+ assert.match(runs[0],/First setting only/);
+ assert.match(runs[0],/Fixture source/);
+ assert.equal((await worker.fetch(fastRequest("Hi"),env)).status,200);
+ assert.equal(reads,2);
+ assert.doesNotMatch(runs[1],/First setting only|Fixture source/);
+});
+test("Fast finishes split UTF-8 streams without waiting for diagnostic writes",async()=>{
+ const tasks=[],writes=Promise.withResolvers(),steps=[];
+ const wire='data: {"response":"Hello 💡"}\n\ndata: {"response":" World!"}\n\ndata: [DONE]\n\n';
+ const raw=new TextEncoder().encode(wire),cut=raw.indexOf(240)+2;
+ const env={
+  DB:{prepare(sql){return {bind(){return this;},
+   async all(){steps.push("read");return {results:[]};},
+   async run(){steps.push(sql.split(" ")[0]);await writes.promise;}};},
+   async batch(){steps.push("batch");}},
+  AI:{async run(){steps.push("model");return new ReadableStream({start(c){c.enqueue(raw.slice(0,cut));c.enqueue(raw.slice(cut));c.close();}});}}
+ };
+ try{
+  const response=await worker.fetch(fastRequest("Hi",{stream:true}),env,{waitUntil(task){tasks.push(task);}});
+  const body=await response.text();
+  assert.ok(body.includes(wire));
+  assert.match(body,/"orivaneEvent":"done"/);
+  assert.deepEqual(steps,["read","model","CREATE"]);
+  assert.equal(tasks.length,1);
+ }finally{writes.resolve();await Promise.all(tasks);}
+ assert.deepEqual(steps.slice(-2),["batch","DELETE"]);
+});
