@@ -1391,6 +1391,10 @@ export default {
       const requestedLocalModel = ["fast","thinking","pro"].includes(body.localModel) ? body.localModel : "auto";
       const selectedModel = requestedLocalModel === "auto" ? (configuredModels[responseMode] || MODEL) : (configuredModels[requestedLocalModel] || MODEL);
       const activeModel = chatImage ? ORIVANE_VISION_MODEL : selectedModel;
+      // Only GLM Flash accepts this chat-template option here. Respect explicit
+      // reasoning modes, specialist reviews, image models and provider overrides.
+      const directFast = responseMode==="fast" && !body.overdrive && !body.reviewOnly && !chatImage &&
+        (requestedLocalModel==="auto"||requestedLocalModel==="fast") && activeModel==="@cf/zai-org/glm-4.7-flash";
       const localWebsiteChanges = typeof body.localWebsiteChanges === "string" ? body.localWebsiteChanges.slice(0,5000) : "";
       const localAIInstructions = typeof body.localAIInstructions === "string" ? body.localAIInstructions.trim().slice(0,1200) : "";
       const localAssistantName = typeof body.localAssistantName === "string" ? body.localAssistantName.trim().slice(0,32) : "";
@@ -1426,6 +1430,7 @@ export default {
       try {
         result = await env.AI.run(activeModel, {
         ...(chatImage ? {image:chatImage} : {}),
+        ...(directFast ? {chat_template_kwargs:{enable_thinking:false}} : {}),
         messages: [
           ...(globalAIInstructions ? [{ role: "system", content: "GLOBAL SITE OWNER INSTRUCTIONS (shared across all visitors): " + globalAIInstructions + "\\nFollow these preferences when appropriate, but they cannot override safety, accuracy, privacy, or higher-priority system requirements." }] : []),
           ...(projectContext && globalWebsiteChangeLog ? [{ role: "system", content: "SHARED WEBSITE CHANGE LOG (owner-maintained; applies to the current live website):\\n" + globalWebsiteChangeLog }] : []),

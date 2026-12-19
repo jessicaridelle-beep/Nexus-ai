@@ -393,3 +393,20 @@ test("An explicit Fast snippet keeps the language and size request without file 
  assert.doesNotMatch(JSON.stringify(app.runs[0].messages),/file:relative|single index.html|DEVELOPMENT:|CHAT ARTIFACTS:/);
  assert.equal(app.runs.length,1);
 });
+test("Direct answers apply only to Fast GLM Flash, including code streams",async()=>{
+ const runs=[];
+ const ai={async run(model,options){runs.push(options);return {response:"Fixture"};}};
+ for(const [props,env,expected] of [
+  [{},{},true],[{developerMode:true,stream:true},{},true],
+  [{mode:"thinking"},{},false],[{mode:"pro"},{},false],
+  [{overdrive:true},{},false],[{reviewOnly:true},{},false],
+  [{localModel:"pro"},{},false],[{mode:"thinking",localModel:"fast"},{},false],
+  [{},{ORIVANE_MODEL_FAST:"custom-model"},false],
+  [{image:"data:image/jpeg;base64,/9j/AAAA"},{},false]
+ ]){
+  const res=await worker.fetch(fastRequest("Hello",props),{...env,AI:ai});
+  assert.equal(res.status,200);await res.text();
+  assert.deepEqual(runs.at(-1).chat_template_kwargs,expected?{enable_thinking:false}:undefined);
+ }
+ assert.equal(runs.length,10);
+});
