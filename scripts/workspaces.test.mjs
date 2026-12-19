@@ -225,3 +225,12 @@ test("Code fence types retain file names, languages and matching lengths",async(
  assert.ok(!ui.closes("~~~js","~~~"));
  assert.ok(!ui.closes("~~~","~~~~"));
 });
+test("Move file metadata out of the source only when it matches the language",async()=>{
+ await import("../reply-ui.js");
+ const tick="\x60\x60\x60",convert=globalThis.OrivaneReplies.normalizeFiles;
+ const html="<!DOCTYPE html>\n  <main>hello</main>";
+ assert.equal(convert(tick+"html\nfile:index.html\n"+html+"\n"+tick),tick+"file:index.html\n"+html+"\n"+tick);
+ for(const literal of ["text\nfile:abc.txt","html\nfile:abc.js","py\nx=1\nfile:abc.py","file:one.js\nfile:abc.js"]){
+  const value=tick+literal+"\nfoo\n"+tick;assert.equal(convert(value),value);
+ }
+});

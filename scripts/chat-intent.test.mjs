@@ -384,3 +384,12 @@ test("Fast code requests keep the full code budget and skip unrelated card instr
  assert.match(systemText(runs[2]),/INTERACTIVE CHAT CARDS/);
  assert.ok(systemText(runs[1]).length-systemText(runs[0]).length>2100);
 });
+test("An explicit Fast snippet keeps the language and size request without file or project instructions",async()=>{
+ const app=composer();
+ const text="Write a 15-line JavaScript snippet to update a player position, with a speed limit and screen boundaries. Just the code.";
+ await app.send(text);
+ assert.ok(app.requests[0].messages.at(-1).content.startsWith(text));
+ assert.match(systemText(app.runs[0]),/SNIPPET:/);
+ assert.doesNotMatch(JSON.stringify(app.runs[0].messages),/file:relative|single index.html|DEVELOPMENT:|CHAT ARTIFACTS:/);
+ assert.equal(app.runs.length,1);
+});

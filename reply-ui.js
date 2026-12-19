@@ -8,6 +8,18 @@ const languages={
  cpp:"C++","c++":"C++",cs:"C#","c#":"C#",csharp:"C#",rs:"Rust",go:"Go",java:"Java",sql:"SQL",
  rb:"Ruby",md:"Markdown",txt:"Text",text:"Text",yml:"YAML",php:"PHP","orivane-ui":"HTML"
 };
+// Some models put the file directive on its own line immediately after
+// a language tag. Accept it only for the matching type, never inside text.
+function normalizeFiles(text){
+ if(!/file:/i.test(text))return text;
+ return text.replace(/^([ \t]*\x60{3})([\w+#-]+)[ \t]*\r?\n[ \t]*file:[ \t]*([A-Za-z0-9._/-]+)[ \t]*(?=\r?\n)/gim,
+  (all,open,language,path)=>{
+   const lang=language.toLowerCase(),ext=path.split(".").at(-1).toLowerCase();
+   if(!path.includes(".")||/^(?:text|txt|md|markdown|orivane-ui|orivane-actions|orivane-chart)$/.test(lang))return all;
+   if(!Object.hasOwn(languages,lang)||!Object.hasOwn(languages,ext)||languages[lang]!==languages[ext])return all;
+   return open+"file:"+path;
+  });
+}
 function fence(line){
  const m=/^[ \t]*(\x60{3,}|~{3,})[ \t]*(?:file:([A-Za-z0-9._/-]+)|([\w.+#-]*))(?:[ \t]+[^\x60]*)?[ \t]*$/.exec(line);
  if(!m)return null;
@@ -83,13 +95,16 @@ function card(host,info,source,{stream=false,download,warning=""}={}){
  },"Copy");
  copy.setAttribute("aria-live","polite");
  bar.append(icon("code"),name);
- if(download)bar.append(control("download","Download file",download));
+ if(download){
+  const save=control("download","Download file",download);
+  save.dataset.orivaneLabel="Download file";bar.append(save);
+ }
  bar.append(wrap,copy);
  const more=control("down","Show all lines",()=>showAll(!expanded),"Show all");
  function showAll(open){
   expanded=open;shell.classList.toggle("oc-expanded",open);
   const label=open?"Collapse":"Show all";
-  more.lastChild.textContent=label;more.setAttribute("aria-label",open?"Collapse code":"Show all "+lineCount+" lines");
+  more.lastChild.textContent=label;more.title=open?"Collapse code":"Show all lines";more.setAttribute("aria-label",open?"Collapse code":"Show all "+lineCount+" lines");
   more.setAttribute("aria-expanded",String(open));pre.scrollTop=0;
   if(!full){color(code,raw,info.language);full=true;}
  }
@@ -161,5 +176,5 @@ function preview(host,text,prose){
   state.position+=end.lastIndex;state.active=null;
  }
 }
-root.OrivaneReplies={card,fence,closes,preview};
+root.OrivaneReplies={card,fence,closes,preview,normalizeFiles};
 })(globalThis);

@@ -342,6 +342,18 @@ try{
  });
  await check("Browser: speech toggle, live code updates and Stop work during a delayed stream",()=>withPage(local,()=>json("Unexpected remote request"),async(page,count)=>{
   await page.setViewportSize({width:360,height:800});
+  // Use a speech spy before the local fixture initializes, independent of OS voices.
+  stage="voice_fixture";
+  await page.addInitScript(()=>{
+   if(window!==window.top)return;
+   window.spoken=[];window.stopped=0;
+   Object.defineProperty(window,"speechSynthesis",{value:{
+    speak(line){window.spoken.push(line.text);},cancel(){window.stopped++;}
+   }});
+   Object.defineProperty(window,"SpeechSynthesisUtterance",{value:class {constructor(text){this.text=text;}}});
+  });
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator("#promptInput").waitFor();
   stage="simulate_stream";
   // Hold a synthetic response open until the user presses Stop.
   await page.evaluate(()=>{
@@ -366,6 +378,10 @@ try{
   assert.equal(await page.locator(".od-live .od-speaker").getAttribute("aria-pressed"),"false");
   assert.ok(await page.locator(".od-live").evaluate(n=>n.scrollWidth<=n.clientWidth+1));
   assert.equal(await writing.locator("pre code").textContent(),"const n = 1;\nconsole.log(n);");
+  stage="live_speech";
+  await page.locator(".od-live .od-speaker").click();
+  assert.equal(await page.locator(".od-live .od-speaker").getAttribute("aria-pressed"),"true");
+  assert.deepEqual(await page.evaluate(()=>window.spoken),["I’m writing the code…"]);
   stage="incremental_update";
   const first=await writing.elementHandle();
   await page.evaluate(()=>window.moreCode());
@@ -377,6 +393,19 @@ try{
   await page.locator(".od-live").waitFor({state:"hidden"});
   assert.equal(await page.locator("#promptInput").inputValue(),"test a long snippet");
   assert.equal(await writing.count(),0);assert.equal(count(),0);
+  assert.equal(await page.evaluate(()=>window.stopped),1);
+ }));
+ await check("Browser: a misplaced file label stays out of the source and download",()=>withPage(local,()=>sse("\x60\x60\x60html\nfile:index.html\n<!doctype html>\n<main>Hello</main>\n\x60\x60\x60"),async page=>{
+  const row=await send(page,"File test");
+  stage="file_metadata";
+  assert.equal(await row.locator(".oc-name").innerText(),"index.html");
+  assert.equal(await row.locator("pre code").textContent(),"<!doctype html>\n<main>Hello</main>");
+  const save=row.getByRole("button",{name:"Download file",exact:true});
+  assert.equal(await save.count(),1);
+  stage="file_data";
+  const [file]=await Promise.all([page.waitForEvent("download"),save.click()]);
+  assert.equal(file.suggestedFilename(),"index.html");
+  assert.equal(fs.readFileSync(await file.path(),"utf8"),"<!doctype html>\n<main>Hello</main>");
  }));
  await check("Browser: inline code and file fences stay literal",()=>withPage(local,()=>json("Example: \x60**literal**\x60\n\n\x60\x60\x60file:example.txt\n**unchanged**\n\x60\x60\x60"),async page=>{
   const row=await send(page,"Code test");
