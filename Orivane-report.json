@@ -1,11 +1,11 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-19T16:59:28.055Z",
-  "commit": "1bf3540c99472543fe072805d81aa423e8ca06ed",
+  "generatedAt": "2026-12-19T17:26:15.294Z",
+  "commit": "f4e031b3df135ea631f86e4cad7ad8f3625b00ba",
   "codeChecks": {
-    "passed": 54,
-    "failed": 2,
+    "passed": 70,
+    "failed": 0,
     "checks": [
       {
         "name": "JavaScript syntax: agent-tools.js",
@@ -13,6 +13,14 @@
       },
       {
         "name": "JavaScript syntax: canvas.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: captions-worker.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chat-intent.js",
         "status": "pass"
       },
       {
@@ -24,11 +32,23 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: desk.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: evolution.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: feature-suite.js",
         "status": "pass"
       },
       {
         "name": "JavaScript syntax: features.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: frames.js",
         "status": "pass"
       },
       {
@@ -80,7 +100,23 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: runtime.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: script.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/build-workspace-preview.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/chat-intent.test.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/frames.test.mjs",
         "status": "pass"
       },
       {
@@ -100,6 +136,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: scripts/workspaces.test.mjs",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: studio-bridge.js",
         "status": "pass"
       },
@@ -113,6 +153,10 @@
       },
       {
         "name": "JavaScript syntax: sw.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: vision.js",
         "status": "pass"
       },
       {
@@ -144,6 +188,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: workspaces.js",
+        "status": "pass"
+      },
+      {
         "name": "HTML local assets exist",
         "status": "pass"
       },
@@ -168,6 +216,14 @@
         "status": "pass"
       },
       {
+        "name": "Chat intent, memory selection and tool routing",
+        "status": "pass"
+      },
+      {
+        "name": "Guardian checks workspace controls, model budgets, synthetic prompts and video indexing",
+        "status": "pass"
+      },
+      {
         "name": "Reply watchdog catches known empty and error replies",
         "status": "pass"
       },
@@ -185,11 +241,11 @@
       },
       {
         "name": "Chat links are clickable and unsafe schemes rejected",
-        "status": "fail"
+        "status": "pass"
       },
       {
         "name": "Streaming Markdown and readable copy formatting",
-        "status": "fail"
+        "status": "pass"
       },
       {
         "name": "Clarification card hides raw protocol and accepts empty choices",
@@ -235,10 +291,20 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 15,
+    "passed": 16,
     "failed": 1,
-    "skipped": 0,
+    "skipped": 1,
     "checks": [
+      {
+        "name": "Browser: phone workspace navigation, chart and Forge preview",
+        "status": "fail",
+        "code": "assertion_failed",
+        "stage": "page_error_check"
+      },
+      {
+        "name": "Browser: one reply with Overdrive followed by normal mode",
+        "status": "pass"
+      },
       {
         "name": "Browser: Studio discovery and launcher work without owner access or model calls",
         "status": "pass"
@@ -297,13 +363,12 @@
       },
       {
         "name": "Browser: expandable answers, saved replies and follow-up drafts",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "reply_rendered"
+        "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
