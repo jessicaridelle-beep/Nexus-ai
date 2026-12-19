@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-19T17:53:02.394Z",
-  "commit": "261f29f21fa4cab9f0e3ef2443942c9be2e0a46e",
+  "generatedAt": "2026-12-19T17:57:03.606Z",
+  "commit": "630d07d7ef1b650fa542eed3925870824d62b3a8",
   "codeChecks": {
     "passed": 71,
     "failed": 0,
@@ -295,8 +295,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 18,
-    "failed": 1,
+    "passed": 20,
+    "failed": 0,
     "skipped": 1,
     "checks": [
       {
@@ -368,10 +368,12 @@
         "status": "pass"
       },
       {
+        "name": "Browser: a misplaced file label stays out of the source and download",
+        "status": "pass"
+      },
+      {
         "name": "Browser: inline code and file fences stay literal",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "file_download_control"
+        "status": "pass"
       },
       {
         "name": "Browser: expandable answers, saved replies and follow-up drafts",
