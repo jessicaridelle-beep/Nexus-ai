@@ -125,7 +125,7 @@ function job(settings,armed,notify=()=>{},now=()=>performance.now()){
   }
   return {ms:Math.round(ended-start),events:events.slice(0,48),calls,overdrive,status:stopped||label};
  }
- return {settings:p,signal,check,enable,stop,step,request,review,finish,
+ return {settings:p,signal,check,enable,stop,step,request,review,finish,countFallback(){calls++;},
   get elapsed(){return (ended??now())-start;},get overdrive(){return overdrive;},get reason(){return stopped;}};
 }
 function chart(raw){

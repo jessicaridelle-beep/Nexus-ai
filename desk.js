@@ -339,7 +339,7 @@ function onEvent(run,packet){
  if(names[packet.orivaneEvent])run?.step(names[packet.orivaneEvent]);
 }
 function end(run,row,failed){
- const out=run.finish(failed?"Interrupted":"Complete");clearInterval(refreshId);if(failed||voiceOpen())narrator.stop();
+ const out=run.finish(failed?"Interrupted":"Complete");root.OrivaneSpeed?.record(run,out);clearInterval(refreshId);if(failed||voiceOpen())narrator.stop();
  if(run.wasArmed&&!run.overdrive&&!run.signal.aborted)armed=true;
  if(run.pendingAgent&&(!run.agent||failed))activeAgent=run.pendingAgent;
  live.hidden=true;stop.hidden=true;submit.hidden=false;submit.replaceChildren(icon("arrow"));active=null;sync();

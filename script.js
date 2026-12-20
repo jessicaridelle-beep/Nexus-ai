@@ -523,6 +523,16 @@ async function sendMessage(value){
    finalRow=addMessage("assistant",local);chatNote.textContent="Personality Studio · on this device";return local;
   }
  }
+ const speed=window.OrivaneSpeed;
+ if(run&&speed&&responseMode==="fast"&&!withAttachment&&!modeling?.guide&&!run.wasArmed&&!run.pendingAgent&&
+    !studyEnabled&&!researchEnabled&&run.settings.voice==="Normal"&&speed.preferences().reflex!==false){
+  const fast=speed.quick(value,orivaneLanguage(),conversation.length===1);
+  if(fast){
+   run.step(fast.kind);run.step("First response text received");run.backend="Reflex";run.chars=fast.answer.length;
+   conversation.push({role:"assistant",content:fast.answer});saveMemory();
+   finalRow=addMessage("assistant",fast.answer);chatNote.textContent=fast.kind+" · No model request";return fast.answer;
+  }
+ }
  const validOutgoing=OrivaneChat.recentMessages(conversation,turn);
  const latest=validOutgoing.at(-1);
  const adminConfig=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}")||{}}catch{return {}}})();
@@ -612,7 +622,11 @@ const retryAI=async(reason)=>{
  }catch(error){orivaneBrowserReport(["browser_retry_failed"]);if(error.orivaneUsageLimit)throw error;throw Error("The AI could not reconnect. Your prompt is still available to retry.");}
 };
 try{response=await requestAI(true);}catch(error){data=await retryAI("browser_network_error");}
-let sources=[];let websiteStatus=response.headers.get("X-Orivane-Visit-Status")||"not-requested";let searchStatus=response.headers.get("X-Orivane-Search-Status")||"not-needed";let streamedError="",streamedLimit="";let richDone=false;let richSeen=false;if(!data&&response.headers.get("content-type")?.includes("text/event-stream")){if(!response.ok||!response.body){data=await retryAI("browser_reply_error");}else{const streamRow=addMessage("assistant","");streamRow?.classList?.add("oc-stream");const streamContent=streamRow?.querySelector(".assistant-message-content");let streamedReply="";let buffer="";let previewCard=null;const reader=response.body.getReader();
+const bypass=OrivaneGuard.allow(value,developmentRequest);
+while(!data&&response.headers.get("content-type")?.includes("text/event-stream")){
+let sources=[];let websiteStatus=response.headers.get("X-Orivane-Visit-Status")||"not-requested";let searchStatus=response.headers.get("X-Orivane-Search-Status")||"not-needed";let streamedError="",streamedLimit="";let richDone=false;let richSeen=false,code="",model="",cleaned=false;
+const backend=response.headers.get("X-Orivane-Backend")||"cloud", guard=OrivaneGuard.loopGuard(bypass);
+if(!response.ok||!response.body){data=await retryAI("browser_reply_error");}else{const streamRow=addMessage("assistant","");streamRow?.classList?.add("oc-stream");const streamContent=streamRow?.querySelector(".assistant-message-content");let streamedReply="";let buffer="";let previewCard=null;const reader=response.body.getReader();
 const cancelReader=()=>reader.cancel().catch(()=>{});
 run?.signal.addEventListener("abort",cancelReader,{once:true});
 const decoder=new TextDecoder();
@@ -641,7 +655,7 @@ const paintPreview=()=>{
  }
 };
 const consumeLine=line=>{
- if(!line.startsWith("data:"))return;
+ if(cleaned||!line.startsWith("data:"))return;
  const raw=line.slice(5).trim();
  if(!raw||raw==="[DONE]")return;
  let packet;
@@ -654,8 +668,15 @@ const consumeLine=line=>{
   case "search-started":orivaneStatus(streamRow,"Searching the web…");break;
   case "search-status":searchStatus=packet.status;sources=Array.isArray(packet.sources)?packet.sources:[];orivaneStatus(streamRow,searchStatus==="searched"?"✓ Web sources received":searchStatus==="billing-required"?"Web search requires billing setup":searchStatus==="no-results"?"No web results":"Web search unavailable");break;
   case "answer-started":orivaneStatus(streamRow,"Preparing answer…");break;
-  case "done":richDone=true;break;
+  case "loop-stop":
+   if(Number.isSafeInteger(packet.keep)&&packet.keep>=0){
+    streamedReply=streamedReply.slice(0,packet.keep).trimEnd()+String(packet.response||"");
+    cleaned=true;richDone=true;run?.step("Removed repeated text");cancelReader();
+   }
+   return;
+  case "done":richDone=true;model=packet.model||model;if(run)run.rate=packet.rate;break;
   case "error":
+   code=packet.code;
    streamedError=String(packet.message||"The response failed.");
    streamedLimit=orivaneUsageLimit(packet.status,packet.code);
    retryImage=!!imageAttachment&&!streamedLimit&&(!packet.code||["vision_timeout","vision_failed","model_provider_error"].includes(packet.code));
@@ -664,6 +685,12 @@ const consumeLine=line=>{
  const token=orivaneStreamToken(packet);
  if(!token)return;
  streamedReply+=token;
+ if(streamedReply.length>1000000)throw Error("Reply too large.");
+ const hit=guard.push(token);
+ if(hit){
+  streamedReply=OrivaneGuard.corrected(streamedReply,hit.keep);
+  cleaned=true;richDone=true;run?.step("Removed repeated text");cancelReader();return;
+ }
  // Show the first text immediately. Coalesce subsequent token bursts into one DOM change per frame.
  if(!receivedText){
   if(!streamedReply.trim())return;
@@ -681,12 +708,13 @@ try{
   buffer+=decoder.decode(part.value,{stream:true});
   const lines=buffer.split("\n");
   buffer=lines.pop()||"";
+  if(buffer.length>1048576)throw Error("Stream record too long.");
   for(const line of lines)consumeLine(line.replace(/\r$/,""));
  }
  buffer+=decoder.decode();
  if(buffer.trim())consumeLine(buffer.replace(/\r$/,""));
 }catch(streamError){
- streamedError="The live response was interrupted.";
+ cancelReader();streamedError="The live response was interrupted.";
  retryImage=!!imageAttachment&&!streamedLimit;
 }finally{
  // The final render consumes streamedReply directly, even on a hidden tab with paused frames.
@@ -696,15 +724,27 @@ try{
  streamRow?.remove();
 }
 run?.check();
+if(!streamedReply.trim()&&code==="model_quota"){
+ const fallback=OrivaneLocal.takeFallback?.(response,code);
+ if(fallback){run?.step("Local fallback requested");run?.countFallback?.();response=await fallback;run?.check();continue;}
+}
 if(streamedLimit)throw Error(streamedLimit);
+if(streamedError&&(backend!=="cloud"||code==="local_failure"))throw Error(streamedError);
 if(imageAttachment&&streamedError)throw Error(streamedError);
 if(streamedError||(richSeen&&!richDone)){data=await retryAI("browser_reply_error");}
 else if(!streamedReply.trim()){data=await retryAI("browser_empty_stream");}
-else{data={reply:streamedReply,webSearchStatus:searchStatus,webSources:sources,websiteVisitStatus:websiteStatus};}}}
-else if(!data){try{data=await response.json();}catch{data=await retryAI("browser_reply_error");}
+else{data={reply:streamedReply,backend,model,webSearchStatus:searchStatus,webSources:sources,websiteVisitStatus:websiteStatus};}}}
+if(!data){try{data=await response.json();}catch{data=await retryAI("browser_reply_error");}
 const limit=orivaneUsageLimit(response.status,data?.code);if(limit)throw Error(limit);
 if(imageAttachment&&!response.ok)retryImage=response.status>=500&&data?.code!=="vision_unavailable";
-if(!retried&&!imageAttachment&&(response.status>=500||(response.ok&&(typeof data.reply!=="string"||!data.reply.trim())))){data=await retryAI("browser_reply_error");}}if(!response.ok)throw new Error(data.error||"The AI service returned an error.");if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("The AI returned an empty response.");let reply=window.OrivaneReplies?.normalizeFiles(data.reply)??data.reply;const artifactCheck=developmentRequest?window.OrivaneAgent?.parseReply(reply):null;run?.check();if(developmentRequest&&artifactCheck?.incomplete&&!retried&&!imageAttachment&&!run?.overdrive){chatNote.textContent="The code was cut off. Requesting one complete replacement…";try{run?.step("Requesting complete code");const repairBody={...requestBody,stream:false,developerMode:true,research:false,messages:[...validOutgoing.slice(-3),{role:"assistant",content:reply.slice(0,5000)},{role:"user",content:"Your previous answer was cut off. Regenerate the requested complete project from the beginning. Prefer one compact self-contained index.html if a browser game. Use complete fenced file:path blocks, and close every block. Do not repeat explanations."}]};const repairResponse=run?await run.request(repairBody,transport,status):await OrivaneLocal.request(repairBody,status);if(repairResponse.ok){const repair=await repairResponse.json(),checked=window.OrivaneAgent?.parseReply(repair.reply);if(typeof repair.reply==="string"&&checked&&!checked.incomplete&&!checked.invalid&&(checked.files.size||checked.plans.length))reply=repair.reply;}}catch{}}run?.check();run?.step("Response received");orivaneCheckReply(reply);conversation.push({role:"assistant",content:reply});saveMemory();finalRow=addMessage("assistant",reply);orivaneCheckRenderedReply(finalRow,reply);requestAnimationFrame(()=>{if(finalRow?.isConnected)orivaneCheckRenderedReply(finalRow,reply);});orivaneStatus(finalRow,data.backend==="webgpu"?"✓ Generated on-device · "+data.model:data.backend==="ollama"?"✓ Generated by local Ollama · "+data.model:"✓ Response received");if(data.websiteVisitStatus==="visited")orivaneStatus(finalRow,"✓ Website read · Response received");else if(data.websiteVisitStatus==="unavailable")orivaneStatus(finalRow,"Website could not be read · Response received");orivaneSources(finalRow,data.webSources);if(attachmentPayload===attachedContext){attachedContext="";orivaneAttachmentNames=[];}
+if(!retried&&!imageAttachment&&(response.status>=500||(response.ok&&(typeof data.reply!=="string"||!data.reply.trim())))){data=await retryAI("browser_reply_error");}}if(!response.ok)throw new Error(data.error||"The AI service returned an error.");if(typeof data.reply!=="string"||!data.reply.trim())throw new Error("The AI returned an empty response.");data.reply=OrivaneGuard.clean(data.reply,bypass);
+if(run){run.backend=data.backend||"cloud";run.mode=effectiveMode;run.step("Answer checked");}
+let reply=window.OrivaneReplies?.normalizeFiles(data.reply)??data.reply;const artifactCheck=developmentRequest?window.OrivaneAgent?.parseReply(reply):null;run?.check();if(developmentRequest&&artifactCheck?.incomplete&&!retried&&!imageAttachment&&!run?.overdrive){chatNote.textContent="The code was cut off. Requesting one complete replacement…";try{run?.step("Requesting complete code");const repairBody={...requestBody,stream:false,developerMode:true,research:false,messages:[...validOutgoing.slice(-3),{role:"assistant",content:reply.slice(0,5000)},{role:"user",content:"Your previous answer was cut off. Regenerate the requested complete project from the beginning. Prefer one compact self-contained index.html if a browser game. Use complete fenced file:path blocks, and close every block. Do not repeat explanations."}]};const repairResponse=run?await run.request(repairBody,transport,status):await OrivaneLocal.request(repairBody,status);if(repairResponse.ok){const repair=await repairResponse.json(),checked=window.OrivaneAgent?.parseReply(repair.reply);if(typeof repair.reply==="string"&&checked&&!checked.incomplete&&!checked.invalid&&(checked.files.size||checked.plans.length))reply=repair.reply;}}catch{}}run?.check();if(run&&speed){run.flags=speed.inspect(reply);run.chars=reply.length;for(const issue of run.flags)run.step(issue);}
+run?.step("Response received");orivaneCheckReply(reply);conversation.push({role:"assistant",content:reply});saveMemory();finalRow=addMessage("assistant",reply);orivaneCheckRenderedReply(finalRow,reply);requestAnimationFrame(()=>{if(finalRow?.isConnected)orivaneCheckRenderedReply(finalRow,reply);});orivaneStatus(finalRow,data.backend==="webgpu"?"✓ Generated on-device · "+data.model:data.backend==="ollama"?"✓ Generated by local Ollama · "+data.model:"✓ Response received");if(data.websiteVisitStatus==="visited")orivaneStatus(finalRow,"✓ Website read · Response received");else if(data.websiteVisitStatus==="unavailable")orivaneStatus(finalRow,"Website could not be read · Response received");orivaneSources(finalRow,data.webSources);if(attachmentPayload===attachedContext){attachedContext="";orivaneAttachmentNames=[];}
+if(run?.flags?.length&&finalRow?.querySelector(".message-body")?.append){
+ const caution=document.createElement("small");caution.className="od-warning";caution.textContent=run.flags.join(" · ");
+ finalRow.querySelector(".message-body").append(caution);
+}
 if(imageAttachment===attachedImage)attachedImage=null;
 orivaneAttachmentLabel();const searchState=data.webSearchStatus;if(researchEnabled||searchState&&searchState!=="not-needed"){const labels={searched:"Web search completed · check cited sources in the reply.",unavailable:"Live web search is temporarily unavailable.", "billing-required":"Live search needs Cloudflare AI Gateway billing or a provider API key.", "no-results":"Live search returned no usable results."};chatNote.textContent=labels[searchState]||"Research mode is on · search availability depends on the Worker.";}else{chatNote.textContent=orivaneT("AI responses can be wrong. Check important information.");}return reply;
  }catch(error){
@@ -911,13 +951,15 @@ function orivaneAttachmentLabel(){
     orivaneAttachmentLabel();
    }));
  }
- if(preparingImage)tray.append(document.createTextNode("Preparing image…"));
+ if(preparingImage)tray.append(document.createTextNode("Preparing image…"),orivaneArtifactButton("Cancel",()=>{
+  imageReadVersion++;preparingImage=false;imageController?.abort();orivaneAttachmentLabel();chatNote.textContent="Image cancelled.";
+ }));
  if(attachedImage){
   const card=document.createElement("div");
   card.className="orivane-image-attachment";
   card.append(orivaneImagePreview(attachedImage),document.createTextNode(attachedImage.label),
    orivaneArtifactButton(attachedImage.gifFrames?"Remove GIF":"Remove image",()=>{
-    imageReadVersion++;
+    imageReadVersion++;imageController?.abort();
     preparingImage=false;
     attachedImage=null;
     orivaneAttachmentLabel();
@@ -935,11 +977,14 @@ function orivaneReadGIF(file){
  });
 }
 
-async function orivaneSampleGIF(file,width,height){
+let imageController;
+async function orivaneSampleGIF(file,width,height,signal){
  if(typeof ImageDecoder!=="function")return null;
  let decoder;
  try{
   decoder=new ImageDecoder({data:await file.arrayBuffer(),type:"image/gif"});
+  signal.throwIfAborted();
+  signal.addEventListener("abort",()=>{try{decoder?.close();}catch{}},{once:true});
   await decoder.tracks.ready;
   await decoder.completed;
   const lastFrame=Math.min((decoder.tracks.selectedTrack?.frameCount||1)-1,299);
@@ -968,7 +1013,7 @@ async function orivaneSampleGIF(file,width,height){
  }catch{
   return null;
  }finally{
-  decoder?.close();
+  try{decoder?.close();}catch{}
  }
 }
 
@@ -977,25 +1022,34 @@ async function orivaneAttachImage(file,label){
   chatNote.textContent="Choose an image up to 20 MB.";
   return;
  }
+ imageController?.abort();
+ const control=imageController=new AbortController(),signal=control.signal;
+ const deadline=setTimeout(()=>control.abort(),12000);
  const version=++imageReadVersion;
  preparingImage=true;
  orivaneAttachmentLabel();
  const url=URL.createObjectURL(file);
  try{
   const gif=/^GIF8[79]a$/.test(await file.slice(0,6).text());
+  signal.throwIfAborted();
   if(version!==imageReadVersion)return;
   if(gif&&file.size>ORIVANE_GIF_LIMIT){
    chatNote.textContent="Choose a GIF up to 8 MB.";
    return;
   }
+  const info=OrivaneGuard.picture(new Uint8Array(await file.slice(0,gif?file.size:524288).arrayBuffer()));
+  signal.throwIfAborted();
   const image=new Image();
   await new Promise((resolve,reject)=>{
+   signal.addEventListener("abort",()=>{image.src="";reject(signal.reason);},{once:true});
    image.onload=resolve;
    image.onerror=reject;
    image.src=url;
   });
   if(version!==imageReadVersion)return;
-  const samples=gif?await orivaneSampleGIF(file,image.naturalWidth,image.naturalHeight):null;
+  if(image.naturalWidth*image.naturalHeight>24000000)throw Error("Image dimensions exceed the decoding limit.");
+  const samples=gif?await orivaneSampleGIF(file,image.naturalWidth,image.naturalHeight,signal):null;
+  signal.throwIfAborted();
   if(version!==imageReadVersion)return;
   const scale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
   const canvas=samples?.canvas||document.createElement("canvas");
@@ -1010,13 +1064,15 @@ async function orivaneAttachImage(file,label){
   let dataUrl=canvas.toDataURL("image/jpeg",.85);
   if(dataUrl.length>ORIVANE_IMAGE_DATA_LIMIT)dataUrl=canvas.toDataURL("image/jpeg",.65);
   if(dataUrl.length>ORIVANE_IMAGE_DATA_LIMIT||!dataUrl.startsWith("data:image/jpeg;base64,"))throw Error("Image encoding failed.");
-  const previewUrl=gif?await orivaneReadGIF(file):null;
+  const previewUrl=gif&&file.size<=512000&&info.frames*info.width*info.height<=4000000?await orivaneReadGIF(file):null;
+  signal.throwIfAborted();
   if(version!==imageReadVersion)return;
   attachedImage={dataUrl,previewUrl,label:label||(gif?"Pasted GIF":"Pasted image"),gifFrames:gif?(samples?.count||1):0};
   chatNote.textContent=gif?"GIF attached. Ask about it or tap Send for a description.":"Image attached. Ask about it or tap Send for a description.";
  }catch{
-  if(version===imageReadVersion)chatNote.textContent="Could not read that attachment. Try a PNG, JPEG or GIF.";
+  if(version===imageReadVersion)chatNote.textContent=signal.aborted?"Image preparation timed out.":"Could not read that attachment. Try a smaller PNG, JPEG, WebP or GIF.";
  }finally{
+  clearTimeout(deadline);if(imageController===control)imageController=null;
   URL.revokeObjectURL(url);
   if(version===imageReadVersion){
    preparingImage=false;
@@ -1151,8 +1207,11 @@ function orivaneKeyboardGIFControl(picker,addTool){
  document.getElementById("newChat")?.addEventListener("click",()=>close(false));
  form.addEventListener("submit",()=>{if(!panel.hidden)close(false);});
 }
-async function orivaneAttachFiles(files){if(!files.length)return;const accepted=[],names=[];let size=0,skipped=0;for(const file of Array.from(files).slice(0,100)){const path=file.webkitRelativePath||file.name;if(!/\.(txt|md|csv|json|log|html?|css|js|ts|jsx|tsx|py|xml|yaml|yml|sql|ini|toml|java|cpp|c|h|rs|go|sh|svg)$/i.test(file.name)||/(^|\/)(\.git|node_modules|\.env|secrets?)(\/|\.|$)/i.test(path)||file.size>500000||size>=12000){skipped++;continue;}try{const value=await file.text();if(!value.trim()||value.includes("\u0000")){skipped++;continue;}const part="\n--- "+path.replace(/[\r\n]/g," ")+" ---\n"+value;const remain=12000-size;if(part.length>remain)skipped++;accepted.push(part.slice(0,remain));size+=Math.min(part.length,remain);names.push(path);}catch{skipped++;}}
-if(!accepted.length){chatNote.textContent="No supported text files found. Images and binary files are not included.";return;}attachedContext=accepted.join("");orivaneAttachmentNames=names;orivaneAttachmentLabel();chatNote.textContent="Ready to attach "+names.length+" text file(s). Contents will be sent to the AI when you send a message."+(skipped||files.length>100?" Some files or text were skipped to respect the limit.":"");}
+let textRead=0;
+async function orivaneAttachFiles(files){if(!files.length)return;
+ const generation=++textRead,until=performance.now()+8000;let bytes=0;
+const accepted=[],names=[];let size=0,skipped=0;for(const file of Array.from(files).slice(0,100)){const path=file.webkitRelativePath||file.name;if(!/\.(txt|md|csv|json|log|html?|css|js|ts|jsx|tsx|py|xml|yaml|yml|sql|ini|toml|java|cpp|c|h|rs|go|sh|svg)$/i.test(file.name)||/(^|\/)(\.git|node_modules|\.env|secrets?)(\/|\.|$)/i.test(path)||file.size>500000||size>=12000||file.size+bytes>2000000||performance.now()>=until){skipped++;continue;}try{bytes+=file.size;const value=await OrivaneGuard.bounded(new Response(file),500000,Math.max(1,until-performance.now()));if(generation!==textRead)return;if(!value.trim()||!OrivaneGuard.plain(value)){skipped++;continue;}const part="\n--- "+path.replace(/[\r\n]/g," ")+" ---\n"+value;const remain=12000-size;if(part.length>remain)skipped++;accepted.push(part.slice(0,remain));size+=Math.min(part.length,remain);names.push(path);}catch{skipped++;}}
+if(generation!==textRead)return;if(!accepted.length){chatNote.textContent="No supported text files found. Images and binary files are not included.";return;}attachedContext=accepted.join("");orivaneAttachmentNames=names;orivaneAttachmentLabel();chatNote.textContent="Ready to attach "+names.length+" text file(s). Contents will be sent to the AI when you send a message."+(skipped||files.length>100?" Some files or text were skipped to respect the limit.":"");}
 document.getElementById("attachTextInput")?.addEventListener("change",async e=>{await orivaneAttachFiles(e.target.files||[]);e.target.value="";});
 (()=>{const tools=form.querySelector(".composer-tools");if(!tools)return;const tray=document.createElement("div");tray.id="orivaneAttachmentTray";tray.className="orivane-attachment-tray";tray.hidden=true;form.prepend(tray);const file=document.getElementById("attachTextInput");if(file){file.multiple=true;file.accept=".txt,.md,.csv,.json,.log,.html,.css,.js,.ts,.jsx,.tsx,.py,.xml,.yaml,.yml,.sql,.ini,.toml,.java,.cpp,.c,.h,.rs,.go,.sh,.svg";}
 const folder=document.createElement("input");folder.type="file";folder.multiple=true;folder.setAttribute("webkitdirectory","");folder.hidden=true;form.append(folder);folder.addEventListener("change",async()=>{await orivaneAttachFiles(folder.files||[]);folder.value="";});

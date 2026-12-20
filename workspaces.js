@@ -28,11 +28,24 @@ u.register("forge","Forge",(v,ui,html)=>{
  const prompt=inputBox("",650);prompt.placeholder="Describe a new tool, e.g. a homework planner";prompt.setAttribute("aria-label","Tool description");
  const describe=()=>{if(!prompt.value.trim())return notice("Describe the tool you want to build.");
   draft("Build a working standalone HTML tool in one complete fenced file:index.html block with embedded CSS and JavaScript. No remote dependencies. "+prompt.value.trim());};
- const frame=el("iframe","od-preview");
- frame.title="Isolated tool preview";frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";
- const blank=()=>{frame.srcdoc="<body style='background:#18181a;color:#aaa;font:15px system-ui;padding:32px'>Select Preview to run this HTML.</body>";};
+ const stage=el("div","od-runner"),empty=el("div","od-empty","Select Preview to run this HTML.");
+ let frame,url;
+ const blank=()=>{
+  stage.replaceChildren(empty);
+  if(url)URL.revokeObjectURL(url);
+  frame=null;url=null;
+ };
  blank();
- const preview=()=>{try{frame.srcdoc=orivaneProjectDocument(new Map([["index.html",code.value]]));notice("");}catch(e){notice(e.message);}};
+ const preview=()=>{
+  try{
+   const html=orivaneProjectDocument(new Map([["index.html",code.value]]));
+   blank();
+   frame=el("iframe","od-preview");frame.title="Isolated tool preview";
+   frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";
+   url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+   frame.src=url;stage.replaceChildren(frame);notice("");
+  }catch(e){notice(e.message);}
+ };
  const files=el("div");let dirty=!!html;
  const refresh=()=>files.replaceChildren(archive("forge",item=>{
   if(!item||dirty&&!confirm("Replace the current draft with the saved tool?"))return;
@@ -44,13 +57,13 @@ u.register("forge","Forge",(v,ui,html)=>{
   if(collection("forge").some(x=>x.name===title)&&!confirm("Replace the saved version of “"+title+"”?"))return;
   if(save("forge",{name:title,source:code.value},16)){dirty=false;refresh();notice("Saved on this device.");}
  };
- const split=el("div","od-split");split.append(code,frame);
+ const split=el("div","od-split");split.append(code,stage);
  const exportFile=()=>download((name.value.trim().replace(/[^a-z0-9_-]+/gi,"-")||"tool")+".html",code.value,"text/html");
  v.append(group(prompt,button("Draft AI request",describe,"spark")),files,
   group(field("Tool name",name),button("Save",store),button("Download HTML",exportFile),primary("Preview",preview,"forward"),button("Stop",blank)),
   split,muted("The preview runs scripts in a sandbox. Review the source before opening a downloaded file. Save drafts before leaving."));
  if(!html)preview();
- return ()=>{frame.removeAttribute("srcdoc");frame.remove();};
+ return blank;
 });
 u.register("genesis","Genesis",(v)=>{
  const name=inputBox("",44),goal=inputBox("",340,true),notes=inputBox("",250,true),test=inputBox("",75),mode=select([["chat","General"],["study","Study"],["developer","Developer"]],"chat");

@@ -322,3 +322,7 @@ html:has(#odPanel[open]){overflow:hidden}
  .od-activity .od-stage{font-size:11.5px}
  .od-pulse i{width:4px;height:4px}
 }
+
+.od-runner{min-width:0}
+.od-empty{display:grid;place-items:center;min-height:220px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:24px}
+.od-warning{color:var(--accent);display:block;margin:10px 0}

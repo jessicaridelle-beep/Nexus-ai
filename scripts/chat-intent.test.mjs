@@ -8,6 +8,7 @@ import "../agent-tools.js";
 import "../runtime.js";
 import worker from "../worker.js";
 
+const jpeg="data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD//gAQTGF2YzYxLjE5LjEwMQD/2wBDAAgEBAQEBAUFBQUFBQYGBgYGBgYGBgYGBgYHBwcICAgHBwcGBgcHCAgICAkJCQgICAgJCQoKCgwMCwsODg4RERT/xABMAAEBAAAAAAAAAAAAAAAAAAAABwEBAQAAAAAAAAAAAAAAAAAABQcQAQAAAAAAAAAAAAAAAAAAAAARAQAAAAAAAAAAAAAAAAAAAAD/wAARCAAQABADASIAAhEAAxEA/9oADAMBAAIRAxEAPwCOAL+Lf//Z";
 const {interpret,relevantFacts,recentMessages}=globalThis.OrivaneChat;
 const agent=globalThis.OrivaneAgent;
 const user=content=>({role:"user",content});
@@ -102,7 +103,7 @@ function composer(facts=[],prefs){
   };
   const storage=new Map([["orivane-long-memory-v1",JSON.stringify(facts.map(text=>({text})))]]);
   const context=vm.createContext({
-    OrivaneChat:globalThis.OrivaneChat,OrivaneAgent:agent,
+    OrivaneChat:globalThis.OrivaneChat,OrivaneAgent:agent,OrivaneGuard:globalThis.OrivaneGuard,
     localStorage:{getItem:key=>storage.get(key)},conversation,
     sendButton:{},preparingImage:false,attachedImage:null,attachedContext:"",welcome:{},input:{style:{},dispatchEvent:noop},
     content,form:{parentElement:{offsetHeight:200}},chatNote:{},saveMemory:noop,orivaneT:x=>x,orivaneLanguage:()=>"en",
@@ -409,7 +410,7 @@ test("Direct answers apply to Fast GLM Flash and bounded Gemma vision turns",asy
   [{overdrive:true},{},false],[{reviewOnly:true},{},false],
   [{localModel:"pro"},{},false],[{mode:"thinking",localModel:"fast"},{},false],
   [{},{ORIVANE_MODEL_FAST:"custom-model"},false],
-  [{image:"data:image/jpeg;base64,/9j/AAAA"},{},true]
+  [{image:jpeg},{},true]
  ]){
   const res=await worker.fetch(fastRequest("Hello",props),{...env,AI:ai});
   assert.equal(res.status,200);await res.text();
@@ -418,7 +419,7 @@ test("Direct answers apply to Fast GLM Flash and bounded Gemma vision turns",asy
  assert.equal(runs.length,10);
 });
 
-const jpeg="data:image/jpeg;base64,/9j/AAAA";
+
 test("Gemma receives one bounded image on the latest user turn with context intact",async()=>{
  const history=[user("First question"),answer("First reply")],calls=[];
  const res=await worker.fetch(fastRequest("",{

@@ -1,8 +1,9 @@
+import "./guardian.js";
 const SITE_ORIGIN = "https://jessicaridelle-beep.github.io";
 const MODEL = "@cf/zai-org/glm-4.7-flash";
 const ORIVANE_VISION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const GIF_MODEL = "@cf/black-forest-labs/flux-1-schnell";
-const ORIVANE_VERSION = "2026.12.20";
+const ORIVANE_VERSION = "2026.12.21";
 
 function getOrivaneModels(env) {
   return {
@@ -138,32 +139,13 @@ function orivaneDiagnosticToken(packet) {
 }
 
 /* Stop repeated model output without another inference request. */
-function orivaneRepeatedSuffix(text) {
-  const trimmed = text.trimEnd();
-  const tail = trimmed.slice(-384);
-  for (let width = 8; width <= 96 && width * 4 <= tail.length; width++) {
-    const unit = tail.slice(-width);
-    if (unit.trim().length >= 5 && tail.endsWith(unit.repeat(4))) return trimmed.length - width * 4;
-  }
-  return -1;
-}
-function orivaneAllowRepetition(question, developerMode) {
-  return developerMode === true || /\b(?:repeat|repetition|chant|lyrics|poem|pattern|répète|répéter)\b/i.test(question.split(/\n\s*\[/, 1)[0]);
-}
-const ORIVANE_LOOP_NOTE = "\n\nI stopped because my answer started repeating. I may be mistaken about this.";
-function orivaneGuardReply(reply, allowRepetition) {
-  if (allowRepetition || /(?:\x60{3}|~{3})/.test(reply)) return reply;
-  for (let end = 32; end < reply.length + 32; end += 32) {
-    const prefix = reply.slice(0, end);
-    const start = orivaneRepeatedSuffix(prefix);
-    if (start >= 0) return reply.slice(0, start).replace(/&#[^;\s]*$/, "").trimEnd() + ORIVANE_LOOP_NOTE;
-  }
-  return reply;
-}
+function orivaneAllowRepetition(...args){return OrivaneGuard.allow(...args);}
+function orivaneGuardReply(...args){return OrivaneGuard.clean(...args);}
 function orivaneGuardStream(source, allowRepetition) {
   if (allowRepetition) return source;
   const reader = source.getReader(), decoder = new TextDecoder(), encoder = new TextEncoder();
-  let buffer = "", tail = "", code = false, stopped = false;
+  const guard=OrivaneGuard.loopGuard();
+  let buffer = "", stopped = false, delivered=0;
   return new ReadableStream({
     async pull(controller) {
       let part;
@@ -185,16 +167,18 @@ function orivaneGuardStream(source, allowRepetition) {
           let token = "";
           try { token = orivaneDiagnosticToken(JSON.parse(raw)); } catch {}
           if (token) {
-            tail = (tail + token).slice(-4096);
-            if (/(?:\x60{3}|~{3}|\[ORIVANE_CARD\])/.test(tail)) code = true;
-            if (!code && orivaneRepeatedSuffix(tail) >= 0) {
+            const hit=guard.push(token);
+            if (hit) {
               stopped = true;
-              controller.enqueue(encoder.encode(output + "\n\ndata: " + JSON.stringify({response:ORIVANE_LOOP_NOTE}) + "\n\ndata: [DONE]\n\n"));
+              const retain=token.slice(0,Math.max(0,hit.keep-delivered));
+              const correction={orivaneEvent:"loop-stop",keep:Math.min(hit.keep,delivered),response:retain+"\n\n"+hit.note};
+              controller.enqueue(encoder.encode(output+"\n\ndata: "+JSON.stringify(correction)+"\n\ndata: [DONE]\n\n"));
               controller.close();
               await reader.cancel().catch(() => {});
               reader.releaseLock();
               return;
             }
+            delivered+=token.length;
           }
         }
         output += line + "\n";
@@ -1280,7 +1264,17 @@ export default {
     }
 
     try {
-      const body = await request.json();
+      if((request.headers.get("content-encoding")||"identity").toLowerCase()!=="identity")
+        return json({error:"Compressed chat uploads are disabled."},415);
+      let body;
+      try{body=JSON.parse(await OrivaneGuard.bounded(request,1350000,12000,request.signal));}
+      catch(e){
+        const status=e.message==="Size limit exceeded."?413:/timed out/.test(e.message)?408:400;
+        return json({error:status===413?"Message too large.":status===408?"Upload timed out.":"Invalid chat data."},status);
+      }
+      if(!body||typeof body!=="object")return json({error:"Invalid chat data."},400);
+      if(body.attachments!=null&&(!OrivaneGuard.plain(body.attachments)||body.attachments.length>12000))
+        return json({error:"Use up to 12,000 characters of plain text."},400);
       if (new URL(request.url).searchParams.get("action") === "create-gif") {
         if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 500) return json({ error: "Enter a GIF prompt of 1–500 characters." }, 400);
         return json({ error: "No GIF-generation provider is connected to this Worker yet. The ChatGPT GifGen tool is available inside ChatGPT, but it does not expose a website API. Connect a provider API to enable generation." }, 503);
@@ -1302,9 +1296,7 @@ export default {
       // Only accept the bounded JPEG data produced by the composer. Never load a URL from this field.
       const chatImage = body.image;
       if (chatImage != null && (
-        typeof chatImage !== "string" ||
-        chatImage.length > 1_100_000 ||
-        !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(chatImage) ||
+        !OrivaneGuard.jpeg(chatImage) ||
         messages.at(-1)?.role !== "user"
       )) return json({error:"Attach a valid JPEG image through the chat composer.",code:"invalid_chat_image"},400);
 
@@ -1477,7 +1469,7 @@ export default {
             {type:"text",text:latest.content}
           ];
         }
-        result = await env.AI.run(activeModel, {
+        const generation = env.AI.run(activeModel, {
           ...(directFast || chatImage ? {chat_template_kwargs:{enable_thinking:false}} : {}),
           messages: chatImage
             ? [{role:"system",content:instructions.map(m=>m.content).join("\n\n")},...messages]
@@ -1486,6 +1478,12 @@ export default {
           max_tokens: body.reviewOnly ? Math.min(650,localMaxTokens) : chatImage ? Math.min(1200, localMaxTokens) : wantsCanvas ? Math.max(3000,localMaxTokens) : localMaxTokens,
           temperature: localTemperature
         });
+        let deadline;
+        try{
+          result=await Promise.race([generation,new Promise((_,reject)=>{
+            deadline=setTimeout(()=>reject(Error("Model timed out")),chatImage?60000:body.overdrive?180000:90000);
+          })]);
+        }finally{clearTimeout(deadline);}
       } catch(error) {
         const failure=orivaneModelFailure(error,!!chatImage);
         await reportChat(["model_failure",failure.code]);

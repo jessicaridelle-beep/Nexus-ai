@@ -88,9 +88,11 @@ try{
   const preview=page.frameLocator(".od-preview");
   // Forge starts its sample automatically. Wait for that document to leave
   // before interacting with the new preview, which has identical controls.
-  stage="stop_forge";await preview.getByText("Complete one").waitFor();
+  stage="start_forge";await preview.getByRole("button",{name:"Complete one",exact:true}).waitFor();
+  stage="stop_forge";
   await panel.getByRole("button",{name:"Stop",exact:true}).click();
-  await preview.getByText("Select Preview to run this HTML.").waitFor();
+  await panel.getByText("Select Preview to run this HTML.").waitFor();
+  assert.equal(await panel.locator(".od-preview").count(),0);
   stage="preview_forge";await panel.getByRole("button",{name:"Preview",exact:true}).click();
   assert.equal(await panel.locator(".od-preview").getAttribute("sandbox"),"allow-scripts");
   stage="use_forge";
