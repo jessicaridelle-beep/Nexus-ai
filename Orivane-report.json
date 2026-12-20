@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-20T17:17:31.935Z",
-  "commit": "58f50278da4e58e84446c00e6cfdc02c1c9a06ab",
+  "generatedAt": "2026-12-20T18:45:20.314Z",
+  "commit": "23b36a1fd07f21dcefe468be6654af4aae443af3",
   "codeChecks": {
     "passed": 71,
     "failed": 0,
@@ -295,13 +295,15 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 21,
-    "failed": 0,
-    "skipped": 0,
+    "passed": 20,
+    "failed": 1,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
-        "status": "pass"
+        "status": "fail",
+        "code": "assertion_failed",
+        "stage": "use_forge"
       },
       {
         "name": "Browser: one reply with Overdrive followed by normal mode",
@@ -321,6 +323,10 @@
       },
       {
         "name": "Browser: typed streamed reply renders bold, italics, and clickable link",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: one image error, visible retry and recovery with Overdrive armed",
         "status": "pass"
       },
       {
@@ -380,8 +386,9 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
