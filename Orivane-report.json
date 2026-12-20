@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-20T21:32:20.934Z",
-  "commit": "4d2aba54d483950d12187ee79f0eb8ffa32999de",
+  "generatedAt": "2026-12-20T23:52:55.668Z",
+  "commit": "1a907551ad9b33a802ad55ea7997d471ef28cd20",
   "codeChecks": {
-    "passed": 71,
+    "passed": 74,
     "failed": 0,
     "checks": [
       {
@@ -60,6 +60,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: guardian.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: install.js",
         "status": "pass"
       },
@@ -100,6 +104,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: reflex.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: reply-ui.js",
         "status": "pass"
       },
@@ -121,6 +129,10 @@
       },
       {
         "name": "JavaScript syntax: scripts/frames.test.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/guardian.test.mjs",
         "status": "pass"
       },
       {
@@ -295,15 +307,15 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 21,
+    "passed": 20,
     "failed": 1,
-    "skipped": 0,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
         "status": "fail",
-        "code": "timeout",
-        "stage": "stop_forge"
+        "code": "assertion_failed",
+        "stage": "use_forge"
       },
       {
         "name": "Browser: one reply with Overdrive followed by normal mode",
@@ -386,8 +398,9 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
