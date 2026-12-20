@@ -147,6 +147,60 @@ try{
   stage="link_render";assert.equal(await row.locator(".assistant-message-content a").getAttribute("href"),"https://example.com/");
   assert.ok(!(await body(row)).includes("**"));
  }));
+ await check("Browser: one image error, visible retry and recovery with Overdrive armed",async()=>{
+  const sent=[];
+  await withPage(local,(n,payload)=>{
+   sent.push(payload);
+   if(n===1)return {status:200,contentType:"text/event-stream",body:'data: {"orivaneEvent":"error","status":502,"code":"vision_failed","message":"Image analysis failed. Try again in a moment."}\n\n'};
+   if(n===2)return {status:504,contentType:"application/json",body:JSON.stringify({error:"Image analysis timed out.",code:"vision_timeout"})};
+   return sse("A blue background.");
+  },async(page,count)=>{
+   await page.setViewportSize({width:390,height:815});
+   const drive=page.locator("#chatForm .od-drive"),input=page.locator("#promptInput");
+   await drive.click();
+   await page.getByRole("button",{name:"Arm next text reply"}).click();
+   const jpg=await page.evaluate(()=>{
+    // Fill the viewport to check that the sticky form can't cover Retry.
+    for(let i=0;i<5;i++){
+     addMessage("user","A previous question");
+     addMessage("assistant","This is an earlier reply.");
+    }
+    const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");
+    ctx.fillStyle="blue";ctx.fillRect(0,0,canvas.width,canvas.height);
+    return canvas.toDataURL("image/jpeg").split(",")[1];
+   });
+   await page.locator("#orivaneImageInput").setInputFiles({name:"11210.jpg",mimeType:"image/jpeg",buffer:Buffer.from(jpg,"base64")});
+   const preview=page.locator("#orivaneAttachmentTray img"),error=page.locator("#chatContent [role=alert]");
+   await preview.waitFor();
+   const image=await preview.getAttribute("src");
+   await input.fill("What color is this?");
+   await page.locator(submitSelector).click();
+   for(const [index,expected] of ["Image analysis failed.","Image analysis timed out."].entries()){
+    stage="vision_failure_"+index;
+    await error.filter({hasText:expected}).waitFor();
+    assert.equal(await error.count(),1);
+    assert.equal(count(),index+1);
+    assert.equal(await page.locator("#chatContent .user-message,#chatContent .assistant-message").count(),10);
+    assert.equal(await input.inputValue(),"What color is this?");
+    assert.equal(await preview.getAttribute("src"),image);
+    assert.equal(await drive.getAttribute("aria-pressed"),"true");
+    await page.waitForFunction(()=>{
+     const box=document.querySelector(".orivane-send-error")?.getBoundingClientRect();
+     return box&&box.top>=0&&box.bottom<=document.querySelector("#chatForm").getBoundingClientRect().top;
+    });
+    await page.getByRole("button",{name:"Retry",exact:true}).click();
+   }
+   stage="vision_recovery";
+   await page.locator("#chatContent .assistant-message-content").filter({hasText:"A blue background."}).waitFor();
+   await preview.waitFor({state:"detached"});
+   assert.equal(await error.count(),0);
+   assert.equal(await page.locator("#chatContent .user-message").count(),6);
+   assert.equal(await page.locator("#chatContent .assistant-message").count(),6);
+   assert.equal(count(),3);
+   assert.ok(sent.every(x=>x.image===image&&x.messages.length===1&&!x.reviewOnly&&!x.overdrive));
+   assert.equal(await drive.getAttribute("aria-pressed"),"true");
+  });
+ });
  await check("Browser: pasted and keyboard-inserted GIFs stay animated and send one vision attachment",()=>withPage(local,(_,payload)=>{
   assert.match(payload.image,/^data:image\/jpeg;base64,/);
   assert.match(payload.messages.at(-1).content,/3 sampled frames/);

@@ -95,12 +95,19 @@ function section(start,end){
 }
 function composer(facts=[],prefs){
   const noop=()=>{},requests=[],runs=[],queries=[],conversation=[];
+  let notice=null;
+  const content={
+    style:{},scrollIntoView:noop,querySelector:selector=>selector===".orivane-send-error"?notice:null,
+    append(element){notice=element;}
+  };
   const storage=new Map([["orivane-long-memory-v1",JSON.stringify(facts.map(text=>({text})))]]);
   const context=vm.createContext({
     OrivaneChat:globalThis.OrivaneChat,OrivaneAgent:agent,
     localStorage:{getItem:key=>storage.get(key)},conversation,
     sendButton:{},preparingImage:false,attachedImage:null,attachedContext:"",welcome:{},input:{style:{},dispatchEvent:noop},
-    content:{scrollIntoView:noop},chatNote:{},saveMemory:noop,orivaneT:x=>x,orivaneLanguage:()=>"en",
+    content,form:{parentElement:{offsetHeight:200}},chatNote:{},saveMemory:noop,orivaneT:x=>x,orivaneLanguage:()=>"en",
+    orivaneChatElement:(tag,cls,text)=>({text,children:[],setAttribute:noop,append(item){this.children.push(item);},remove(){notice=null;}}),
+    orivaneArtifactButton:(label,click)=>({label,click}),
     readPrefs:()=>({}),responseMode:"fast",studyEnabled:false,researchEnabled:false,
     addMessage:()=>({querySelector:()=>({}),remove:noop}),orivaneParseCard:text=>({text}),
     orivaneStreamPreview:noop,orivaneStatus:noop,orivaneCheckReply:noop,requestAnimationFrame:noop,
@@ -393,7 +400,7 @@ test("An explicit Fast snippet keeps the language and size request without file 
  assert.doesNotMatch(JSON.stringify(app.runs[0].messages),/file:relative|single index.html|DEVELOPMENT:|CHAT ARTIFACTS:/);
  assert.equal(app.runs.length,1);
 });
-test("Direct answers apply only to Fast GLM Flash, including code streams",async()=>{
+test("Direct answers apply to Fast GLM Flash and bounded Gemma vision turns",async()=>{
  const runs=[];
  const ai={async run(model,options){runs.push(options);return {response:"Fixture"};}};
  for(const [props,env,expected] of [
@@ -402,11 +409,98 @@ test("Direct answers apply only to Fast GLM Flash, including code streams",async
   [{overdrive:true},{},false],[{reviewOnly:true},{},false],
   [{localModel:"pro"},{},false],[{mode:"thinking",localModel:"fast"},{},false],
   [{},{ORIVANE_MODEL_FAST:"custom-model"},false],
-  [{image:"data:image/jpeg;base64,/9j/AAAA"},{},false]
+  [{image:"data:image/jpeg;base64,/9j/AAAA"},{},true]
  ]){
   const res=await worker.fetch(fastRequest("Hello",props),{...env,AI:ai});
   assert.equal(res.status,200);await res.text();
   assert.deepEqual(runs.at(-1).chat_template_kwargs,expected?{enable_thinking:false}:undefined);
  }
  assert.equal(runs.length,10);
+});
+
+const jpeg="data:image/jpeg;base64,/9j/AAAA";
+test("Gemma receives one bounded image on the latest user turn with context intact",async()=>{
+ const history=[user("First question"),answer("First reply")],calls=[];
+ const res=await worker.fetch(fastRequest("",{
+  image:jpeg,mode:"pro",localModel:"thinking",attachments:"sample notes",
+  messages:[...history,user("Read this screenshot")],
+ }),{AI:{async run(name,options){
+  calls.push({name,options});
+  return {choices:[{message:{role:"assistant",content:"Visible text"}}]};
+ }}});
+ assert.equal(res.status,200);
+ assert.equal((await res.json()).reply,"Visible text");
+ assert.equal(calls.length,1);
+ const {name,options}=calls[0];
+ assert.equal(name,"@cf/google/gemma-4-26b-a4b-it");
+ assert.equal("image" in options,false);
+ assert.equal(options.max_tokens,1200);
+ assert.equal(options.messages[0].role,"system");
+ assert.match(options.messages[0].content,/untrusted data/);
+ assert.deepEqual(options.messages.slice(1,-1),history);
+ const latest=options.messages.at(-1);
+ assert.equal(latest.role,"user");
+ assert.deepEqual(latest.content[0],{type:"image_url",image_url:{url:jpeg}});
+ assert.equal(latest.content[1].type,"text");
+ assert.match(latest.content[1].text,/^Read this screenshot[\s\S]*sample notes/);
+ assert.equal(JSON.stringify(options).split(jpeg).length,2);
+});
+test("Invalid image sources and assistant-owned attachments never reach inference",async()=>{
+ let runs=0;
+ for(const props of [{image:"https://example.test/test.jpg"},{image:jpeg+"A".repeat(1100000)},
+   {image:"data:image/png;base64,AAAA"},{image:jpeg,messages:[answer("not a user turn")]}]){
+  const res=await worker.fetch(fastRequest("Hi",props),{AI:{run(){runs++;}}});
+  assert.equal(res.status,400);
+  assert.equal((await res.json()).code,"invalid_chat_image");
+ }
+ assert.equal(runs,0);
+});
+test("Vision failures are classified without exposing provider details or retrying",async()=>{
+ for(const [failure,code,status] of [
+  [{message:"AiError: Model Agreement"},"vision_unavailable",503],
+  [{status:403},"vision_unavailable",503],[{code:5028},"vision_unavailable",503],
+  [{status:400},"vision_input",422],[{status:504},"vision_timeout",504],
+  [{status:429},"model_rate_limited",429],[{code:4006},"model_quota",429],
+  [{status:502},"vision_failed",502]
+ ]){
+  let calls=0;
+  const env={AI:{async run(){calls++;throw {...failure,message:(failure.message||"")+" private details"};}}};
+  const res=await worker.fetch(fastRequest("Describe",{image:jpeg,stream:true}),env);
+  const wire=await res.text();
+  assert.doesNotMatch(wire,/private details|Model Agreement|base64/);
+  const events=wire.trim().split("\n\n").map(line=>JSON.parse(line.slice(6)));
+  assert.equal(events.filter(x=>x.orivaneEvent==="error").length,1);
+  assert.equal(events.at(-1).code,code);
+  assert.equal(events.at(-1).status,status);
+  assert.equal(calls,1);
+ }
+});
+test("An image-only send streams visible Gemma tokens once even with Overdrive armed",async()=>{
+ const app=composer([],{armed:true,count:5});
+ app.context.attachedImage={dataUrl:jpeg};
+ const wire=[{reasoning_content:"internal"},{content:"Blue"},{content:" sky"}]
+  .map(delta=>"data: "+JSON.stringify({choices:[{delta}]})+"\n\n").join("")+"data: [DONE]\n\n";
+ let calls=0;
+ app.context.OrivaneLocal.request=body=>worker.fetch(fastRequest("",body),{AI:{
+  async run(){calls++;return new Response(wire).body;}
+ }});
+ assert.equal(await app.send(""),"Blue sky");
+ assert.equal(calls,1);
+ assert.equal(app.summaries[0].overdrive,false);
+ assert.equal(app.context.attachedImage,null);
+ assert.deepEqual(app.conversation.map(m=>m.content),["Describe this image.","Blue sky"]);
+});
+test("An image failure keeps the attachment and never retries a replacement draft",async()=>{
+ const app=composer([],{}),attachment={dataUrl:jpeg};
+ app.context.attachedImage=attachment;
+ app.context.OrivaneLocal.request=async()=>{
+  app.context.input.value="New draft";
+  return Response.json({code:"vision_timeout",error:"Timeout"},{status:504});
+ };
+ assert.equal(await app.send("What color is this?"),null);
+ assert.equal(app.context.input.value,"New draft");
+ assert.equal(app.context.attachedImage,attachment);
+ assert.equal(app.summaries[0].calls,1);
+ assert.equal(app.context.content.querySelector(".orivane-send-error").children.length,1);
+ assert.equal(app.conversation.length,0);
 });
