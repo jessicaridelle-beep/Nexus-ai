@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-20T18:52:39.358Z",
-  "commit": "198697e540e9f28f754b4f9f6704468b84433686",
+  "generatedAt": "2026-12-20T21:32:20.934Z",
+  "commit": "4d2aba54d483950d12187ee79f0eb8ffa32999de",
   "codeChecks": {
     "passed": 71,
     "failed": 0,
@@ -295,9 +295,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 20,
+    "passed": 21,
     "failed": 1,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
@@ -386,9 +386,8 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
