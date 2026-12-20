@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-19T21:13:40.307Z",
-  "commit": "a201c1749d19d6feccc5aab04bcd772a7defb805",
+  "generatedAt": "2026-12-20T04:54:00.577Z",
+  "commit": "1fb4bb8630490a4f3d81ed1bc3d0796a64a93c44",
   "codeChecks": {
     "passed": 71,
     "failed": 0,
@@ -295,15 +295,13 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 20,
-    "failed": 1,
+    "passed": 21,
+    "failed": 0,
     "skipped": 0,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "use_forge"
+        "status": "pass"
       },
       {
         "name": "Browser: one reply with Overdrive followed by normal mode",
