@@ -85,10 +85,19 @@ try{
   await page.setViewportSize({width:390,height:830});
   stage="open_forge";await page.getByRole("button",{name:"Build a tool",exact:true}).click();
   const panel=page.locator("#odPanel");
+  const preview=page.frameLocator(".od-preview");
+  // Forge starts its sample automatically. Wait for that document to leave
+  // before interacting with the new preview, which has identical controls.
+  stage="stop_forge";await preview.getByText("Complete one").waitFor();
+  await panel.getByRole("button",{name:"Stop",exact:true}).click();
+  await preview.getByText("Select Preview to run this HTML.").waitFor();
   stage="preview_forge";await panel.getByRole("button",{name:"Preview",exact:true}).click();
   assert.equal(await panel.locator(".od-preview").getAttribute("sandbox"),"allow-scripts");
-  const preview=page.frameLocator(".od-preview");
-  stage="use_forge";await preview.getByText("Complete one").click();
+  stage="use_forge";
+  const complete=preview.getByRole("button",{name:"Complete one",exact:true});
+  await complete.scrollIntoViewIfNeeded();
+  assert.equal(await preview.locator("#count").innerText(),"0 / 5");
+  await complete.click();
   assert.equal(await preview.locator("#count").innerText(),"1 / 5");
   stage="leave_forge";await panel.getByRole("button",{name:"All workspaces"}).click();
   await panel.getByRole("searchbox").fill("evolution");
