@@ -119,6 +119,36 @@ u.register("github","GitHub Connect",v=>{
  v.append(intro("Browse public code","Files stay in this tab until you save or share them. Imports open as text. Use a pull request link to review changes on GitHub."),group(field("Owner / repository",repo),field("Show",part),load),group(add,action("Permissions",open("permissions"))),summary,items);
  return ()=>controller.abort();
 });
+function showPublicResult(out,name,result){
+ const data=result.structuredContent;
+ if(result.isError||!data){out.append(muted("No result was available. Try again later."));return;}
+ if(name==="orivane_test_totals"){
+  const rows=[["Code",data.code],["Browser",data.browser]].map(([label,n])=>{
+   if(![n?.passed,n?.failed,n?.skipped].every(v=>Number.isSafeInteger(v)&&v>=0))throw Error("Invalid test totals.");
+   const state=n.status==="not_run"?"No run":n.status==="unavailable"?"Unavailable":
+    n.passed+" passed · "+n.failed+" failed · "+n.skipped+" skipped";
+   return panel(el("strong","",label+" checks"),muted(state));
+  });
+  const grid=el("div","od-grid");grid.append(...rows);
+  out.append(heading("Published tests"),grid,muted("Report from "+new Date(data.reportedAt).toLocaleString()));
+  return;
+ }
+ const features=name==="orivane_features",items=features?data.features:data.workspaces;
+ if(!Array.isArray(items))throw Error("Unexpected reply.");
+ if(!items.length){out.append(muted("No matches. Try a shorter keyword."));return;}
+ for(const item of items.slice(0,30)){
+  const id=features?item?.workspace:item?.id;
+  if(!destinations.has(id))continue;
+  const title=String(features?item.name:item.title).slice(0,90);
+  const card=panel(el("strong","",title));
+  if(features)card.append(muted(String(item.steps).slice(0,500)));
+  // Compose first-party links locally. A tool response can never choose a hostname.
+  card.append(group(link(features?"Open workspace":"Open "+title,
+   "https://jessicaridelle-beep.github.io/Nexus-ai/#workspace="+id)));
+  out.append(card);
+ }
+ if(features&&Number.isInteger(data.nextOffset))out.append(muted("To see more, set offset to "+data.nextOffset+" in the arguments."));
+}
 u.register("mcp","MCP client",(v,ui,example)=>{
  const address=inputBox(example?publicMCP:"",300),revision=select(["2025-11-25","2025-06-18","2026-07-28"],"2025-11-25"),list=el("div","od-stack");
  address.placeholder="https://your-server.example/mcp";
@@ -129,12 +159,21 @@ u.register("mcp","MCP client",(v,ui,example)=>{
   if(!session.tools.length)return list.append(muted("This server didn’t list any tools."));
   const preset=url===publicMCP&&session.tools.some(t=>t.name===example?.tool)?example:null;
   const tool=select(session.tools.map(t=>t.name),preset?.tool||session.tools[0].name);
-  const details=el("pre","od-output"),args=inputBox("{}",4000,true),out=el("pre","od-output");
+  const details=el("pre","od-output"),args=inputBox("{}",4000,true),out=el("div","od-stack"),schema=el("details");
+  out.setAttribute("aria-live","polite");schema.append(el("summary","","Tool description and input format"),details);
+  schema.open=url!==publicMCP;
   const invoke=action("Review and call",async()=>{
    const selected=tool.value,raw=args.value;out.textContent="Waiting for a reply…";
    try{
     const r=await session.invoke(selected,raw);
-    if(tool.value===selected&&args.value===raw)out.textContent=C.pretty(r.structuredContent??r.content??r).slice(0,16000);
+    if(!out.isConnected||tool.value!==selected||args.value!==raw)return;
+    const rawResult=el("pre","od-output",C.pretty(r).slice(0,16000));
+    out.replaceChildren();
+    if(url===publicMCP){
+     showPublicResult(out,selected,r);
+     const extra=el("details");extra.append(el("summary","","View JSON response"),rawResult);out.append(extra);
+     out.scrollIntoView({block:"nearest"});
+    }else out.append(rawResult);
    }catch(e){out.textContent="";throw e;}
   },"forward",true);
   tool.onchange=()=>{
@@ -145,7 +184,7 @@ u.register("mcp","MCP client",(v,ui,example)=>{
    out.textContent="";
   };tool.onchange();
   args.oninput=()=>{out.textContent="";};
-  list.append(field("Remote tool",tool),details,field("JSON arguments",args),group(invoke),out);
+  list.append(field("Remote tool",tool),schema,field("JSON arguments",args),group(invoke),out);
  },"globe",true);
  address.oninput=revision.onchange=()=>list.replaceChildren();
  v.append(intro("Connect a trusted tool server","Requires browser access to the endpoint and exposed session headers. Only use services you trust. Server descriptions and read-only hints are self-reported. No background tool calls."),

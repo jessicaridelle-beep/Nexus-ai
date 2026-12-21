@@ -104,6 +104,37 @@ try{
   assert.equal(await panel.evaluate(n=>n.open),false);
   assert.equal(requests,0);
  }));
+ await check("Browser: render approved MCP results with first-party links",()=>withPage(local+"#workspace=chatgpt",()=>json("Unexpected remote answer"),async page=>{
+  const panel=page.locator("#odPanel");
+  await page.setViewportSize({width:360,height:800});
+  let calls=0;
+  const data={
+    orivane_features:{features:[{name:"Arena",workspace:"arena",steps:"Compare two replies."}]},
+    orivane_workspaces:{workspaces:[{id:"builder",title:"Forge Projects",url:"https://example.org/"}]},
+    orivane_test_totals:{reportedAt:"2026-01-01T00:00:00.000Z",code:{passed:3,failed:0,skipped:0},browser:{passed:2,failed:0,skipped:1,status:"completed"}}
+  };
+  await page.route("https://orivane-mcp.jessicaridelle.workers.dev/mcp",route=>{
+   const headers={"access-control-allow-origin":new URL(local).origin,"access-control-allow-methods":"POST, OPTIONS","access-control-allow-headers":"Content-Type, MCP-Protocol-Version"};
+   if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+   const {id,method,params}=route.request().postDataJSON();
+   if(method==="notifications/initialized")return route.fulfill({status:202,headers});
+   let result={protocolVersion:"2025-11-25"};
+   if(method==="tools/list")result={tools:Object.keys(data).map(name=>({name,annotations:{readOnlyHint:true}}))};
+   if(method==="tools/call"){calls++;result={structuredContent:data[params.name],content:[]};}
+   return route.fulfill({status:200,headers,json:{jsonrpc:"2.0",id,result}});
+  });
+  page.on("dialog",dialog=>dialog.accept());
+  for(const [which,display,id] of [["Workspace links","Open Forge Projects","builder"],["Feature guides","Open workspace","arena"],["Test totals","2 passed · 0 failed · 1 skipped",""]]){
+   stage="render_"+which.split(" ")[0].toLowerCase();
+   await panel.getByRole("button",{name:new RegExp("^"+which)}).click();
+   await panel.getByRole("button",{name:"Review and call"}).click();
+   if(id)assert.equal(await panel.getByRole("link",{name:display,exact:true}).getAttribute("href"),LIVE+"#workspace="+id);
+   else await panel.getByText(display,{exact:true}).waitFor();
+   assert.ok(await panel.locator(".od-view").evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+   await panel.getByRole("button",{name:"ChatGPT & MCP",exact:true}).click();
+  }
+  assert.equal(calls,3);
+ }));
  if(process.env.GITHUB_ACTIONS==="true"||process.env.ORIVANE_MCP_LIVE==="true"){
   await check("Live: public MCP lists only the three approved tools and returns test counts",async()=>{
    const page=await browser.newPage();

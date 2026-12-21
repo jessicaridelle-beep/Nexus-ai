@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v89";
+const VERSION = "orivane-shell-v90";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -15,7 +15,7 @@ const SHELL = [
   new URL("./project-kit.js?v=2", BASE).href,
   new URL("./intelligence.js?v=2", BASE).href,
   new URL("./forge-projects.js?v=3", BASE).href,
-  new URL("./connect-ui.js?v=3", BASE).href,
+  new URL("./connect-ui.js?v=4", BASE).href,
   new URL("./observatory.js?v=3", BASE).href,
   new URL("./experiments.js?v=1", BASE).href,
   new URL("./chat-intent.js?v=5", BASE).href,
