@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T12:56:07.267Z",
-  "commit": "fdf347cad88109253a56b80198620f7d326480e4",
+  "generatedAt": "2026-12-21T12:58:02.224Z",
+  "commit": "34c2a461c62bcf007898bf1276b1eca4c95cfac4",
   "codeChecks": {
     "passed": 87,
     "failed": 0,
@@ -377,7 +377,9 @@
       },
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
-        "status": "pass"
+        "status": "fail",
+        "code": "timeout",
+        "stage": "counter_changed"
       },
       {
         "name": "Browser: one reply with Overdrive followed by normal mode",
@@ -477,9 +479,7 @@
       },
       {
         "name": "Browser: build from a brief, inspect files, then explicitly preview",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "generated_interaction"
+        "status": "pass"
       },
       {
         "name": "Browser: preview chat files and open the original source tree in Forge",
