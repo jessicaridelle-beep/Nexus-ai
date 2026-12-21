@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T05:30:26.400Z",
-  "commit": "f9c3570e711c4c7d435e61d3a396e3c7c8e81837",
+  "generatedAt": "2026-12-21T08:40:42.336Z",
+  "commit": "2aba6b584c30faec837f7044deab392660cefc1c",
   "codeChecks": {
     "passed": 82,
     "failed": 0,
@@ -340,8 +340,8 @@
   "browserChecks": {
     "status": "completed",
     "passed": 27,
-    "failed": 1,
-    "skipped": 0,
+    "failed": 0,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
@@ -449,13 +449,12 @@
       },
       {
         "name": "Browser: preview chat files and open the original source tree in Forge",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "chat_to_forge"
+        "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
