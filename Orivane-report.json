@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T11:58:58.945Z",
-  "commit": "b6943d2c2a90415f1effacdaba7a5de04ce6a678",
+  "generatedAt": "2026-12-21T12:03:52.511Z",
+  "commit": "23c949778a412df5921f20511f5582c124373a5d",
   "codeChecks": {
     "passed": 84,
     "failed": 0,
@@ -347,8 +347,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 33,
-    "failed": 1,
+    "passed": 34,
+    "failed": 0,
     "skipped": 1,
     "checks": [
       {
@@ -357,9 +357,7 @@
       },
       {
         "name": "Live: public MCP lists only the three approved tools and returns test counts",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "orivane_test_totals"
+        "status": "pass"
       },
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
