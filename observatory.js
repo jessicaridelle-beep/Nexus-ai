@@ -58,7 +58,7 @@ u.register("observatory","Observatory",v=>{
   device.textContent=(u.busy?"Chat active":"Chat idle")+" · "+root.OrivaneLocal.backendLabel()+" · "+running+" jobs running · "+queued+" queued · "+(connection?.effectiveType||"Network type unavailable")+(connection?.saveData?" · data saver":"");
   log.replaceChildren();
   for(const item of h.slice(0,20))log.append(group(el("time","",new Date(item.at).toLocaleTimeString()),
-    el("span","",item.route+" · "+item.mode+" · "+item.status+" · "+item.calls+" requests · "+time(item.total)+(item.flags?" · "+item.flags+" checks flagged":""))));
+    el("span","",item.route+" · "+item.mode+" · "+item.status+" · "+item.calls+(item.calls===1?" request · ":" requests · ")+time(item.total)+(item.flags?" · "+item.flags+" checks flagged":""))));
   if(!h.length)log.append(muted("Send a message to measure it. This tab stores timings without conversation text."));
  };
  async function checkHealth(){

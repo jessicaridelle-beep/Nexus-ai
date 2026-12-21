@@ -28,7 +28,8 @@ function probe(){
   for(const node of document.querySelectorAll("img:not([alt]), button:empty:not([aria-label])")){
    node.style.outline="2px solid #ff6d66";send("Label needed",node.tagName+" "+node.id);
   }
-  send("Ready",document.querySelectorAll("button,input,select,textarea,a[href]").length+" interactive elements");
+  const count=document.querySelectorAll("button,input,select,textarea,a[href]").length;
+  send("Ready",count+" interactive element"+(count===1?"":"s"));
  });
 }
 function importFiles(files,name="Imported project"){
@@ -70,6 +71,9 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
   if(disposed||state.dirty&&!confirm("Open this project in place of the unsaved draft?"))return;
   stop();watch.firstChild.checked=false;state=current=loaded;refresh();note("Opened "+loaded.name);
  });
+ // Give the editor and its file selector stable names even when the file list changes.
+ files.setAttribute("aria-label","Editing");
+ files.id="odEditingFile";
  const dirty=()=>{state.dirty=true;};
  const file=()=>state.active;
  title.oninput=()=>{state.name=title.value;dirty();};
@@ -100,7 +104,7 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
   frame.setAttribute("sandbox","allow-scripts");frame.title="Project preview";frame.referrerPolicy="no-referrer";
   url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
   frame.src=url;preview.replaceChildren(frame);
-  if(!watch.firstChild.checked)frame.scrollIntoView({block:"center",behavior:"instant"});
+  if(!watch.firstChild.checked)frame.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
  }
  const schedule=()=>{clearTimeout(timer);if(watch.firstChild.checked)timer=setTimeout(safe(run),600);};
  watch.firstChild.onchange=schedule;
@@ -111,7 +115,7 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
  function analyze(){
   const data=P.scan(state.files);
   const items=Object.entries(data.packages).map(([k,x])=>k+" "+String(x));
-  stats.replaceChildren(el("strong","",state.files.size+" files · "+data.lines.toLocaleString()+" lines · "+Object.keys(data.extensions).join(" / ")),
+  stats.replaceChildren(el("strong","",state.files.size+(state.files.size===1?" file · ":" files · ")+data.lines.toLocaleString()+(data.lines===1?" line · ":" lines · ")+Object.keys(data.extensions).join(" / ")),
     muted(items.length?"Declared · "+items.slice(0,25).join(", "):"No JavaScript packages declared."));
   if(data.missing.length)stats.append(muted("Check imports · "+data.missing.join(", ")));
   for(const warning of data.problems)stats.append(el("small","od-warning",warning));

@@ -521,9 +521,15 @@ try{
   stage="run_project";await panel.getByRole("button",{name:"Run preview"}).click();
   const frame=page.frameLocator(".od-preview");
   await frame.getByText("0 of 4 complete",{exact:true}).waitFor();
-  stage="project_click";await frame.getByRole("checkbox").first().check();
-  await frame.getByText("1 of 4 complete",{exact:true}).waitFor();
   stage="debugger_ready";await panel.locator(".od-console").getByText(/Ready.*5 interactive/).waitFor();
+  // Wait for the loaded iframe and the debugger row to settle before the real pointer click.
+  const box=frame.getByRole("checkbox",{name:"Write down the expected result",exact:true});
+  stage="project_click";await box.scrollIntoViewIfNeeded();
+  await box.click();
+  stage="project_checked";await frame.getByText("1 of 4 complete",{exact:true}).waitFor();
+  assert.ok(await box.isChecked());
+  stage="project_reset";await frame.getByRole("button",{name:"Reset",exact:true}).click();
+  await frame.getByText("0 of 4 complete",{exact:true}).waitFor();assert.ok(!await box.isChecked());
   await panel.getByRole("button",{name:"Stop preview"}).click();
   assert.equal(await panel.locator("iframe").count(),0);
   stage="save_version";await panel.getByRole("button",{name:"Snapshot",exact:true}).click();
@@ -603,8 +609,15 @@ try{
   assert.equal(await reply.locator("iframe:visible").count(),0);
   stage="chat_to_forge";await reply.getByRole("button",{name:"Open files in Forge Projects"}).click();
   const panel=page.locator("#odPanel");
-  await panel.getByLabel("Editing",{exact:true}).selectOption("main.js");
-  assert.match(await panel.getByLabel("File source").inputValue(),/Changed/);
+  stage="chat_project_opened";await panel.getByRole("heading",{name:"Forge · Projects",exact:true}).waitFor();
+  const editing=panel.getByRole("combobox",{name:"Editing",exact:true});
+  stage="chat_project_file_list";await editing.waitFor();
+  assert.deepEqual(await editing.locator("option").allTextContents(),["index.html","main.js"]);
+  assert.equal(await editing.inputValue(),"index.html");
+  stage="chat_select_script";await editing.selectOption({value:"main.js"});
+  stage="chat_project_script";assert.match(await panel.getByLabel("File source").inputValue(),/Changed/);
+  stage="chat_select_html";await editing.selectOption({value:"index.html"});
+  assert.match(await panel.getByLabel("File source").inputValue(),/Toggle button/);
   assert.equal(await panel.locator("iframe").count(),0);assert.equal(count(),1);
  }));
  if(process.env.ORIVANE_LIVE_TEST==="true"){

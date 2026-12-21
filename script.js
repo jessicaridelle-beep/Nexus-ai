@@ -143,7 +143,7 @@ function orivaneProjectCard(container,files,incomplete){
   if(window.OrivaneDesk&&window.OrivaneProjects)buttons.append(orivaneArtifactButton("Open files in Forge Projects",()=>{
    try{
     if(OrivaneForge.importFiles(new Map(files),"Chat project")){
-     OrivaneForge.note("Opened "+files.size+" proposed files from chat");
+     OrivaneForge.note("Opened "+files.size+(files.size===1?" proposed file":" proposed files")+" from chat");
      OrivaneDesk.open("builder");
     }
    }catch(e){status.textContent=e.message;}
