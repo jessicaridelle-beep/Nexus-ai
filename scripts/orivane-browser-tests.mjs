@@ -63,6 +63,20 @@ async function send(page,text){
  stage="reply_rendered";return rows.last();
 }
 async function body(row){return row.locator(".assistant-message-content").innerText();}
+// A visible control can appear before the preview finishes loading. Let the
+// nested viewport settle after scrolling, then perform one real pointer click.
+async function clickPreviewControl(target){
+ await target.waitFor({state:"visible"});
+ await target.evaluate(async el=>{
+  const doc=el.ownerDocument;
+  if(doc.readyState!=="complete")await new Promise(resolve=>doc.defaultView.addEventListener("load",()=>resolve(),{once:true}));
+  await doc.fonts.ready;
+  el.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
+ });
+ await target.hover();
+ await target.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ await target.click();
+}
 try{
  const {chromium}=await import("playwright");
  browser=await chromium.launch({headless:true,...(process.env.ORIVANE_CHROME_PATH?{executablePath:process.env.ORIVANE_CHROME_PATH}:{})});
@@ -191,7 +205,7 @@ try{
   await panel.locator(".od-preview").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
   stage="counter_start";await complete.waitFor();
   assert.equal(await preview.locator("#count").innerText(),"0 / 5");
-  stage="counter_click";await complete.click();
+  stage="counter_click";await clickPreviewControl(complete);
   stage="counter_changed";await preview.getByText("1 / 5",{exact:true}).waitFor();
   assert.equal(await preview.locator("#count").innerText(),"1 / 5");
   stage="leave_forge";await panel.getByRole("button",{name:"All workspaces"}).click();
@@ -615,8 +629,7 @@ try{
   stage="debugger_ready";await panel.locator(".od-console").getByText(/Ready.*5 interactive/).waitFor();
   // Wait for the loaded iframe and the debugger row to settle before the real pointer click.
   const box=frame.getByRole("checkbox",{name:"Write down the expected result",exact:true});
-  stage="project_click";await box.scrollIntoViewIfNeeded();
-  await box.click();
+  stage="project_click";await clickPreviewControl(box);
   stage="project_checked";await frame.getByText("1 of 4 complete",{exact:true}).waitFor();
   assert.ok(await box.isChecked());
   stage="project_reset";await frame.getByRole("button",{name:"Reset",exact:true}).click();
@@ -687,14 +700,16 @@ try{
   assert.equal(await panel.locator("iframe").count(),0);
   await panel.getByRole("button",{name:"Run preview"}).click();
   const frame=page.frameLocator(".od-preview");
-  stage="generated_interaction";await frame.getByRole("button",{name:"Toggle button"}).click();
+  stage="generated_ready";await panel.locator(".od-console").getByText(/Ready.*1 interactive/).waitFor();
+  stage="generated_interaction";await clickPreviewControl(frame.getByRole("button",{name:"Toggle button"}));
+  stage="generated_changed";
   await frame.getByRole("button",{name:"Changed"}).waitFor();
  }));
  await check("Browser: preview chat files and open the original source tree in Forge",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
   const reply=await send(page,"Write a web button in two files.");
   stage="chat_project_preview";await reply.getByRole("button",{name:/Play \/ Preview/}).click();
   const frame=reply.frameLocator("iframe[title='Generated application preview']");
-  await frame.getByRole("button",{name:"Toggle button"}).click();
+  await clickPreviewControl(frame.getByRole("button",{name:"Toggle button"}));
   await frame.getByRole("button",{name:"Changed"}).waitFor();
   stage="stop_chat_project";await reply.getByRole("button",{name:"Stop preview"}).click();
   assert.equal(await reply.locator("iframe:visible").count(),0);
