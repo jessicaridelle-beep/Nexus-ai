@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-20T23:52:55.668Z",
-  "commit": "1a907551ad9b33a802ad55ea7997d471ef28cd20",
+  "generatedAt": "2026-12-21T00:14:28.802Z",
+  "commit": "06ab9124c96cf2232e7d0e9bf7472f4940602a52",
   "codeChecks": {
-    "passed": 74,
+    "passed": 82,
     "failed": 0,
     "checks": [
       {
@@ -28,6 +28,14 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: connect-ui.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: connect.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: control-center.js",
         "status": "pass"
       },
@@ -40,11 +48,19 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: experiments.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: feature-suite.js",
         "status": "pass"
       },
       {
         "name": "JavaScript syntax: features.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: forge-projects.js",
         "status": "pass"
       },
       {
@@ -65,6 +81,10 @@
       },
       {
         "name": "JavaScript syntax: install.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: intelligence.js",
         "status": "pass"
       },
       {
@@ -100,7 +120,15 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: observatory.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: owner-panel.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: project-kit.js",
         "status": "pass"
       },
       {
@@ -149,6 +177,10 @@
       },
       {
         "name": "JavaScript syntax: scripts/orivane-diagnostics.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/suite.test.mjs",
         "status": "pass"
       },
       {
@@ -307,15 +339,13 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 20,
-    "failed": 1,
+    "passed": 25,
+    "failed": 0,
     "skipped": 1,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
-        "status": "fail",
-        "code": "assertion_failed",
-        "stage": "use_forge"
+        "status": "pass"
       },
       {
         "name": "Browser: one reply with Overdrive followed by normal mode",
@@ -395,6 +425,22 @@
       },
       {
         "name": "Browser: expandable answers, saved replies and follow-up drafts",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: Reflex arithmetic, loop cleanup, and timing history",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: multi-file preview, inspector and snapshot restore",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: offline workflow, Dream and World on a phone",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: Arena compares two modes without adding chat turns",
         "status": "pass"
       },
       {
