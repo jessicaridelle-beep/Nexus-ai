@@ -19,9 +19,19 @@ function tile(label,desc,icon,fn){
  const s=el("span");s.append(el("strong","",label),el("small","",desc));b.append(s,u.icon("forward"));return b;
 }
 const open=id=>()=>u.open(id);
+const publicMCP="https://orivane-mcp.jessicaridelle.workers.dev/mcp";
+// Only open a known panel on an initial visit. Links never carry tool arguments.
+const destinations=new Set(["hub","speed","overdrive","personality","council","arena","collective","builder",
+ "vision","connect","chatgpt","mcp","github","servers","workflow","creative","plugins-local","permissions",
+ "genesis","dream","world","observatory"]);
+document.addEventListener("DOMContentLoaded",()=>{
+ const id=/^#workspace=([a-z-]+)$/.exec(location.hash)?.[1];
+ if(destinations.has(id)&&!document.getElementById("previewStrip")&&!document.querySelector("dialog[open]"))u.open(id);
+},{once:true});
 u.register("connect","Connect",v=>{
  const cards=el("div","od-grid");
  for(const [name,what,icon,id] of [
+  ["ChatGPT & MCP","Copy the server URL or try the three public tools","spark","chatgpt"],
   ["GitHub","Public repos, issues, commits and pull requests","folder","github"],
   ["MCP client","Discover a server and inspect a read-only tool","globe","mcp"],
   ["Model servers","Connect a PC or a second inference server","bolt","servers"],
@@ -32,7 +42,25 @@ u.register("connect","Connect",v=>{
   ["Existing plugins","Open the original plugin manager","panel","legacy"]
  ])cards.append(tile(name,what,icon,id==="legacy"?()=>{u.close();document.getElementById("pluginsOpen")?.click();}:open(id)));
  v.append(intro("Your connections","Network tools ask before connecting. Credentials and private keys don’t belong in these fields."),cards,
-  group(link("Local project bridge","./orivane-mcp.py"),link("ChatGPT connector setup","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md#private-chatgpt-connector"),link("Setup guide","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md")));
+  group(link("ChatGPT setup","https://orivane-mcp.jessicaridelle.workers.dev/"),link("Connect guide","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md")));
+});
+u.register("chatgpt","ChatGPT & MCP",v=>{
+ const address=inputBox(publicMCP,300);
+ address.readOnly=true;address.onclick=()=>address.select();
+ const copy=action("Copy URL",async()=>{
+  try{await navigator.clipboard.writeText(publicMCP);notice("Server URL copied.");}
+  catch{address.focus();address.select();notice("The URL is selected. Use your device’s Copy command.");}
+ },"",true);
+ const example=(name,summary,tool,args)=>tile(name,summary,"forward",()=>u.open("mcp",{tool,args}));
+ const cards=el("div","od-grid");
+ cards.append(example("Feature guides","Look up Arena in the feature guide","orivane_features",{query:"Arena"}),
+  example("Workspace links","Get a link to Forge Projects","orivane_workspaces",{workspace:"builder"}),
+  example("Test totals","Check the latest published results","orivane_test_totals",{}));
+ v.append(intro("Connect ORIVANE to ChatGPT","The public server can read feature guides, workspace links and test totals. It has no access to files, chats or accounts."),
+  panel(field("Server URL",address),group(copy,link("ChatGPT Plugins","https://chatgpt.com/plugins"),link("Open ChatGPT","https://chatgpt.com/")),
+   muted("On ChatGPT’s website, choose + → Add custom MCP server if available. Paste the URL, choose No authentication and review the tools before installing. In a new chat, select @ORIVANE.")),
+  heading("Try a tool here"),muted("Choose an example to list the tools. You can edit the arguments before approving the call."),cards,
+  group(action("Connections",open("connect")),action("Permissions",open("permissions"))));
 });
 u.register("permissions","Permission center",v=>{
  const list=el("div","od-stack"),events=el("div","od-log");
@@ -91,30 +119,38 @@ u.register("github","GitHub Connect",v=>{
  v.append(intro("Browse public code","Files stay in this tab until you save or share them. Imports open as text. Use a pull request link to review changes on GitHub."),group(field("Owner / repository",repo),field("Show",part),load),group(add,action("Permissions",open("permissions"))),summary,items);
  return ()=>controller.abort();
 });
-u.register("mcp","MCP client",v=>{
- const address=inputBox("",300),revision=select(["2025-11-25","2025-06-18","2026-07-28"],"2025-11-25"),list=el("div","od-stack");
+u.register("mcp","MCP client",(v,ui,example)=>{
+ const address=inputBox(example?publicMCP:"",300),revision=select(["2025-11-25","2025-06-18","2026-07-28"],"2025-11-25"),list=el("div","od-stack");
  address.placeholder="https://your-server.example/mcp";
  const load=action("List tools",async()=>{
   list.replaceChildren();const url=address.value,rev=revision.value;
   const session=await C.connectMCP(url,rev);
   if(!list.isConnected||url!==address.value||rev!==revision.value)return;
-  const tool=select(session.tools.map(t=>t.name),session.tools[0]?.name);
   if(!session.tools.length)return list.append(muted("This server didn’t list any tools."));
+  const preset=url===publicMCP&&session.tools.some(t=>t.name===example?.tool)?example:null;
+  const tool=select(session.tools.map(t=>t.name),preset?.tool||session.tools[0].name);
   const details=el("pre","od-output"),args=inputBox("{}",4000,true),out=el("pre","od-output");
   const invoke=action("Review and call",async()=>{
-   const r=await session.invoke(tool.value,args.value);out.textContent=C.pretty(r).slice(0,16000);
+   const selected=tool.value,raw=args.value;out.textContent="Waiting for a reply…";
+   try{
+    const r=await session.invoke(selected,raw);
+    if(tool.value===selected&&args.value===raw)out.textContent=C.pretty(r.structuredContent??r.content??r).slice(0,16000);
+   }catch(e){out.textContent="";throw e;}
   },"forward",true);
   tool.onchange=()=>{
    const value=session.tools.find(t=>t.name===tool.value);
    invoke.disabled=value.annotations?.readOnlyHint!==true||value.annotations?.destructiveHint===true;
    details.textContent=(invoke.disabled?"Inspection only\n":"")+String(value.description||"").slice(0,650)+"\n"+C.pretty(value.inputSchema||{}).slice(0,3000);
+   args.value=preset&&preset.tool===tool.value?C.pretty(preset.args):"{}";
    out.textContent="";
   };tool.onchange();
+  args.oninput=()=>{out.textContent="";};
   list.append(field("Remote tool",tool),details,field("JSON arguments",args),group(invoke),out);
  },"globe",true);
  address.oninput=revision.onchange=()=>list.replaceChildren();
  v.append(intro("Connect a trusted tool server","Requires browser access to the endpoint and exposed session headers. Only use services you trust. Server descriptions and read-only hints are self-reported. No background tool calls."),
- group(field("Streamable HTTP endpoint",address),field("Protocol",revision)),group(load,action("Manage access",open("permissions"))),list);
+ group(field("Streamable HTTP endpoint",address),field("Protocol",revision)),group(load,action("ChatGPT & MCP",open("chatgpt")),action("Manage access",open("permissions"))),list);
+ if(example)load.click();
 });
 u.register("servers","Distributed Server Connect",v=>{
  const address=inputBox("http://127.0.0.1:8080/v1",300),prompt=inputBox("",5500,true),out=el("pre","od-output"),pool=el("div","od-stack"),pick=select([],""),control=new AbortController();

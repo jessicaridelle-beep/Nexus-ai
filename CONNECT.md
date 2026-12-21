@@ -63,7 +63,7 @@ The table describes what this build does, including existing features. The PC op
 
 | # | Feature | Where it works and what it does |
 |---|---|---|
-| 31 | ORIVANE Connect | Local and OAuth-protected MCP servers expose snapshots of files selected at startup. The hosted option requires an identity provider, HTTPS deployment and separate ChatGPT pairing. |
+| 31 | ORIVANE Connect | [Public MCP setup](https://orivane-mcp.jessicaridelle.workers.dev/) gives ChatGPT read-only access to feature guides, workspace links and published test counts. The optional local and OAuth project helpers are separate. |
 | 32 | Universal MCP Client | The browser client supports compatible Streamable HTTP tool listings, JSON and event-stream replies. Only explicitly approved calls to tools marked read-only are offered. Browser access and server support are required. |
 | 33 | Plugin Marketplace | A built-in catalogue of local text tools supports installation, removal, import and export. There is no public marketplace backend. |
 | 34 | Plugin Creator | Combine up to twelve supported text operations. Plugins contain data and cannot run arbitrary code. |
@@ -88,6 +88,26 @@ The table describes what this build does, including existing features. The PC op
 | 48 | Genesis | Create a one-turn specialist or open the project generator for a plan and initial implementation. For a custom implementation, choose Build with AI and review the resulting source before running it. |
 | 49 | Guardian | Checks supported attachment formats, sizes, dimensions and read limits. Chat removes detected repetition from display and history. Archives are excluded. Review files before running code. |
 | 50 | Observatory | Refresh Worker health and the latest published test report. Review failed checks, recent chat activity, browser heap if exposed and local Ollama memory on request. |
+
+## Public ChatGPT connector
+
+Open [ChatGPT & MCP in ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/#workspace=chatgpt) or choose **Workspaces → Connect → ChatGPT & MCP**. Use **Copy URL** to copy `https://orivane-mcp.jessicaridelle.workers.dev/mcp`.
+
+1. On the web, open [ChatGPT Plugins](https://chatgpt.com/plugins). If your account allows it, select **+ → Add custom MCP server**.
+2. Name it **ORIVANE**, paste the server URL and select **No authentication**. Review the three read-only tools before creating and installing the plugin.
+3. In a new [ChatGPT](https://chatgpt.com/) conversation, select **@ORIVANE**. Try “Find the guide for Arena and give me its workspace link.”
+
+Anyone can query this endpoint. Use only short product keywords and workspace names. It has no account connection, access to files, chat history or admin controls. Opening a workspace link takes you to the panel on your own device. You choose any actions there.
+
+| Tool | Example input | Result |
+|---|---|---|
+| `orivane_features` | `{"query":"Arena"}` | Matching guides and workspace links. Use the returned next offset for another page. |
+| `orivane_workspaces` | `{"workspace":"builder"}` | A link to Forge Projects. An empty object lists all supported links. |
+| `orivane_test_totals` | `{}` | Report time and aggregate code and browser test results. No test run is started. |
+
+You can try each example in ORIVANE without adding a plugin. Listing tools and sending arguments require separate approvals. Revoke a tab’s access in **Connect → Permission center**. Manage the ChatGPT plugin separately in ChatGPT.
+
+The public MCP service runs separately from the chat backend and the project helpers below. See [OpenAI’s custom server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) for availability and setup.
 
 ## Optional PC setup
 

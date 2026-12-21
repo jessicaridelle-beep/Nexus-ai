@@ -76,6 +76,66 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ await check("Browser: public connector on mobile, link navigation and consent",()=>withPage(local,()=>json("Unexpected remote answer"),async page=>{
+  const endpoint="https://orivane-mcp.jessicaridelle.workers.dev/mcp";
+  const panel=page.locator("#odPanel");
+  let requests=0;
+  await page.route(endpoint,route=>{requests++;return route.abort();});
+  for(const width of [320,390,768,1280]){
+   stage="connector_layout_"+width;
+   await page.setViewportSize({width,height:820});
+   await page.goto(local+"?layout="+width+"#workspace=chatgpt",{waitUntil:"domcontentloaded"});
+   await panel.getByLabel("Server URL").waitFor();
+   assert.equal(await panel.getByLabel("Server URL").inputValue(),endpoint);
+   assert.equal(await panel.getByRole("link",{name:"Open ChatGPT",exact:true}).getAttribute("href"),"https://chatgpt.com/");
+   assert.ok(await panel.locator(".od-view").evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  }
+  stage="decline_listing";
+  let asked=false;
+  page.once("dialog",async d=>{asked=d.message().includes(endpoint);await d.dismiss();});
+  await panel.getByRole("button",{name:/^Feature guides/}).click();
+  await panel.getByText("Connection cancelled.",{exact:true}).waitFor();
+  assert.ok(asked);assert.equal(requests,0);
+  stage="open_workspace";
+  await page.goto(local+"?fresh=1#workspace=builder",{waitUntil:"domcontentloaded"});
+  await page.locator('#odPanel[open][data-page="builder"]').waitFor();
+  stage="ignore_arguments";
+  await page.goto(local+"?fresh=2#workspace=builder&action=run",{waitUntil:"domcontentloaded"});
+  assert.equal(await panel.evaluate(n=>n.open),false);
+  assert.equal(requests,0);
+ }));
+ if(process.env.GITHUB_ACTIONS==="true"||process.env.ORIVANE_MCP_LIVE==="true"){
+  await check("Live: public MCP lists only the three approved tools and returns test counts",async()=>{
+   const page=await browser.newPage();
+   try{
+    stage="live_public_mcp";
+    const url="https://orivane-mcp.jessicaridelle.workers.dev/mcp";
+    const send=async(method,params,id)=>{
+     const r=await page.request.post(url,{headers:{Accept:"application/json, text/event-stream",...(method==="initialize"?{}:{"MCP-Protocol-Version":"2025-11-25"})},
+      data:{jsonrpc:"2.0",method,params,id},maxRedirects:0,timeout:14000});
+     assert.equal(r.status(),id===undefined?202:200);
+     if(id===undefined)return;
+     const message=await r.json();assert.equal(message.id,id);assert.ok(message.result);return message.result;
+    };
+    const hello=await send("initialize",{protocolVersion:"2025-11-25",capabilities:{},clientInfo:{name:"orivane-checks",version:"1"}},1);
+    assert.equal(hello.protocolVersion,"2025-11-25");
+    await send("notifications/initialized",{});
+    const {tools}=await send("tools/list",{},2);
+    assert.deepEqual(tools.map(t=>t.name).sort(),["orivane_features","orivane_test_totals","orivane_workspaces"]);
+    assert.ok(tools.every(t=>t.annotations.readOnlyHint&&!t.annotations.destructiveHint));
+    const call=async(name,args,id)=>{
+     stage=name;
+     const r=await send("tools/call",{name,arguments:args},id);assert.equal(r.isError,false);return r.structuredContent;
+    };
+    assert.equal((await call("orivane_features",{query:"Arena"},3)).features[0].name,"Arena");
+    const list=await call("orivane_workspaces",{workspace:"builder"},4);
+    assert.equal(list.workspaces[0].url,LIVE+"#workspace=builder");
+    const totals=await call("orivane_test_totals",{},5);
+    assert.deepEqual(Object.keys(totals).sort(),["browser","code","reportedAt"]);
+    assert.ok(Number.isInteger(totals.code.passed)&&Number.isInteger(totals.browser.failed));
+   }finally{await page.close();}
+  });
+ }
  await check("Browser: phone workspace navigation, chart and Forge preview",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
   stage="viewport";for(const width of [320,390,768,1024,1440]){
    await page.setViewportSize({width,height:830});
