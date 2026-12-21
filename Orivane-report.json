@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T13:00:28.058Z",
-  "commit": "af45a538ca9d619e72f6c74b7c0907e2ad82e332",
+  "generatedAt": "2026-12-21T15:04:30.827Z",
+  "commit": "4460eb93ee7205977387d284655398da3de349c9",
   "codeChecks": {
     "passed": 87,
     "failed": 0,
@@ -359,9 +359,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 40,
+    "passed": 41,
     "failed": 0,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: public connector on mobile, link navigation and consent",
@@ -524,9 +524,8 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
