@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T00:22:46.315Z",
-  "commit": "abbae60e98e65a7c1320d85cbff6222edcc9eb23",
+  "generatedAt": "2026-12-21T05:30:26.400Z",
+  "commit": "f9c3570e711c4c7d435e61d3a396e3c7c8e81837",
   "codeChecks": {
     "passed": 82,
     "failed": 0,
@@ -339,9 +339,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 25,
-    "failed": 2,
-    "skipped": 1,
+    "passed": 27,
+    "failed": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: phone workspace navigation, chart and Forge preview",
@@ -433,9 +433,7 @@
       },
       {
         "name": "Browser: multi-file preview, inspector and snapshot restore",
-        "status": "fail",
-        "code": "browser_error",
-        "stage": "project_click"
+        "status": "pass"
       },
       {
         "name": "Browser: offline workflow, Dream and World on a phone",
@@ -456,9 +454,8 @@
         "stage": "chat_to_forge"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
