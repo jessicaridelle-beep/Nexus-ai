@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T08:40:42.336Z",
-  "commit": "2aba6b584c30faec837f7044deab392660cefc1c",
+  "generatedAt": "2026-12-21T09:00:06.583Z",
+  "commit": "09c943b88fad1071e3627acc863ac562e0e7e894",
   "codeChecks": {
-    "passed": 82,
+    "passed": 84,
     "failed": 0,
     "checks": [
       {
@@ -17,6 +17,10 @@
       },
       {
         "name": "JavaScript syntax: captions-worker.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chat-boost.js",
         "status": "pass"
       },
       {
@@ -149,6 +153,10 @@
       },
       {
         "name": "JavaScript syntax: scripts/build-workspace-preview.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/chat-boost.test.mjs",
         "status": "pass"
       },
       {
@@ -339,7 +347,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 27,
+    "passed": 31,
     "failed": 0,
     "skipped": 1,
     "checks": [
@@ -449,6 +457,22 @@
       },
       {
         "name": "Browser: preview chat files and open the original source tree in Forge",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: instant preview and conversions use zero model requests",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: edit and retry preserve earlier versions and unsent drafts",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: interrupted edit restores the original and keeps failed text available",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: Fast reply length applies only when appropriate",
         "status": "pass"
       },
       {
