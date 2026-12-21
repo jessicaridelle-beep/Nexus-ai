@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v90";
+const VERSION = "orivane-shell-v91";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -9,6 +9,9 @@ const SHELL = [
   new URL("./modeling/host.css?v=1", BASE).href,
   new URL("./developer.html", BASE).href,
   new URL("./guardian.js?v=1", BASE).href,
+  new URL("./chat-tools.js?v=1", BASE).href,
+  new URL("./chat-tools-ui.js?v=1", BASE).href,
+  new URL("./chat-tools.css?v=1", BASE).href,
   new URL("./chat-boost.js?v=2", BASE).href,
   new URL("./reflex.js?v=2", BASE).href,
   new URL("./connect.js?v=1", BASE).href,
@@ -26,7 +29,7 @@ const SHELL = [
   new URL("./lab.html", BASE).href,
   new URL("./desk.css?v=7", BASE).href,
   new URL("./runtime.js?v=3", BASE).href,
-  new URL("./desk.js?v=4", BASE).href,
+  new URL("./desk.js?v=5", BASE).href,
   new URL("./workspaces.js?v=3", BASE).href,
   new URL("./frames.js?v=1", BASE).href,
   new URL("./vision.js?v=1", BASE).href,
@@ -45,7 +48,7 @@ const SHELL = [
   new URL("./feature-suite.js?v=5", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,
   new URL("./gif-accessibility.js?v=4", BASE).href,
-  new URL("./features.js?v=9", BASE).href,
+  new URL("./features.js?v=10", BASE).href,
   new URL("./workspace.js?v=25", BASE).href,
   new URL("./gif-picker.js?v=20", BASE).href,
   new URL("./studios.js?v=47", BASE).href,

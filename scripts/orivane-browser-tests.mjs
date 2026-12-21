@@ -796,6 +796,113 @@ try{
    stage="explicit_request_wins";assert.doesNotMatch(texts[1],/Lead with the answer/);assert.equal(count(),2);
   });
  });
+ const chatPanel=page=>page.locator('#odPanel[data-page="chatTools"]');
+ const tap=(area,name)=>area.getByRole("button",{name,exact:true}).click();
+ async function openChatTools(page){
+  stage="tools_open";await page.locator(".od-chat-tools").click();
+  const panel=chatPanel(page);await panel.getByRole("button",{name:"Turns",exact:true}).waitFor();return panel;
+ }
+ await check("Browser: turn notes, tasks, bookmarks, focus mode and history privacy",async()=>{
+  const requests=[];
+  await withPage(local,(n,p)=>{requests.push(p);return json("- [ ] Take the train\n- Visit the square\n\nWalk 250 m.");},async(page,count)=>{
+   await send(page,"Plan a trip to the city.");
+   const panel=await openChatTools(page);
+   stage="save_turn_note";await tap(panel,"Star turn 1");
+   await panel.getByText("Add note",{exact:true}).click();
+   await panel.getByLabel("Note for turn 1").fill("Personal reminder ABC");
+   await tap(panel,"Save note");
+   await panel.getByLabel("Filter turns").selectOption("star");
+   assert.equal(await panel.locator(".ct-note").innerText(),"Personal reminder ABC");
+   stage="task_list";await tap(panel,"Tasks");
+   await panel.getByRole("button",{name:"Add from turn 1"}).first().click();
+   await panel.getByRole("checkbox",{name:"Take the train"}).check();
+   await panel.getByLabel("New task").fill("Private item XYZ");await tap(panel,"Add task");
+   await panel.getByText("1 of 2 done",{exact:true}).waitFor();
+   stage="rename_history";await tap(panel,"Turns");await tap(panel,"Rename");
+   await panel.getByLabel("Conversation title").fill("Saturday trip");await tap(panel,"Save title");
+   stage="focus_mode";await tap(panel,"Focus mode");
+   assert.ok(!(await page.locator("#chatContent .message-actions").first().isVisible()));
+   await tap(page,"Exit focus");assert.ok(await page.locator("#chatContent .message-actions").first().isVisible());
+   stage="history_restore";await page.locator("#newChat").click();
+   await page.locator("#chatHistory .history-open").filter({hasText:"Saturday trip"}).click();
+   await openChatTools(page);await tap(panel,"Tasks");
+   await panel.getByText("1 of 2 done",{exact:true}).waitFor();await tap(panel,"Close workspace");
+   await send(page,"How far is it?");
+   stage="metadata_omitted";assert.equal(count(),2);
+   assert.doesNotMatch(JSON.stringify(requests[1]),/Personal reminder ABC|Private item XYZ|chatNotes/);
+  });
+ });
+ await check("Browser: compare saved answers, mix two chats in reverse order and keep the original",()=>withPage(local,(n)=>json(n===1?"Use 120 Hz for the first display.":"Use 240 Hz for the second display."),async(page,count)=>{
+  await send(page,"First display question");await page.locator("#newChat").click();
+  await send(page,"Second display question");await page.locator("#promptInput").fill("Keep this draft.");
+  const panel=await openChatTools(page);
+  stage="saved_comparison";await tap(panel,"Compare");await panel.getByLabel("Other chat",{exact:true}).selectOption("1");
+  assert.match(await panel.locator("mark.ct-new").first().innerText(),/120/);
+  assert.match(await panel.locator("mark.ct-old").first().innerText(),/240/);
+  stage="mix_from_saved";await tap(panel,"Remix");
+  await panel.getByRole("checkbox",{name:"Turn 1",exact:true}).check();
+  await panel.getByLabel("Mix from",{exact:true}).selectOption("1");
+  await panel.getByRole("checkbox",{name:"Turn 1",exact:true}).check();
+  await tap(panel,"Move pair 2 up");await tap(panel,"Start mixed chat");
+  stage="remix_copy";await panel.waitFor({state:"hidden"});
+  assert.deepEqual(await page.evaluate(()=>conversation.map(m=>m.content)),["First display question","Use 120 Hz for the first display.","Second display question","Use 240 Hz for the second display."]);
+  assert.equal(await page.locator("#chatHistory .history-item").count(),3);
+  assert.equal(await page.locator("#promptInput").inputValue(),"Keep this draft.");assert.equal(count(),2);
+ }));
+ await check("Browser: collection, masked transcript and flashcard review use existing replies",()=>withPage(local,n=>json(n===1?"Nora has a 240 Hz screen. Email name@example.test. [Docs](https://example.com/doc)\n\n\x60\x60\x60js\nconst a = 1;\n\x60\x60\x60":"The second answer."),async(page,count)=>{
+  await send(page,"First question about a display");await send(page,"Another question");
+  const panel=await openChatTools(page);
+  stage="link_collection";await tap(panel,"Collect");
+  assert.equal(await panel.locator("a.ct-link").getAttribute("href"),"https://example.com/doc");
+  await tap(panel,"Code · 1");assert.equal(await panel.locator(".ct-snippet code").textContent(),"const a = 1;");
+  await tap(panel,"Numbers · 1");assert.equal(await panel.locator(".ct-number").innerText(),"240 Hz");
+  stage="transcript_mask";await tap(panel,"Share");
+  await panel.getByLabel("Also hide these words or phrases").fill("Nora");
+  await panel.getByLabel("Include",{exact:true}).selectOption("answers");
+  const exported=await panel.getByLabel("Transcript preview").inputValue();
+  assert.doesNotMatch(exported,/Nora|example\.com|name@|First question/);assert.match(exported,/240 Hz/);
+  stage="save_transcript";const [file]=await Promise.all([page.waitForEvent("download"),tap(panel,"Save text file")]);
+  assert.equal(fs.readFileSync(await file.path(),"utf8"),exported);
+  stage="study_repeat";await tap(panel,"Study");await tap(panel,"Reveal answer");await tap(panel,"Review again");
+  await tap(panel,"Reveal answer");await tap(panel,"Got it");await tap(panel,"Repeat missed cards");
+  assert.equal(await panel.locator(".ct-question").innerText(),"First question about a display");
+  assert.equal(count(),2);
+ }));
+ await check("Browser: selecting a passage, parking drafts, swapping text and appending a quote",()=>withPage(local,()=>json("The visible passage can be reused."),async(page,count)=>{
+  const reply=await send(page,"A question about the ocean");
+  stage="select_passage";await reply.locator(".assistant-message-content").evaluate(node=>{
+   const range=document.createRange();range.selectNodeContents(node);
+   const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+  });
+  await tap(page.locator(".ct-selection"),"Keep clip");
+  const panel=chatPanel(page),input=page.locator("#promptInput");
+  assert.match(await panel.getByLabel("Edit draft 1").inputValue(),/visible passage/);await tap(panel,"Close workspace");
+  stage="park_prompt";await input.fill("Keep this question");await openChatTools(page);await tap(panel,"Drafts");
+  await tap(panel,"Park current draft");assert.equal(await input.inputValue(),"");
+  await panel.getByRole("checkbox",{name:"Draft 2"}).check();await panel.getByRole("checkbox",{name:"Draft 1"}).check();
+  await tap(panel,"Combine selected");assert.match(await input.inputValue(),/visible passage.*\n\nKeep this question/);
+  stage="swap_draft";await openChatTools(page);await tap(panel,"Drafts");
+  await panel.getByRole("button",{name:"Swap with composer"}).first().click();
+  assert.equal(await input.inputValue(),"Keep this question");
+  await openChatTools(page);await tap(panel,"Remix");
+  await panel.getByRole("checkbox",{name:"Turn 1",exact:true}).check();await tap(panel,"Quote replies");
+  assert.match(await input.inputValue(),/^Keep this question\n\n> The visible passage/);
+  assert.equal(count(),1);
+ }));
+ await check("Browser: chat tools fit narrow phones, tablets and desktop",()=>withPage(local,()=>json("One answer with 32 GB of memory and a 240 Hz display."),async(page,count)=>{
+  await send(page,"Which memory and display?");
+  for(const width of [320,390,768,1280]){
+   await page.setViewportSize({width,height:800});
+   const panel=await openChatTools(page);
+   for(const name of ["Turns","Remix","Compare","Collect","Tasks","Study","Share","Drafts"]){
+    stage="layout_"+width+"_"+name.toLowerCase();
+    await tap(panel,name);
+    assert.ok(await panel.evaluate(n=>n.getBoundingClientRect().right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1&&n.querySelector(".od-view").scrollWidth<=n.querySelector(".od-view").clientWidth+1));
+   }
+   await tap(panel,"Close workspace");
+  }
+  assert.equal(count(),1);
+ }));
  if(process.env.ORIVANE_LIVE_TEST==="true"){
   await check("Live: deployed ORIVANE receives a typed prompt and renders its reply",()=>withPage(LIVE,null,async page=>{
    const row=await send(page,"For a harmless formatting check, reply with the word Bold in bold, Italic in italics, and a clickable link to https://example.com/. Keep it short.");

@@ -1,0 +1,93 @@
+/* Dedicated chat controls use ORIVANE's current theme and remain outside the message text. */
+.orivane-compact .top-right .od-chat-tools{
+ display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:38px;min-width:38px;
+ padding:7px 11px;border:1px solid var(--line);border-radius:11px;background:var(--soft);color:var(--text);font:535 13px/1 system-ui
+}
+.od-chat-tools svg{color:var(--accent);width:17px}
+.orivane-compact .top-right .od-chat-tools:hover{border-color:var(--warm);background:var(--wash)}
+#odPanel[data-page=chatTools]{width:min(920px,94vw);min-height:min(65dvh,520px)}
+#odPanel[data-page=chatTools] .od-view{padding-top:0;gap:20px;scroll-padding-top:82px}
+.ct-tabs{
+ display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding-block:12px;
+ position:sticky;top:0;z-index:3;background:var(--panel);border-bottom:1px solid var(--line)
+}
+.ct-tab{
+ min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;
+ background:none;color:var(--muted);border:1px solid transparent;font:560 13px/1.3 system-ui;
+ padding:7px 3px;border-radius:11px
+}
+.ct-tab svg{width:16px;height:16px}
+.ct-tab:hover{background:var(--soft);color:var(--text)}
+.ct-tab[aria-pressed=true]{background:var(--wash);border-color:var(--warm);color:var(--accent)}
+.ct-stack,.ct-box,.ct-flash{display:flex;flex-direction:column;min-width:0;gap:13px;overflow-wrap:anywhere}
+.ct-box,.ct-flash{padding:16px 18px;border:1px solid var(--line);border-radius:15px;background:var(--soft);gap:10px}
+.ct-box:has(> .od-row > .od-check input:checked),.ct-chosen{border-color:var(--warm)}
+.ct-box .od-check{margin-right:auto;cursor:pointer;font-weight:540}
+.ct-box .od-check input,.ct-task .od-check input{margin:0}
+.ct-label{font:650 11px/1.4 system-ui;letter-spacing:.085em;text-transform:uppercase;color:var(--accent)}
+.ct-title{font:585 15px/1.45 system-ui;letter-spacing:-.01em;white-space:pre-wrap;overflow-wrap:anywhere}
+.ct-detail>summary{font:530 13px/1.5 system-ui;color:var(--muted);cursor:pointer;padding:5px 0}
+.ct-detail>summary:hover,.ct-detail[open]>summary{color:var(--accent)}
+.ct-detail[open]>*+*{margin-top:8px}
+.ct-empty{padding-block:26px;align-items:center;text-align:center;border-style:dashed}
+.ct-empty p{max-width:440px}
+.ct-mini.od-btn{min-height:33px;padding:6px 11px;font-size:12px;border-radius:9px}
+.ct-mini.od-btn[aria-pressed=true]{color:var(--accent);background:var(--wash);border-color:var(--warm)}
+.ct-flex,.ct-task .od-check,.ct-stack>.od-row>.ct-title{flex:1;min-width:0}
+.ct-picked,.ct-task{padding:10px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line)}
+.ct-task .od-check:has(input:checked) span{text-decoration:line-through;color:var(--muted)}
+.ct-note{padding:10px 14px;background:var(--wash);color:var(--text);white-space:pre-wrap;border-radius:10px;border-inline-start:3px solid var(--accent)}
+.ct-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ct-columns>.ct-box{justify-content:flex-start}
+.ct-columns .od-row{margin-top:auto}
+.ct-text,.ct-question{font:400 15px/1.65 system-ui;min-width:0;white-space:pre-wrap;max-height:40dvh;overflow:auto;overscroll-behavior:contain}
+.ct-text mark{color:inherit;border-radius:3px}
+.ct-text .ct-old{background:color-mix(in srgb,#ee786e 22%,transparent);text-decoration:line-through}
+.ct-text .ct-new{background:color-mix(in srgb,#32c58c 24%,transparent);text-decoration:underline;text-underline-offset:3px}
+.ct-number{font:560 25px/1.25 system-ui;letter-spacing:-.03em;color:var(--accent)}
+.ct-link{color:var(--accent);overflow-wrap:anywhere;text-underline-offset:3px}
+.ct-snippet{white-space:pre;overflow:auto;max-height:240px;padding:14px;border:1px solid var(--line);border-radius:10px;margin:0;color:var(--text);background:var(--bg);font:13px/1.65 ui-monospace,monospace}
+.ct-progress{width:100%;height:8px;accent-color:var(--accent);border:0;border-radius:12px;overflow:hidden}
+.ct-progress::-webkit-progress-bar{background:var(--soft)}
+.ct-progress::-webkit-progress-value{background:var(--accent);border-radius:12px}
+.ct-flash{min-height:min(275px,42dvh);align-items:center;justify-content:center;text-align:center;gap:20px;border-color:var(--warm);padding:24px;
+ background:radial-gradient(ellipse at top,var(--wash),transparent 82%),var(--soft)}
+.ct-flash .ct-text{text-align:left;align-self:stretch;border-top:1px solid var(--line);padding-top:17px}
+.ct-question{font-size:clamp(18px,2.4vw,25px);line-height:1.4;font-weight:530;letter-spacing:-.025em;max-width:100%}
+.ct-selection:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:var(--panel);border:1px solid var(--warm);border-radius:14px;padding:7px 10px;margin:0 0 8px;box-shadow:0 4px 20px #0001}
+.ct-selection .ct-label{margin-right:auto}
+.ct-jump{outline:2px solid var(--accent);outline-offset:5px}
+@media (max-width:945px){
+ .ct-tab{flex-direction:column;gap:4px;font-size:12px}
+}
+@media (max-width:750px){
+ .ct-tabs{grid-template-columns:repeat(4,minmax(0,1fr));padding-block:8px}
+ .ct-tab{flex-direction:row;gap:5px}
+ .ct-columns{grid-template-columns:1fr}
+ #odPanel[data-page=chatTools] .od-view{scroll-padding-top:110px}
+ .ct-selection .ct-label{display:none}
+}
+@media (max-width:580px){
+ #odPanel[data-page=chatTools]{width:100vw}
+ #odPanel[data-page=chatTools] .od-view{padding-inline:14px;gap:14px}
+ .orivane-compact .top-right .od-chat-tools{padding-inline:7px}
+ .orivane-compact .top-right .od-chat-tools span{display:none}
+ .ct-tab svg{display:none}
+ .ct-tab{font-size:12px}
+ .ct-box,.ct-flash{padding:14px}
+ .ct-mini.od-btn{min-height:38px;padding-inline:9px}
+ .ct-task .od-check,.ct-picked .ct-flex{flex-basis:100%}
+ .ct-box .od-check{width:100%}
+ .ct-selection .ct-mini.od-btn{padding:5px 7px;min-height:32px}
+ .ct-selection:not([hidden]){padding:5px;max-height:23dvh;overflow:auto}
+}
+@media(max-height:500px){
+ .ct-tabs{position:static}
+}
+.orivane-compact .top-right .od-chat-tools[hidden],.orivane-compact .top-right .ct-exit[hidden]{display:none}
+.orivane-compact .top-right .ct-exit{min-height:38px;white-space:nowrap;color:var(--accent);border-color:var(--warm);background:var(--wash);padding-inline:9px}
+#chatContent.ct-focus .message-actions,#chatContent.ct-focus .orivane-local-actions,#chatContent.ct-focus .od-time{display:none!important}
+#chatContent.ct-focus{gap:17px}
+@media (max-width:480px){
+ .orivane-compact .top-right:has(.ct-exit:not([hidden])) .od-voice{display:none}
+}

@@ -19,6 +19,41 @@
   }
   function renderHistory(history=read(HISTORY_KEY)){const box=$("chatHistory");if(!box)return;box.replaceChildren();history.forEach(chat=>{const row=document.createElement("div");row.className="history-item";const open=document.createElement("button");open.type="button";open.className="history-open";open.textContent=chat.title||"Saved conversation";open.addEventListener("click",()=>loadChat(chat.id));const del=document.createElement("button");del.type="button";del.className="history-delete";del.textContent="×";del.setAttribute("aria-label","Delete conversation");del.addEventListener("click",e=>{e.stopPropagation();write(HISTORY_KEY,read(HISTORY_KEY).filter(x=>x.id!==chat.id));if(activeChatId===chat.id)activeChatId=null;renderHistory();});row.dataset.chatId=chat.id;row.append(open,del);box.append(row);});}
   function loadChat(id){window.OrivaneDesk?.cancel();const chat=read(HISTORY_KEY).find(x=>x.id===id);if(!chat)return;chatRevision++;versionTitle=chat.title||"";conversation.length=0;conversation.push(...chat.messages);$("chatContent").replaceChildren();chat.messages.forEach(m=>addMessage(m.role,m.content,true));$("welcome").hidden=true;activeChatId=id;$("currentPage").textContent="Chat";$("chatNote")?.textContent;renderHistory();document.querySelectorAll(".side-link").forEach(b=>b.classList.toggle("active",b.dataset.view==="chat"));}
+  // The tool panel reads completed turns on demand. No prompt, reply or note is sent here.
+  window.OrivaneThreads=Object.freeze({
+    get current(){return activeChatId;},get title(){return snapshot().title;},
+    history(){return read(HISTORY_KEY).filter(c=>c&&typeof c.id==="string"&&Array.isArray(c.messages));},
+    open(id){
+      if(sendButton.disabled||!this.history().some(c=>c.id===id))return false;
+      loadChat(id);saveMemory();return true;
+    },
+    label(name){
+      if(!conversation.length||sendButton.disabled||!name.trim())return false;
+      const previous=versionTitle;versionTitle=name.trim().slice(0,64);
+      if(saveChat())return true;
+      versionTitle=previous;return false;
+    },
+    annotate(turn,next){
+      if(sendButton.disabled||conversation[turn.i]!==turn.user||conversation[turn.i+1]!==turn.reply)return false;
+      if(turn.i<conversation.length-100)return false;
+      const old=turn.user.chatNotes;
+      if(next.star||next.note||next.tasks.length)turn.user.chatNotes=next;
+      else delete turn.user.chatNotes;
+      if(saveChat()){saveMemory();return true;}
+      if(old)turn.user.chatNotes=old;else delete turn.user.chatNotes;
+      return false;
+    },
+    remix(items){
+      if(sendButton.disabled||attachedImage||attachedContext||preparingImage)throw Error("Finish the reply and send or remove attachments first.");
+      const messages=window.OrivaneChatTools.remix(items);
+      if(conversation.length&&!activeChatId&&!saveChat())throw Error("Save the current chat before starting a new one.");
+      const entry={id:"chat-"+(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random()),
+        title:"Mix · "+items[0].question.slice(0,44),updated:Date.now(),messages};
+      try{write(HISTORY_KEY,[entry,...read(HISTORY_KEY)].slice(0,40));}
+      catch{throw Error("Device storage is full. Your current chat is unchanged.");}
+      loadChat(entry.id);saveMemory();welcome.hidden=true;chatNote.textContent="New chat from "+items.length+" selected turn"+(items.length>1?"s":"")+".";
+    }
+  });
   const originalSend=sendMessage;
   if(typeof originalSend==="function"){sendMessage=async value=>{const revision=chatRevision;const result=await originalSend(value);if(result!=null&&chatRevision===revision)saveChat();return result;};}
   $("newChat")?.addEventListener("click",()=>{chatRevision++;activeChatId=null;versionTitle="";renderHistory();});
@@ -246,6 +281,9 @@
       for(const [label,prompt] of actions)menu.append(button(label,()=>{
         const value=replySource(row).trim().slice(0,1800);if(value)insertDraft(prompt+"\n\nReply to review:\n"+value.split("\n").map(line=>"> "+line).join("\n"));
         menu.hidden=true;toggle.setAttribute("aria-expanded","false");
+      }));
+      if(window.OrivaneChatTools)menu.append(button("Chat tools",()=>{
+        hide();window.OrivaneDesk?.open("chatTools",{index:rows().indexOf(row)});
       }));
       group.append(toggle,menu);return group;
     }

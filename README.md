@@ -7,6 +7,23 @@ Use **Workspaces → Chat speed** to set routing, Gaming mode and local model pr
 
 [![OpenRepos](https://img.shields.io/endpoint?url=https://openrepos.org/status/orivane.openrepos.org.json&style=flat-square)](https://orivane.openrepos.org/)
 
+## Chat tools
+
+Open **Chat tools** in the top bar. On phones, use the speech bubble beside the personality and mode controls. You can also use **Follow-up → Chat tools** on a reply to select its question and answer together. These tools run locally on existing text. You choose whether to send any draft to a model.
+
+| Section | What you can do |
+| --- | --- |
+| Turns | Rename a chat, check reading time, hide the reply buttons with Focus mode, search just questions or replies, jump to an exchange, star it or attach a note. |
+| Remix | Combine up to five turns from different saved chats. Reorder them, quote just the answers or make a separate conversation. The normal history limit of 40 chats applies. The content is text only. |
+| Compare | Put two existing answers side by side, highlight added and removed words, see unique numbers and draft a request to resolve disagreements. Highlights compare the first 420 words per side. You can read both full answers. |
+| Collect | Browse and filter up to 300 unique links, 150 fenced code blocks and 300 number mentions in the open chat. Copy a result, save code as text or jump to its source. |
+| Tasks | Convert short list items into a checklist. Add your own tasks, tick off items, hide completed work, return to a source turn or export Markdown. Each turn can keep up to 30 tasks. |
+| Study | Use question-and-answer pairs as flashcards. Reveal, grade, shuffle, repeat misses or export tab-separated cards. The cards use the original replies and can contain errors. |
+| Share | Pick turns and speakers. Mask likely phone numbers, emails, web links and words you specify. Review the text for missed details before copying or saving. This creates no public link. |
+| Drafts | Park, edit, swap, combine and restore up to 12 pieces of text. Refreshing or closing the tab clears the shelf. |
+
+Highlight a passage to **Quote selection**, **Explain**, **Translate** into the interface language or **Keep clip** in Drafts. To study or share a subset, check turns in Turns or Remix first. Selection and study progress last until you close the tools. Notes and tasks live in local history for the latest 100 messages and may be included in device backups. They stay out of chat requests, remixes and transcript exports.
+
 ## Faster chat
 
 - Open **Workspaces → Chat speed** to choose **Auto**, **Brief** or **Detailed** for ordinary Fast requests. Brief gives preference to short answers and limits older context. Explicit requests, special modes and coding tools keep their own instructions.

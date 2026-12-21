@@ -115,6 +115,7 @@ tools.register("hub","Workspaces",v=>{
   ["3D Studio","Open the scene editor","box",()=>{close();Orivane3DHost.open();}]
  ]],
  ["Chat and knowledge",[
+  ["Chat tools","Mix turns, compare answers, collect, study and share","chat","chatTools"],
   ["Personality","Voice, style and custom replies","tune","personality"],
   ["Overdrive","Plan the next response","bolt","overdrive"],
   ["Knowledge Vault","Search and attach saved notes","books","vault"],
@@ -203,6 +204,9 @@ tools.register("dna","DNA · Configuration history",v=>{
 const model=$("modePicker"),top=document.querySelector(".top-right"),nav=document.querySelector(".compact-primary");
 const styleBtn=button("",()=>open("personality"),"tune","od-voice"),voiceName=el("span");
 styleBtn.append(voiceName);styleBtn.setAttribute("aria-label","Personality Studio");styleBtn.title="Personality Studio";
+const turnBtn=button("Chat tools",()=>open("chatTools"),"chat","od-chat-tools");
+turnBtn.setAttribute("aria-label","Chat tools");turnBtn.setAttribute("aria-haspopup","dialog");turnBtn.title="Chat tools";
+top.insertBefore(turnBtn,model.parentElement);
 top.insertBefore(styleBtn,model.parentElement);
 const home=$("welcome"),form=$("chatForm"),controls=form.querySelector(".composer-tools"),submit=controls.querySelector('button[type="submit"]');
 const plus=iconButton("Attachments and tools",()=>{tray.hidden=!tray.hidden;plus.setAttribute("aria-expanded",String(!tray.hidden));},"plus");
