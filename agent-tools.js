@@ -2,6 +2,15 @@
 (function(root){
 "use strict";
 const deskViews=[
+ ["connect","Connect","Choose a connection and review the permission before sharing any data."],
+ ["observatory","Observatory","Measure response time, inspect service status and check the latest deployment report."],
+ ["council","Council","Choose independent reviewers and check their conclusions."],
+ ["collective","Collective","Combine proposals from several specialist roles."],
+ ["builder","Forge Projects","Import source or create a starter and test the web preview."],
+ ["speed","Chat speed","Set a coding model or adjust Fast mode."],
+ ["arena","Arena","Compare two replies to the same prompt."],
+ ["world","World","Explore a simulation and export results."],
+ ["dream","Dream","Choose a topic and schedule local creative prompts."],
  ["forge", "Forge", "Start with the example, edit the HTML and select Preview. Save a version on this device or download the tool."],
  ["vision", "Vision", "Choose a recording, then step through frames or scan for changes. You can attach one still to a message."],
  ["lab", "Evolution Lab", "Explore synthetic chat tests and filter the results by category."],

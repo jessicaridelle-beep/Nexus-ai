@@ -1,0 +1,224 @@
+/* Multi-file Forge editor. The only running project lives in an opaque sandbox. */
+(function(root){
+"use strict";
+const P=root.OrivaneProjects,C=root.OrivaneConnect,G=root.OrivaneGuard;
+const u=root.OrivaneDesk.tools,{el,field,group,inputBox,select,read,write,intro,download,draft,notice}=u;
+const muted=t=>el("p","od-muted",t),heading=t=>el("h3","od-label",t);
+let current=null;
+function note(message){
+ const list=read("project-log",[]);
+ write("project-log",[{at:Date.now(),message:message.slice(0,320)},...list].slice(0,60));
+}
+function safe(action){
+ return async()=>{try{notice("");await action();}catch(e){notice(e.message||"Unable to complete that action.");}};
+}
+const btn=(name,action,icon="",primary=false)=>u.button(name,safe(action),icon,primary?"od-btn od-primary":"od-btn");
+function probe(){
+ const send=(kind,message)=>parent.postMessage({forge:1,kind,message:String(message).slice(0,400)},"*");
+ window.addEventListener("error",event=>send("Error",event.message+" · line "+event.lineno));
+ window.addEventListener("unhandledrejection",event=>send("Promise",event.reason));
+ for(const type of ["log","warn","error"]){
+  const prev=console[type];
+  console[type]=(...values)=>{send(type,values.map(x=>typeof x==="object"?"[Object]":String(x)).join(" "));prev(...values);};
+ }
+ addEventListener("load",()=>{
+  const counts=new Map();
+  document.querySelectorAll("[id]").forEach(n=>counts.set(n.id,(counts.get(n.id)||0)+1));
+  for(const [id,n] of counts)if(n>1)send("Duplicate id",id);
+  for(const node of document.querySelectorAll("img:not([alt]), button:empty:not([aria-label])")){
+   node.style.outline="2px solid #ff6d66";send("Label needed",node.tagName+" "+node.id);
+  }
+  send("Ready",document.querySelectorAll("button,input,select,textarea,a[href]").length+" interactive elements");
+ });
+}
+function importFiles(files,name="Imported project"){
+ const validated=P.validate(files);
+ if(current?.dirty&&!confirm("Replace the unsaved project in this tab?"))return false;
+ current={name,platform:"Web",goal:"",files:validated,active:files.keys().next().value,dirty:true};
+ return true;
+}
+function timeline(v){
+ const line=inputBox("",260);line.placeholder="Record a project decision";
+ const log=el("div","od-log");
+ const refresh=()=>{
+  log.replaceChildren();
+  for(const item of read("project-log",[]))log.append(group(el("time","",new Date(item.at).toLocaleString()),el("span","",item.message)));
+  if(!log.childElementCount)log.append(muted("No saved changes yet."));
+ };
+ refresh();
+ v.append(heading("Project history"),group(line,btn("Record",()=>{if(line.value.trim()){note(line.value.trim());line.value="";refresh();}}),
+ btn("Clear log",()=>{if(confirm("Clear this device’s project log?")){write("project-log",[]);refresh();}})),log);
+}
+root.OrivaneForge={importFiles,note,timeline};
+u.register("builder","Forge · Projects",(v,tools,payload)=>{
+ if(!current)current={name:"Launch plan",files:P.starter("Launch plan"),active:"index.html",platform:"Web",goal:"",dirty:false};
+ if(payload?.files)importFiles(payload.files,payload.name);
+ let state=current,frame,url,timer,disposed=false;
+ const title=inputBox(state.name,48),goal=inputBox(state.goal,700,true),platform=select(Object.keys(P.platforms),state.platform);
+ const editor=inputBox("",150000,true),files=select([],""),newName=inputBox("",110),find=inputBox("",64);
+ const preview=el("div","od-runner"),errors=el("div","od-console"),stats=el("div","od-card"),symbols=el("div","od-symbols");
+ const versions=select([],""),pkg=inputBox("",90),version=inputBox("",32),watch=u.check("Refresh preview while typing",false);
+ const fileInput=el("input"),folderInput=el("input");
+ for(const picker of [fileInput,folderInput]){picker.type="file";picker.multiple=true;picker.hidden=true;}
+ folderInput.setAttribute("webkitdirectory","");
+ const projectInput=el("input");projectInput.type="file";projectInput.accept=".json";projectInput.hidden=true;
+ projectInput.onchange=safe(async()=>{
+  const selected=projectInput.files[0];projectInput.value="";
+  if(!selected)return;
+  if(selected.size>3600000)throw Error("The project export exceeds 3.6 MB.");
+  const loaded=P.fromExport(await G.bounded(new Response(selected),3600000,5000));
+  if(disposed||state.dirty&&!confirm("Open this project in place of the unsaved draft?"))return;
+  stop();watch.firstChild.checked=false;state=current=loaded;refresh();note("Opened "+loaded.name);
+ });
+ const dirty=()=>{state.dirty=true;};
+ const file=()=>state.active;
+ title.oninput=()=>{state.name=title.value;dirty();};
+ goal.oninput=()=>{state.goal=goal.value;dirty();};
+ platform.onchange=()=>{state.platform=platform.value;dirty();};
+ editor.className="od-code";editor.spellcheck=false;editor.setAttribute("aria-label","File source");
+ goal.placeholder="Describe the change or project you want";
+ find.placeholder="Find symbols";newName.placeholder="src/example.js";pkg.placeholder="Package name";version.placeholder="Version";
+ errors.setAttribute("role","log");
+ const stop=()=>{
+  clearTimeout(timer);
+  if(url)URL.revokeObjectURL(url);
+  url=null;frame=null;preview.replaceChildren(el("div","od-empty","Choose Run preview to inspect your web project."));
+ };
+ stop();
+ function message(event){
+  const data=event.data;
+  if(!frame||event.source!==frame.contentWindow||event.origin!=="null"||data?.forge!==1||
+   typeof data.kind!=="string"||typeof data.message!=="string"||errors.childElementCount>=50)return;
+  errors.append(el("p",data.kind==="Ready"?"od-pass":"",data.kind.slice(0,28)+" · "+data.message.slice(0,400)));
+ }
+ addEventListener("message",message);
+ function run(){
+  stop();errors.replaceChildren();
+  const doc=orivaneProjectDocument(P.validate(state.files));
+  const html=doc.replace(/<meta[^>]*Content-Security-Policy[^>]*>/i,m=>m+'<script>('+probe.toString()+')();<\/script>');
+  frame=el("iframe","od-preview");
+  frame.setAttribute("sandbox","allow-scripts");frame.title="Project preview";frame.referrerPolicy="no-referrer";
+  url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+  frame.src=url;preview.replaceChildren(frame);
+  if(!watch.firstChild.checked)frame.scrollIntoView({block:"center",behavior:"instant"});
+ }
+ const schedule=()=>{clearTimeout(timer);if(watch.firstChild.checked)timer=setTimeout(safe(run),600);};
+ watch.firstChild.onchange=schedule;
+ function openFile(name){
+  if(!state.files.has(name))return;
+  state.active=files.value=name;editor.value=state.files.get(name);editor.scrollTop=0;
+ }
+ function analyze(){
+  const data=P.scan(state.files);
+  const items=Object.entries(data.packages).map(([k,x])=>k+" "+String(x));
+  stats.replaceChildren(el("strong","",state.files.size+" files · "+data.lines.toLocaleString()+" lines · "+Object.keys(data.extensions).join(" / ")),
+    muted(items.length?"Declared · "+items.slice(0,25).join(", "):"No JavaScript packages declared."));
+  if(data.missing.length)stats.append(muted("Check imports · "+data.missing.join(", ")));
+  for(const warning of data.problems)stats.append(el("small","od-warning",warning));
+  const search=()=>{
+   symbols.replaceChildren();
+   for(const hit of data.symbols.filter(h=>(h.file+" "+h.name).toLowerCase().includes(find.value.toLowerCase())).slice(0,24))
+    symbols.append(btn(hit.name+" · "+hit.file+" #"+hit.line,()=>{
+     openFile(hit.file);editor.focus();
+     const index=editor.value.split("\n").slice(0,hit.line-1).join("\n").length;
+     editor.setSelectionRange(index,index+editor.value.slice(index+1).split("\n")[0].length+1);
+     editor.scrollTop=Math.max(0,(hit.line-4)*20);
+    }));
+   if(!symbols.childElementCount)symbols.append(muted("No matching declarations."));
+  };
+  find.oninput=search;search();
+ }
+ function refresh(){
+  files.replaceChildren(...[...state.files.keys()].map(path=>new Option(path,path)));
+  openFile(state.active);title.value=state.name;platform.value=state.platform;goal.value=state.goal;
+  analyze();
+ }
+ function change(map,active){
+  state.files=P.validate(map);state.active=active;dirty();refresh();schedule();
+ }
+ files.onchange=()=>openFile(files.value);
+ editor.oninput=()=>{
+  const next=new Map(state.files);next.set(file(),editor.value);
+  try{state.files=P.validate(next);dirty();schedule();}
+  catch(e){editor.value=state.files.get(file());notice(e.message);}
+ };
+ const snapshots=()=>read("code-versions",[]);
+ const list=()=>{
+  versions.replaceChildren(...snapshots().map((entry,i)=>new Option(entry.name+" · "+new Date(entry.at).toLocaleString(),String(i))));
+ };
+ function save(){
+  const revision={...state,dirty:false,name:P.cleanName(title.value),at:Date.now(),files:[...P.validate(state.files)]};
+  const items=[revision,...snapshots()].slice(0,12);
+  while(JSON.stringify(items).length>1450000&&items.length>1)items.pop();
+  if(write("code-versions",items)){state.dirty=false;list();note("Saved "+revision.name+" · "+state.files.size+" files");notice("Saved a project snapshot on this device.");}
+ }
+ function load(){
+  const entry=snapshots()[versions.value];if(!entry)return notice("Choose a saved version.");
+  if(state.dirty&&!confirm("Replace unsaved edits with this version?"))return;
+  state=current={...entry,files:P.validate(new Map(entry.files))};stop();watch.firstChild.checked=false;refresh();note("Restored "+entry.name);
+ }
+ async function pick(picker){
+  const selection=Array.from(picker.files).slice(0,500);picker.value="";
+  if(!selection.length)return;
+  let next=new Map(),total=0;
+  for(const f of selection){
+   const path=(f.webkitRelativePath||f.name).replace(/^[^/]+\//,"");
+   if(!C.safeFile(path)||f.size>150000||total+f.size>550000||next.size>=80||next.has(path))continue;
+   total+=f.size;
+   const source=await G.bounded(new Response(f),150000,4000);
+   if(G.plain(source))next.set(path,source);
+  }
+  if(disposed)return;
+  if(!next.size)throw Error("Choose supported source files under 150 KB each.");
+  if(importFiles(next,"Imported project")){
+   state=current;watch.firstChild.checked=false;stop();refresh();notice("Loaded "+next.size+" of "+selection.length+" selected files locally.");
+  }
+ }
+ for(const picker of [fileInput,folderInput])picker.onchange=safe(()=>pick(picker));
+ function updatePkg(remove){
+  if(remove&&!confirm("Remove this dependency from the working manifest?"))return;
+  change(P.dependency(state.files,pkg.value.trim(),version.value.trim(),remove),"package.json");
+ }
+ function build(){
+  if(state.dirty&&!confirm("Start a new project and replace the unsaved draft?"))return;
+  const next=P.starter(title.value,goal.value,platform.value);
+  state=current={name:P.cleanName(title.value),platform:platform.value,goal:goal.value,files:next,active:next.has("index.html")?"index.html":"README.md",dirty:true};
+  stop();watch.firstChild.checked=false;refresh();
+ }
+ function exportProject(){
+  const name=P.cleanName(state.name).replace(/\s/g,"-");
+  download(name+".orivane.json",{name:state.name,goal:goal.value,platform:platform.value,files:Object.fromEntries(P.validate(state.files))});
+ }
+ function ai(){
+  if(!goal.value.trim())throw Error("Enter a goal for your project.");
+  const text=P.briefing(state.files,file(),goal.value,state.platform);
+  if(!confirm("Copy the selected source excerpt and file list into a visible chat draft? Review it before sending."))return;
+  draft(text);
+ }
+ const split=el("div","od-split");split.append(editor,preview);
+ const groupDetails=(label,...children)=>{const d=el("details","od-fold");d.append(el("summary","",label),...children);return d;};
+ v.append(
+  intro("Build a project","Create a starter or import source. A preview runs only after you start it. Snapshots stay on this device."),
+  group(field("Project",title),field("Target",platform),btn("Create starter",build,"plus",true)),field("Brief",goal),
+  group(btn("Draft coding request",ai,"spark"),btn("Team review",()=>u.open("council",P.briefing(state.files,file(),goal.value,state.platform)),"agent"),
+   projectInput,btn("Open project",()=>projectInput.click()),btn("Import files",()=>fileInput.click()),btn("Folder",()=>folderInput.click()),btn("GitHub",()=>u.open("github")),fileInput,folderInput),
+  group(field("Editing",files),btn("Snapshot",save,"check"),btn("Export project",exportProject),btn("Download file",()=>download(file().split("/").pop(),editor.value,"text/plain"))),
+  group(btn("Run preview",run,"forward",true),btn("Stop preview",()=>{watch.firstChild.checked=false;stop();}),watch),
+  split,heading("Visual debugger"),errors,
+  group(newName,btn("Add file",()=>{const name=newName.value.trim();if(state.files.has(name))throw Error("This file exists.");change(new Map(state.files).set(name,""),name);newName.value="";}),
+   btn("Remove file",()=>{if(state.files.size===1||!confirm("Remove "+file()+" from the draft?"))return;const next=new Map(state.files);next.delete(file());change(next,next.keys().next().value);})),
+  groupDetails("Repository and symbols",stats,group(find,btn("Rescan",analyze)),symbols),
+  groupDetails("Dependencies and tests",muted("Edits package.json without installing anything. Generated Node tests check file contents, JSON, IDs and the viewport."),
+   group(pkg,version,btn("Set version",()=>updatePkg(false)),btn("Remove",()=>updatePkg(true))),
+   group(btn("Generate tests",()=>{
+    if(state.files.has("project.test.mjs")&&!confirm("Replace the test file in this draft?"))return;
+    change(new Map(state.files).set("project.test.mjs",P.tests(state.files)),"project.test.mjs");
+   }),muted("Run with node --test project.test.mjs"))),
+  groupDetails("Code Time Machine",muted("The 12 most recent snapshots share a 1.45 million character limit. Export important projects separately."),group(field("Saved snapshots",versions),btn("Restore",load),btn("Delete snapshot",()=>{
+   const entries=snapshots();if(!entries[versions.value]||!confirm("Delete the selected snapshot?"))return;
+   entries.splice(+versions.value,1);if(write("code-versions",entries))list();
+  }))));
+ list();refresh();
+ return ()=>{disposed=true;removeEventListener("message",message);stop();};
+});
+})(globalThis);

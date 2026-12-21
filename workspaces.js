@@ -21,7 +21,7 @@ function archive(key,onPick){
  }));
  return row;
 }
-const sample='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Progress tracker</title>\n<style>body{background:#121216;color:#faf8f2;font:16px system-ui;margin:9%}big{font-size:52px;color:#ffb144}button{background:#ffb144;border:0;border-radius:22px;padding:12px 20px;font:inherit;margin:8px 8px 0 0}progress{width:100%;accent-color:#ffb144}</style>\n<h2>Daily goal</h2><big id="count">0 / 5</big><p><progress value="0" max="5"></progress></p>\n<button onclick="add(1)">Complete one</button><button onclick="add(-1)">Undo</button>\n<script>function add(n){const p=document.querySelector("progress");p.value=Math.max(0,Math.min(p.max,p.value+n));document.querySelector("#count").textContent=p.value+" / "+p.max;}<\/script></html>';
+const sample='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Progress tracker</title>\n<style>body{background:#121216;color:#faf8f2;font:16px system-ui;margin:9%}big{font-size:52px;color:#ffb144}button{background:#ffb144;border:0;border-radius:22px;padding:12px 20px;font:inherit;margin:8px 8px 0 0}progress{width:100%;accent-color:#ffb144}</style>\n<h2>Daily goal</h2><big id="count">0 / 5</big><p><progress value="0" max="5"></progress></p>\n<button type="button" id="increment">Complete one</button><button type="button" id="decrement">Undo</button>\n<script>function add(n){const p=document.querySelector("progress");p.value=Math.max(0,Math.min(p.max,p.value+n));document.querySelector("#count").textContent=p.value+" / "+p.max;}document.getElementById("increment").addEventListener("click",()=>add(1));document.getElementById("decrement").addEventListener("click",()=>add(-1));<\/script></html>';
 u.register("forge","Forge",(v,ui,html)=>{
  const name=inputBox(html?"New tool":"Daily goal",54),code=inputBox(html||sample,150000,true);
  code.className="od-code";code.spellcheck=false;code.setAttribute("aria-label","HTML source");
@@ -59,7 +59,7 @@ u.register("forge","Forge",(v,ui,html)=>{
  };
  const split=el("div","od-split");split.append(code,stage);
  const exportFile=()=>download((name.value.trim().replace(/[^a-z0-9_-]+/gi,"-")||"tool")+".html",code.value,"text/html");
- v.append(group(prompt,button("Draft AI request",describe,"spark")),files,
+ v.append(group(prompt,button("Draft AI request",describe,"spark"),button("Projects",()=>u.open("builder"),"folder")),files,
   group(field("Tool name",name),button("Save",store),button("Download HTML",exportFile),primary("Preview",preview,"forward"),button("Stop",blank)),
   split,muted("The preview runs scripts in a sandbox. Review the source before opening a downloaded file. Save drafts before leaving."));
  if(!html)preview();
@@ -83,7 +83,7 @@ u.register("genesis","Genesis",(v)=>{
   if(u.busy)return notice("Wait for the current response to finish.");
   u.setAgent(a);u.close();document.getElementById("promptInput").focus();
  }
- v.append(intro("Create a specialist","Use a saved role with the selected model for a single reply. Its objective and notes are sent with your message. The role has no extra permissions."),
+ v.append(group(button("Project generator",()=>u.open("builder"),"folder")),intro("Create a specialist","Use a saved role with the selected model for a single reply. Its objective and notes are sent with your message. The role has no extra permissions."),
   files,group(field("Name",name),field("Response mode",mode)),field("Objective",goal),field("Reference notes",notes),
   field("Check the answer for this text",test),muted("Expand the response time to see the text check. This check cannot establish factual accuracy."),
   group(button("Save role",()=>use(true)),primary("Use for next reply",()=>use(false),"agent")));
@@ -128,6 +128,7 @@ u.register("vault","Knowledge Vault",v=>{
 });
 u.register("timeline","Conversation timeline",v=>{
  v.append(intro("Continue from a previous answer","A branch starts a separate chat. Saved history stays on this device."));
+ root.OrivaneForge?.timeline(v);
  const rows=[...document.querySelectorAll("#chatContent .assistant-message")];
  if(!rows.length)v.append(muted("Open a conversation with at least one reply to create a branch."));
  for(const [i,row] of rows.entries()){

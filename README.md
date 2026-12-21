@@ -1,6 +1,10 @@
 # ORIVANE
 Your personal AI platform.
 
+[Open ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/) · [50-feature guide and PC setup](CONNECT.md) · [Latest diagnostic report](Orivane-report.json)
+
+Use **Workspaces → Chat speed** to set routing, Gaming mode and local model preferences. **Observatory** separates time to first text from total time and shows the latest diagnostics. **Connect** groups public GitHub access, local plugins, model servers, Blender export and permission controls.
+
 [![OpenRepos](https://img.shields.io/endpoint?url=https://openrepos.org/status/orivane.openrepos.org.json&style=flat-square)](https://orivane.openrepos.org/)
 
 ## Chat and saved notes
@@ -25,6 +29,7 @@ Run `node --test scripts/chat-intent.test.mjs` from the repository root with Nod
 
 Open **Workspaces** in the sidebar. On a phone, use the menu in the upper left. The plus button next to the prompt holds file, image, GIF keyboard, research, memory, emoji, chart and video tools. To make a local chart, try `/chart Mon=12, Tue=18, Wed=9`. To see a workspace shortcut, try `help me use ORIVANE Forge`.
 
+- **Forge Projects** opens source folders and project exports. It includes a multi-file editor, debugger, local versions and a starter generator for Web, Roblox, Unity and Unreal. Native engine projects need their respective editors.
 - **Forge** edits one HTML document. Choose Preview to run it in a sandbox, then save locally or download. Review unfamiliar code before opening an exported file outside the sandbox.
 - **Personality Studio** controls the response style and optional short local replies. **DNA** keeps the last twelve settings changes on this device. These versions can include private instructions and custom reply text.
 - **Genesis** creates a single-response specialist. Its goal and notes accompany the prompt sent to the chosen model. Its optional text check only looks for the specified phrase.

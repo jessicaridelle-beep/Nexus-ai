@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ORIVANE local project handoff. No network service, remote commands or auto execution."""
+"""ORIVANE local project handoff. Explicit local tools and an optional loopback-only model server."""
 import argparse
 import json
 import os
@@ -36,17 +36,17 @@ def import_project(source, dest):
     if source.stat().st_size > 8_000_000:
         raise ValueError("Project JSON too large")
     obj = json.loads(source.read_text(encoding="utf-8-sig"))
-    files = obj.get("files")
-    if not isinstance(files, dict) or len(files) > 80:
+    files = obj.get("files") if isinstance(obj, dict) else None
+    if not isinstance(files, dict) or not 1 <= len(files) <= 80:
         raise ValueError("Invalid project files")
     if dest.exists():
         raise ValueError("Choose a new destination folder; existing folders are never overwritten.")
     checked = []
     for name, value in files.items():
         path = PurePosixPath(name)
-        if (not re.fullmatch(r"[\w./-]{1,100}", name) or path.is_absolute()
-                or any(p in (".", "..") for p in name.split("/")) or "//" in name
-                or any(p.endswith(".") or p.split(".")[0].upper() in
+        if (not re.fullmatch(r"[\w .()/-]{1,180}", name) or path.is_absolute()
+                or any(not p or p != p.strip() or p in (".", "..") for p in name.split("/")) or "//" in name
+                or any(p.endswith(".") or p.split(".")[0].rstrip().upper() in
                        {"CON", "PRN", "AUX", "NUL", *("COM"+str(i) for i in range(1,10)),
                         *("LPT"+str(i) for i in range(1,10))} for p in path.parts)
                 or not isinstance(value, str) or len(value) > 250000):
@@ -62,6 +62,53 @@ def import_project(source, dest):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(value, encoding="utf-8")
     print("Imported", len(checked), "files into", dest)
+
+def available_gpus():
+    """Report available NVIDIA devices only when starting a model server."""
+    tool = shutil.which("nvidia-smi")
+    if not tool:
+        return []
+    try:
+        result = subprocess.run(
+            [tool, "--query-gpu=index,memory.free,utilization.gpu", "--format=csv,noheader,nounits"],
+            check=True, capture_output=True, timeout=4, text=True)
+        return [tuple(map(int, row.split(","))) for row in result.stdout.splitlines() if row.strip()]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return []
+
+
+def server_options(model, gpus, gaming=False, speculative=False, port=8080):
+    if model.suffix.lower() != ".gguf" or not model.is_file() or not 1024 <= port <= 65535:
+        raise ValueError("Choose a local GGUF model and a port from 1024 to 65535.")
+    reserve = 4096 if gaming else 1536
+    need = model.stat().st_size / 1048576 + reserve
+    eligible = [(free - util * 32, index) for index, free, util in gpus
+                if free >= need and (not gaming or util < 40)]
+    device = max(eligible)[1] if eligible else None
+    args = ["--model", str(model), "--host", "127.0.0.1", "--port", str(port),
+            "--ctx-size", "4096" if gaming else "8192", "--parallel", "1" if gaming else "2",
+            "--threads", "4" if gaming else "8", "--n-gpu-layers", "auto" if device is not None else "0"]
+    if speculative:
+        args += ["--spec-type", "ngram-simple"]
+    return device, args
+
+
+def serve_model(opts):
+    exe = shutil.which("llama-server")
+    if not exe:
+        raise ValueError("Install llama.cpp with llama-server on PATH before using serve.")
+    devices = available_gpus()
+    gpu, args = server_options(opts.model.resolve(), devices, opts.gaming, opts.speculative, opts.port)
+    env = os.environ.copy()
+    if gpu is not None:
+        env["CUDA_VISIBLE_DEVICES"] = str(gpu)
+    print("Selected", "CPU" if gpu is None else f"NVIDIA GPU {gpu}", "for this launch.")
+    print("Model:", opts.model, "· local endpoint:", f"http://127.0.0.1:{opts.port}/v1")
+    print("Only start trusted models. Local apps and browser origins allowed by llama-server can use the model until you stop it.")
+    if input("Start inference? [y/N] ").strip().lower() != "y":
+        return 0
+    return subprocess.call([exe, *args], env=env, shell=False)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -79,7 +126,14 @@ def main():
     op.add_argument("project", type=Path)
     for p in (run, op):
         p.add_argument("--exe", help="Path to installed executable")
+    server = sub.add_parser("serve", help="Start a local llama.cpp model for Connect")
+    server.add_argument("model", type=Path)
+    server.add_argument("--port", type=int, default=8080)
+    server.add_argument("--gaming", action="store_true")
+    server.add_argument("--speculative", action="store_true")
     a = parser.parse_args()
+    if a.action == "serve":
+        return serve_model(a)
     if a.action == "check":
         for t in TOOLS:
             print(t + ":", locate(t) or "not detected (use --exe if installed)")

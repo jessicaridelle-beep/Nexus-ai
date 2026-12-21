@@ -100,6 +100,12 @@ function tile(label,desc,kind,fn){
 function launch(id){close();$(id)?.click();}
 tools.register("hub","Workspaces",v=>{
  const sections=[
+ ["Quick access",[
+  ["Connect","GitHub, Blender, MCP and plugin workflows","globe","connect"],
+  ["Observatory","Response times, service health and tests","grid","observatory"],
+  ["Forge Projects","Edit files, inspect dependencies and run web previews","folder","builder"],
+  ["Chat speed","Reflex, Model Router and Gaming mode","bolt","speed"]
+ ]],
  ["Create",[
   ["Forge","Edit, preview and save web tools","code","forge"],
   ["Vision","Inspect a recording or still frame","vision","vision"],
@@ -113,7 +119,11 @@ tools.register("hub","Workspaces",v=>{
   ["Overdrive","Plan the next response","bolt","overdrive"],
   ["Knowledge Vault","Search and attach saved notes","books","vault"],
   ["Timeline","Branch a conversation","timeline","timeline"],
-  ["Arena","Compare Fast and Pro","panel",()=>launch("orivaneCompareOpen")],
+  ["Arena","Compare two answers side by side","panel","arena"],
+  ["Council","Review difficult questions and code","agent","council"],
+  ["Collective","Combine independent specialist proposals","books","collective"],
+  ["Dream","Schedule local creative prompts","spark","dream"],
+  ["World","Run an interactive simulation","globe","world"],
   ["Live Voice","Open the voice conversation","mic",()=>launch("voiceInput")],
  ]],
  ["Manage",[
@@ -121,7 +131,8 @@ tools.register("hub","Workspaces",v=>{
   ["DNA","Restore previous configurations","timeline","dna"],
   ["Agent Mode","Plan a task in Action Studio","agent",()=>launch("actionStudioToolOpen")],
   ["Control Center","Dashboard and device preferences","grid",()=>{close();root.orivaneOpenDashboard?.();}],
-  ["Connect","Manage available plugins","globe",()=>launch("pluginsOpen")],
+  ["Permissions","Inspect or revoke Connect access","tune","permissions"],
+  ["Workflow builder","Chain local plugin actions","forward","workflow"],
   ["Team handoff","Prepare a review file for collaborators","file","handoff"]
  ]]];
  const find=inputBox("",65);find.type="search";find.placeholder="Find a workspace";find.setAttribute("aria-label",find.placeholder);v.append(find);
@@ -278,7 +289,7 @@ const more=document.querySelector(".compact-more-items");
 for(const n of [...nav.children])if(!["projectsOpen","developerWorkspaceOpen"].includes(n.id))more.append(n);
 const navButton=(name,k,id)=>button(name,()=>open(id),k,"side-link compact-link od-nav");
 nav.prepend(navButton("Workspaces","grid","hub"));
-nav.append(navButton("Vision","vision","vision"),navButton("Forge","code","forge"),navButton("Evolution Lab","lab","lab"));
+nav.append(navButton("Connect","globe","connect"),navButton("Observatory","bolt","observatory"),navButton("Vision","vision","vision"),navButton("Forge","code","forge"),navButton("Evolution Lab","lab","lab"));
 nav.before($("newChat"));
 const footer=document.querySelector(".compact-bottom");
 footer.append($("themeToggle"));

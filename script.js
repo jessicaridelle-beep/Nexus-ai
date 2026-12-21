@@ -534,10 +534,20 @@ async function sendMessage(value){
   }
  }
  const validOutgoing=OrivaneChat.recentMessages(conversation,turn);
+ const perfPrefs=speed?.preferences()||{};
+ const intelligence=window.OrivaneIntelligence;
+ if(intelligence&&!withAttachment&&!run?.wasArmed&&responseMode==="fast"&&perfPrefs.compression!==false){
+  const link=window.navigator?.connection;
+  const compact=perfPrefs.network!==false&&(link?.saveData||/2g/.test(link?.effectiveType));
+  const short=intelligence.compress(validOutgoing,turn,compact?3800:8500);
+  if(short.length<validOutgoing.length){validOutgoing.splice(0,validOutgoing.length,...short);run?.step("Condensed older context");}
+ }
  const latest=validOutgoing.at(-1);
  const adminConfig=(()=>{try{return JSON.parse(localStorage.getItem("orivane-personal-admin-v1")||"{}")||{}}catch{return {}}})();
  run?.enable(!imageAttachment&&!modeling?.guide);
- const effectiveMode=run?OrivaneRuntime.modeFor(value,responseMode,run.settings,run.overdrive):responseMode;
+ const standard=run?OrivaneRuntime.modeFor(value,responseMode,run.settings,run.overdrive):responseMode;
+ const effectiveMode=intelligence?intelligence.route({text:value,mode:standard,turn,settings:perfPrefs,image:!!imageAttachment,armed:run?.overdrive,
+  pinned:["fast","thinking","pro"].includes(adminConfig.model),restricted:!!modeling?.guide}):standard;
  const developmentRequest=!!modeling?.guide||turn.development;
  // Keep the entire prompt. Add complete, bounded notes only if there is space.
  const annotate=(label,note)=>{
@@ -593,7 +603,10 @@ async function sendMessage(value){
   localAssistantName:String(adminConfig.assistantName||"").slice(0,32),
   localWebsiteChanges,stream:true,richChat:true
  };
- const transport=(body,onStatus,signal)=>OrivaneLocal.request(body,onStatus,signal);
+ const transport=(body,onStatus,signal)=>{
+  const send=()=>OrivaneLocal.request(body,onStatus,signal);
+  return speed?speed.schedule(send,0,signal):send();
+ };
  const status=message=>{chatNote.textContent=message;run?.step(message);};
  if(run){
   window.OrivaneDesk.configure(run,requestBody,turn);

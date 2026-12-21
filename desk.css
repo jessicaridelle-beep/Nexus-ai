@@ -326,3 +326,43 @@ html:has(#odPanel[open]){overflow:hidden}
 .od-runner{min-width:0}
 .od-empty{display:grid;place-items:center;min-height:220px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:24px}
 .od-warning{color:var(--accent);display:block;margin:10px 0}
+/* Shared workspace tools */
+.od-stack,.od-log,.od-fold[open]{display:flex;flex-direction:column;gap:12px;min-width:0}
+.od-log,.od-console,.od-output{overflow:auto;max-height:300px;overscroll-behavior:contain;scrollbar-width:thin}
+.od-log,.od-console{padding:4px 0}
+.od-log:empty,.od-console:empty{display:none}
+.od-log .od-row,.od-log label{padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.od-log time{font:12px ui-monospace,monospace;color:var(--muted)}
+.od-log span,.od-log label,.od-btn span,.od-link,.od-stack,.od-card{overflow-wrap:anywhere;min-width:0}
+.od-log input[type=checkbox]{flex-shrink:0}
+.od-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.od-metrics div{display:grid;gap:12px;background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:15px}
+.od-metrics b{color:var(--text);font:580 clamp(16px,2.2vw,24px)/1.2 system-ui;letter-spacing:-.03em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.od-metrics div:first-child b,.od-pick strong{color:var(--accent)}
+.od-pick,.od-fold[open]{border-color:var(--warm)}
+.od-view .od-output,.od-console{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;padding:14px;margin:0;background:var(--bg);border-radius:10px;font:13px/1.6 ui-monospace,monospace;color:var(--text);text-align:left}
+.od-console{max-height:168px}
+.od-console p{color:var(--accent)}
+.od-console .od-pass{color:var(--text)}
+.od-fold{padding:14px 16px;border:1px solid var(--line);border-radius:14px}
+.od-fold summary{cursor:pointer;font-size:14px;font-weight:590;min-height:20px}
+.od-fold[open]>*:not(summary){margin-top:12px}
+.od-symbols,.od-palette{display:flex;gap:8px;flex-wrap:wrap}
+.od-symbols .od-btn{min-width:0;max-width:100%;font-size:12px}
+.od-world{display:block;width:100%;height:auto;border-radius:16px}
+.od-view input[type=color]{height:46px;padding:3px;cursor:pointer}
+.od-view .od-link{display:block;text-align:left;text-decoration:none}
+.od-view .od-tile:disabled{opacity:.55}
+.od-predict{display:flex;align-items:center;gap:7px;margin:8px auto 0;border:0;border-radius:12px;color:var(--accent);background:var(--wash);padding:7px 12px;font:520 12px system-ui}
+.od-predict[hidden]{display:none}
+#odPanel[data-page=builder]{width:min(1240px,96vw)}
+#odPanel[data-page=builder] .od-code{tab-size:2}
+#odPanel .od-preview{box-sizing:border-box}
+@media(max-width:720px){
+ .od-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .od-metrics div{padding:12px}
+ #odPanel[data-page=builder]{width:100vw}
+ .od-console,.od-view .od-output{font-size:12px}
+ .od-fold{padding:12px}
+ .od-log input[type=checkbox]{width:20px;height:20px}
+}

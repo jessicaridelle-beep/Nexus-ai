@@ -1,0 +1,144 @@
+# ORIVANE feature guide
+
+[Open ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/) and choose **Workspaces** in the sidebar. On a phone, open the menu first. The search box filters by feature name or description.
+
+## Try it in two minutes
+
+1. In a new Fast chat with Normal personality, ask “What is 17 times 6?” Open the timing summary to see how many model requests ran.
+2. Paste a picture into chat using the Cloudflare backend. Wait for its thumbnail, then ask a question. An image uses the vision route. Overdrive is for text.
+3. Open **Observatory**. Compare time to first text with total time. A dash means that the backend supplied no usable measurement. A calculation and a generated answer are different workloads.
+4. Open **Forge Projects → Run preview**. Tick a box in the sample project. Stop it, edit a file and run it again. Choose **Snapshot** to save the working project on this device.
+5. Open **Connect → Workflow builder**. Add Clean lines, paste a list with duplicates and press **Run locally**. Only the sequence is saved when you choose Save sequence.
+
+## The 50 features
+
+The table describes what this build does, including existing features. The PC options need separate software. Review roles make real model requests and may use the same underlying model. The number of roles is independent of the number of available models.
+
+### Chat and reasoning
+
+| # | Feature | Where it works and what it does |
+|---|---|---|
+| 1 | Adaptive Intelligence | Overdrive settings can raise Fast to Thinking for challenging prompts. A one-shot Overdrive request resets after the turn. |
+| 2 | Model Router | Chat speed can choose a response mode by task and length. Manual choices and image routing take priority. Actual models depend on the backend. |
+| 3 | Self-Verification | Council → Self-verification drafts an answer, then asks a second pass to find and correct errors. |
+| 4 | Context Intelligence | Chat matches relevant notes and handles explicit topic changes. Use “new topic” to omit the prior discussion. |
+| 5 | Language Engine | Chat preserves the original message and uses matching rules for common English, French and Dutch shorthand and typos. |
+| 6 | Council | Analyst and Skeptic write separate drafts. The Judge compares both. Read each answer or download it. |
+| 7 | Confidence Engine | Chat flags selected uncertainty phrases, incomplete fences, repeated output and some arithmetic inconsistencies. These checks cannot establish factual accuracy. |
+| 8 | Predictive Tools | A composer shortcut suggests a relevant workspace as you type. You choose whether to open it. |
+| 9 | Smart Clarification | Reflex asks for the missing material on short first messages such as “Fix this” when nothing was attached. |
+| 10 | Reflex | Fast handles supported arithmetic and first greetings locally. Turn it off in Chat speed to use the model. |
+
+### Speed and resources
+
+| # | Feature | Where it works and what it does |
+|---|---|---|
+| 11 | Turbo Cache | Reuses deterministic calculations in this tab. Ordinary chat answers stay out of this cache. Clear it with Reset measurements. |
+| 12 | Model Warmup | AI backend can load WebGPU models or preload an installed Ollama model and set its retention time. |
+| 13 | Parallel Processing | Independent cloud reviews can overlap. A single selected local model runs sequentially. |
+| 14 | Speculative Decoding | The optional PC launcher can request llama.cpp n-gram speculation. Requires a compatible build and model. Measure the effect locally. |
+| 15 | Context Compression | Fast trims older turns to a character budget. It keeps recent pairs and the current prompt. Code and literal tasks skip this optimization. |
+| 16 | GPU Load Balancer | At server launch the PC helper uses NVIDIA memory and activity to select one available GPU or use CPU. It does not migrate running models. |
+| 17 | Priority Scheduler | Waiting chat requests go ahead of queued reviews. Already running jobs finish or can be stopped. |
+| 18 | Gaming Mode | Limits the chat and review queue to one running job, shortens ordinary local generation, requests Ollama unload after use and pauses Dream. The PC launcher has separate gaming settings. |
+| 19 | Network Optimizer | Chat speed reduces Fast context when the browser signals data saving or a slow connection. Streaming shows text as it arrives. |
+| 20 | Performance Dashboard | Observatory reports time to first text, total time, cache hits, queue depth, recent results and a timing export without prompt text. Token speed requires backend counters. |
+
+### Forge Projects
+
+| # | Feature | Where it works and what it does |
+|---|---|---|
+| 21 | Dedicated Coding Engine | Set a coding mode or select a separate installed Ollama model in Chat speed. Draft a request with the current source excerpt in Forge Projects. |
+| 22 | Repository Intelligence | Import a folder or selected GitHub files. Rescan to find declarations, source locations and missing JavaScript imports. This is a lightweight source scan. |
+| 23 | Visual Debugger | A preview reports console messages, runtime errors, duplicate IDs and some missing labels. Line numbers refer to the assembled preview. |
+| 24 | Live Preview | Start and stop an isolated web preview. Optionally refresh after typing. Use local styles and classic scripts. Remote assets and module imports are unsupported. |
+| 25 | Multi-Agent Development | Team review assigns architect, developer, tester and reviewer roles. Inspect proposed files before opening them. These roles cannot run tests or modify the repository. |
+| 26 | Dependency Manager | Edit version entries in package.json without installing packages. Rescan to check the result. |
+| 27 | Automatic Test Generator | Generate Node smoke tests for file content, JSON syntax, viewport and unique HTML IDs. Run them on a reviewed export. |
+| 28 | Code Time Machine | Save and restore up to twelve local snapshots within a shared storage budget. Export important work before clearing browser data. |
+| 29 | Game Development Mode | Choose Roblox, Unity or Unreal for engine-specific prompts and starter countdown scripts. Build and play them in the matching engine. |
+| 30 | Project Builder | Create a starter, edit multiple files, import sources, download a file, export JSON or reopen a project. Imports allow up to 80 files and 550,000 characters in total. |
+
+### Connect
+
+| # | Feature | Where it works and what it does |
+|---|---|---|
+| 31 | ORIVANE Connect | A private local MCP bridge exposes snapshots of files selected at startup. Pairing with ChatGPT or a hosted authenticated service is separate. |
+| 32 | Universal MCP Client | The browser client supports compatible Streamable HTTP tool listings, JSON and event-stream replies. Only explicitly approved calls to tools marked read-only are offered. Browser access and server support are required. |
+| 33 | Plugin Marketplace | A built-in catalogue of local text tools supports installation, removal, import and export. There is no public marketplace backend. |
+| 34 | Plugin Creator | Combine up to twelve supported text operations. Plugins contain data and cannot run arbitrary code. |
+| 35 | Blender Connect | Export shapes and materials to JSON and import them into a new Blender collection. This is a one-way file transfer. |
+| 36 | GitHub Connect | Read public repositories, recent commits, issues and pull requests. Choose source files to open in Forge. No account tokens, private access or remote writes. |
+| 37 | Creative Connect | Create a palette, export CSS colors, arrange primitives and open other creative tools. |
+| 38 | Permission Center | Review Connect grants and activity in this tab, revoke an endpoint or disconnect all. This controls Connect, independently of your main chat backend. |
+| 39 | Workflow Builder | Chain local tools and save a sequence. Copy the output into a draft or download it. |
+| 40 | Distributed Server Connect | Add up to four compatible model endpoints. Route an individual prompt to the least busy server, using recent latency for ties. Council also supports selecting endpoints. |
+
+### Experiments and oversight
+
+| # | Feature | Where it works and what it does |
+|---|---|---|
+| 41 | Dream | Generate local idea prompts now or on a schedule while the tab is visible and idle. An overdue schedule catches up on return. |
+| 42 | Evolution | Evolution Lab runs synthetic routing checks, including shorthand and typos. [Open the observer](https://jessicaridelle-beep.github.io/Nexus-ai/lab.html). No automatic model training occurs. |
+| 43 | Arena | Compare two independent replies to the same task and select a preference for the current comparison. |
+| 44 | World | Change rainfall and plant growth in an interactive grassland model. Advance up to 5,000 days and export CSV. |
+| 45 | DNA | Restore earlier local personality and behavior settings. Saved versions can contain custom instructions. |
+| 46 | Timeline | Branch a chat and review project snapshots, restores, proposed changes and manually entered decisions. |
+| 47 | Collective | Planner, specialist and critic provide separate proposals. An editor synthesizes their work. |
+| 48 | Genesis | Create a one-turn specialist or open the project generator for a plan and initial implementation. The starter needs further customization for the brief. |
+| 49 | Guardian | Checks supported attachment formats, sizes, dimensions and read limits. Chat removes detected repetition from display and history. Archives are excluded. Review files before running code. |
+| 50 | Observatory | Refresh Worker health and the latest published test report. Review failed checks, recent chat activity, browser heap if exposed and local Ollama memory on request. |
+
+## Optional PC setup
+
+Download the helpers from this repository and review them. Use Python 3.10 or later. Each service runs on the computer where you start it. A tablet’s loopback address refers to that tablet.
+
+### Unpack a Forge export
+
+Choose **Export project**. You can reopen the resulting JSON directly in Forge Projects. To create a source folder locally, choose a new destination and run the importer. Review the sources before running any code.
+
+```sh
+python orivane-local.py import Launch-plan.orivane.json Launch-plan
+cd Launch-plan
+node --test project.test.mjs
+```
+
+### Read selected files over MCP
+
+An MCP host that supports local stdio can launch `python orivane-mcp.py README.md src/example.js` with reviewed files. Use the actual paths you want to share. For ORIVANE in a browser on the same PC, run the following command and approve the displayed list.
+
+```sh
+python orivane-mcp.py --browser README.md
+```
+
+Open **Connect → MCP client** and enter `http://127.0.0.1:8765/mcp`. Use the default revision. Call `list_files` with `{}`, then `read_file` with `{"index":0}`. Each browser call asks separately. The bridge reads up to 30 individual files into memory at launch. Restart it to refresh the snapshot.
+
+While the browser bridge runs, other local processes and pages on the same GitHub Pages origin could also read those snapshots. Exclude credentials and private material. Press Ctrl+C to stop the bridge. Disconnecting in ORIVANE cancels the tab’s requests only. Keep the service on loopback. A remote ChatGPT connector needs its own authorized deployment and pairing.
+
+### Run a local model
+
+Ollama and WebGPU have their own **AI backend** panel. For a separate local model endpoint, use a trusted GGUF model and a compatible llama.cpp installation with `llama-server` on your PATH.
+
+```sh
+python orivane-local.py serve "model.gguf" --gaming --speculative
+```
+
+Both flags are optional. Gaming reserves more headroom and reduces parallelism. Speculation requires support for `--spec-type ngram-simple`. If unavailable, omit that flag. Inspect the selected device before confirming. GPU selection uses a startup estimate, and it cannot guarantee a model will fit.
+
+Open **Connect → Model servers**, leave `http://127.0.0.1:8080/v1` for the local launcher and press **Connect**. Review the model, destination and prompt before sending. This client requires browser-accessible endpoints without embedded credentials. Do not expose an unauthenticated model server publicly. Stop the local process when finished.
+
+### Import into Blender
+
+In **Connect → Creative Connect**, add objects, choose their colors and export the Blender scene. In Blender’s Scripting workspace, open the reviewed [importer](blender-import.py), enter Object Mode and run the script. Pick the exported JSON when prompted. The importer adds up to 24 primitives to a new collection. Existing objects are preserved.
+
+## Checks for contributors
+
+```sh
+node --test scripts/*.test.mjs voice/tests/*.test.mjs
+python scripts/connect_test.py
+blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/check-blender.py
+node scripts/orivane-browser-tests.mjs
+node scripts/orivane-diagnostics.mjs
+```
+
+The browser checks require Playwright and Chromium. The [published report](Orivane-report.json) records the source commit it tested. The report may arrive after the website updates.

@@ -8,14 +8,14 @@
     "found", "game", "help", "image", "memory", "modeling", "open", "orivane",
     "please", "project", "settings", "studio", "that", "video", "voice", "what", "work",
     "aide", "ajoute", "bonjour", "changer", "editeur", "ouvre", "parametres", "reglages",
-    "instellingen", "openen", "forge", "vision", "evolution", "overdrive", "genesis", "timeline", "personality", "workspaces"
+    "instellingen", "openen", "github", "connect", "council", "observatory", "forge", "vision", "evolution", "overdrive", "genesis", "timeline", "personality", "workspaces"
   ]);
   const aliases = new Map(Object.entries({
     teh:"the", pls:"please", plz:"please", thx:"thanks", nvm:"never mind",
     idk:"I don't know", rn:"right now", wsp:"what's up", wyd:"what are you doing",
     dont:"don't", cant:"can't", stp:"s’il te plaît", svp:"s’il vous plaît",
     bjr:"bonjour", slt:"salut", pq:"pourquoi", th8ng:"thing", th8ngs:"things",
-    openn:"open", viosin:"vision", orivqne:"orivane", nevermind:"never mind"
+    alr:"alright",tbh:"to be honest",ngl:"not gonna lie",brb:"be right back",bc:"because",pk:"pourquoi",mdr:"mort de rire",jsp:"je sais pas",ff:"even",aub:"alsjeblieft",openn:"open", viosin:"vision", orivqne:"orivane", nevermind:"never mind"
   }));
   const variants = new Map();
   function candidate(spelling, word){
@@ -53,7 +53,7 @@
       return guess;
     })).replace(/[^\p{L}\d']+/gu," ").trim();
     const greeting=/^(?:(?:hey|hi+|hello|yo+|bonjour|salut|coucou|hallo) )?(?:hi+|hello|hey|yo+|bonjour|salut|coucou|hallo|how are you(?: doing)?|how's it going|what are you doing|what's up|ca va|comment vas tu|hoe gaat het)(?: (?:orivane|ori|bro|today|aujourd'hui))?$/.test(query);
-    const topicChange=/^(?:new topic|new question|different question|unrelated|change of subject|autre sujet|autre question|rien a voir|ander onderwerp)\b/.test(query) ||
+    const topicChange=/^(?:switch topics|on another note|nieuw onderwerp|changeons de sujet|new topic|new question|different question|unrelated|change of subject|autre sujet|autre question|rien a voir|ander onderwerp)\b/.test(query) ||
       /^(?:anyways?|bref|sinon|trouwens)\b/.test(query) && !/\b(?:back to|continue|it|that|this|again|reprends|ca)\b/.test(query);
     const resolved=/^(?:never mind|forget it|laisse tomber|laat maar)(?: (?:i found it|got it|j'ai trouve|lol))?$/.test(query);
     const noStudio=/\b(?:(?:don't|do not|never|stop) (?:use|open|mention|bring|show|talk|suggest|using|mentioning|talking|bringing)|avoid|not about|without|forget)\b/.test(query);

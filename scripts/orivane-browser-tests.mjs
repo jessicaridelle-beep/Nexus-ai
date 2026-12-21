@@ -97,9 +97,11 @@ try{
   assert.equal(await panel.locator(".od-preview").getAttribute("sandbox"),"allow-scripts");
   stage="use_forge";
   const complete=preview.getByRole("button",{name:"Complete one",exact:true});
-  await complete.scrollIntoViewIfNeeded();
+  await panel.locator(".od-preview").evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  stage="counter_start";await complete.waitFor();
   assert.equal(await preview.locator("#count").innerText(),"0 / 5");
-  await complete.click();
+  stage="counter_click";await complete.click();
+  stage="counter_changed";await preview.getByText("1 / 5",{exact:true}).waitFor();
   assert.equal(await preview.locator("#count").innerText(),"1 / 5");
   stage="leave_forge";await panel.getByRole("button",{name:"All workspaces"}).click();
   await panel.getByRole("searchbox").fill("evolution");
@@ -495,6 +497,77 @@ try{
   assert.equal(count(),1);
   await page.locator("#orivaneSavedReplies").getByRole("button",{name:"Remove",exact:true}).click();
   assert.ok((await page.locator("#orivaneSavedReplies").innerText()).includes("No saved replies"));
+ }));
+ await check("Browser: Reflex arithmetic, loop cleanup, and timing history",()=>withPage(local,()=>sse("Useful answer.\n"+"X T$$\n".repeat(20)),async(page,count)=>{
+  const calc=await send(page,"What is 17 times 6? Answer with the number only.");
+  stage="local_result";assert.equal((await body(calc)).trim(),"102");assert.equal(count(),0);
+  const answer=await send(page,"Explain how plants grow in spring.");
+  stage="loop_cleanup";const content=await body(answer);
+  assert.match(content,/Useful answer/);assert.doesNotMatch(content,/X T\$/);
+  assert.match(content,/stopped because my answer started repeating/i);
+  stage="saved_answer";assert.doesNotMatch(await page.evaluate(()=>conversation.at(-1).content),/X T\$/);
+  stage="open_observatory";
+  await page.getByRole("button",{name:"Observatory",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByText("First text",{exact:true}).waitFor();
+  assert.match(await panel.locator(".od-log").innerText(),/Reflex/);assert.equal(count(),1);
+ }));
+ await check("Browser: multi-file preview, inspector and snapshot restore",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  stage="projects_nav";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:/^Forge Projects/i}).click();
+  const source=panel.getByLabel("File source");
+  stage="default_project";assert.match(await source.inputValue(),/main\.js/);
+  stage="run_project";await panel.getByRole("button",{name:"Run preview"}).click();
+  const frame=page.frameLocator(".od-preview");
+  await frame.getByText("0 of 4 complete",{exact:true}).waitFor();
+  stage="project_click";await frame.getByRole("checkbox").first().check();
+  await frame.getByText("1 of 4 complete",{exact:true}).waitFor();
+  stage="debugger_ready";await panel.locator(".od-console").getByText(/Ready.*5 interactive/).waitFor();
+  await panel.getByRole("button",{name:"Stop preview"}).click();
+  assert.equal(await panel.locator("iframe").count(),0);
+  stage="save_version";await panel.getByRole("button",{name:"Snapshot",exact:true}).click();
+  await panel.getByText(/Saved a project snapshot/).waitFor();
+  await source.fill("<h1>changed</h1>");
+  await panel.getByText("Code Time Machine",{exact:true}).click();
+  page.once("dialog",d=>d.accept());
+  stage="restore_version";await panel.getByRole("button",{name:"Restore",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector("#odPanel .od-code").value.includes("main.js"));
+  stage="phone_builder";await page.setViewportSize({width:390,height:830});
+  assert.ok(await panel.locator(".od-view").evaluate(el=>el.scrollWidth-el.clientWidth<=1));
+  assert.equal(count(),0);
+ }));
+ await check("Browser: offline workflow, Dream and World on a phone",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  await page.setViewportSize({width:390,height:830});
+  stage="phone_workspace";await page.getByRole("button",{name:"Build a tool",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  const open=async name=>{
+   await panel.getByRole("button",{name:"All workspaces"}).click();
+   await panel.getByRole("button",{name}).click();
+  };
+  stage="workflow";await open(/^Workflow builder/i);
+  await panel.getByRole("button",{name:"Add",exact:true}).click();
+  await panel.getByLabel("Input",{exact:true}).fill(" First\nFirst\n Second ");
+  await panel.getByRole("button",{name:"Run locally"}).click();
+  assert.equal(await panel.getByLabel("Output",{exact:true}).inputValue(),"First\nSecond");
+  stage="world";await open(/^World\b/i);
+  await panel.getByRole("button",{name:"Step one day"}).click();await panel.getByText(/Day 1 .*plants/).waitFor();
+  stage="dream";await open(/^Dream\b/i);
+  await panel.getByRole("button",{name:"Generate idea"}).click();await panel.getByRole("button",{name:"Draft in chat"}).waitFor();
+  assert.equal(count(),0);
+ }));
+ await check("Browser: Arena compares two modes without adding chat turns",()=>withPage(local,(_,payload)=>json("Model mode "+payload.mode),async(page,count)=>{
+  stage="arena_open";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:/^Arena\b/}).click();
+  await panel.getByLabel("Task",{exact:true}).fill("Describe this planet.");
+  stage="arena_run";await panel.getByRole("button",{name:"Run reviews"}).click();
+  await panel.getByText("Model mode fast",{exact:true}).waitFor();
+  await panel.getByText("Model mode pro",{exact:true}).waitFor();
+  stage="arena_select";await panel.getByRole("button",{name:"Prefer Answer B"}).click();
+  assert.match(await panel.locator(".od-pick").innerText(),/Model mode pro/);
+  assert.equal(count(),2);
+  assert.equal(await page.evaluate(()=>conversation.length),0);
  }));
  if(process.env.ORIVANE_LIVE_TEST==="true"){
   await check("Live: deployed ORIVANE receives a typed prompt and renders its reply",()=>withPage(LIVE,null,async page=>{
