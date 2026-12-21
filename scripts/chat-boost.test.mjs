@@ -32,7 +32,7 @@ test("A length preference yields to explicit format, longer requests, code and l
  assert.match(style("Why is snow white?"),/short sentences/);
  assert.match(style("Why is snow white?","detailed"),/example/);
  assert.equal(style("Why is snow white?","auto"),"");
- for(const q of ["Give a detailed answer","Explain why","Continue","Build a JavaScript app","Translate this sentence","Answer in 50 words","Leg uit hoe dit werkt","Explique les saisons"])assert.equal(style(q),"",q);
+ for(const q of ["Give a detailed answer","Names only.","What is the tallest land animal? One word.","Explain why","Continue","Build a JavaScript app","Translate this sentence","Answer in 50 words","Leg uit hoe dit werkt","Explique les saisons"])assert.equal(style(q),"",q);
 });
 test("Continuation includes the stopping point in the request and preserves the full saved reply",()=>{
  const source="The opening "+"x".repeat(5300)+" last special line.";
@@ -46,6 +46,25 @@ test("Continuation includes the stopping point in the request and preserves the 
  assert.equal(history[1].content,source);
 });
 
+test("A strict answer format wins over casual emoji preferences",async()=>{
+ const prompts=["Name the two moons of Mars. Names only.","What is the tallest land animal? One word.","Give the answer only.","Un mot seulement.","Alleen de naam."];
+ for(const prompt of [...prompts,"How does a piano work?","How many keys does a piano have?"]){
+  const request=new Request("https://worker.local/",{method:"POST",
+   headers:{Origin:"https://jessicaridelle-beep.github.io","Content-Type":"application/json"},
+   body:JSON.stringify({messages:[{role:"user",content:prompt}],richChat:true,mode:"fast"})});
+  let instructions;
+  const res=await worker.fetch(request,{AI:{async run(name,data){
+   instructions=data.messages.filter(m=>m.role==="system").map(m=>m.content).join("\n");
+   return {response:"Fixture"};
+  }}});
+  assert.equal(res.status,200);
+  if(prompts.includes(prompt)){
+   assert.match(instructions,/Output only the requested content/,prompt);
+   assert.doesNotMatch(instructions,/occasional Unicode emoji/,prompt);
+  }
+  assert.equal(instructions.includes("🔑"),prompt.includes("keys"),prompt);
+ }
+});
 test("Fast model input is smaller and retains language, active preferences, safety and the exact question",async()=>{
  const options=[];
  const env={AI:{async run(name,data){options.push(data);return {response:"Fixture"};}}};

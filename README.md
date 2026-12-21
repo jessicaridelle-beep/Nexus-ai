@@ -13,6 +13,7 @@ Use **Workspaces → Chat speed** to set routing, Gaming mode and local model pr
 - In Fast mode, try `15% of 240`, `2 GiB to MiB`, `90 min to hours` or `32 °F to °C`. Tap the result to copy it without sending a message. Reflex can also answer these on the device when you send them. Storage symbols distinguish bytes and binary units. Ambiguous conversions go to the selected model on send.
 - Choose **Edit** on a question or **Follow-up → Try again** on an answer. Edit the text and choose **Send as new chat**. The earlier messages go into a new version. **Original chat** reopens the prior conversation. The usual history limits apply on this browser, with up to 40 chats and the latest 100 messages per chat. Attachments are excluded from replays.
 - **Follow-up → Continue** prepares a draft. Send it when ready. When continuing a long reply, the model gets its opening and ending within the existing context allowance.
+- If a plain text request fails while you're typing another message, open **View failed prompt** to copy the first one without overwriting the new draft. This temporary copy goes away on dismissal, the next send or leaving the chat.
 - While streaming text, the renderer updates the current line and reuses finished lines. Run `node --test scripts/chat-boost.test.mjs` to compare work on identical input and check the compact Worker instructions. These checks measure rendering work and request size. Live model speed varies.
 
 ## Chat and saved notes

@@ -280,6 +280,19 @@ test("A failed review does not waste another request or overwrite a new draft",a
  assert.equal(app.context.sendButton.disabled,false);
 });
 
+test("Text failure keeps a separate recovery copy until the next send without logging it",async()=>{
+ const app=composer([],{}),ctx=app.context;
+ const prompt="Describe the planet Mercury.";
+ ctx.OrivaneLocal.request=async()=>{ctx.input.value="New draft";return Response.json({code:"model_rate_limited"},{status:429});};
+ assert.equal(await app.send(prompt),null);
+ const el=ctx.content.querySelector(".orivane-send-error");
+ assert.equal(el.keepsDraft,true);assert.equal(el.children.at(-1).children[1].text,prompt);
+ assert.doesNotMatch(el.children[0].text,/kept in the composer/);
+ ctx.orivaneClearSendError(true);assert.equal(ctx.content.querySelector(".orivane-send-error"),el);
+ assert.equal(ctx.input.value,"New draft");assert.equal(app.conversation.length,0);
+ assert.equal(app.summaries[0].calls,1);
+ ctx.orivaneClearSendError();assert.equal(ctx.content.querySelector(".orivane-send-error"),null);
+});
 test("Stream bursts paint the first text immediately and preserve the final token with frames paused",async()=>{
  const app=composer([],{}),paints=[],scheduled=new Map();
  let frame=0,writer;

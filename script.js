@@ -478,17 +478,35 @@ function orivaneUsageLimit(status,code){
   if(Number(status)===429||code==="model_rate_limited")return "The AI provider is rate-limiting requests. Your prompt is kept in the composer; try again later.";
   return "";
 }
-function orivaneClearSendError(){
- content.querySelector(".orivane-send-error")?.remove();
+function orivaneClearSendError(typing=false){
+ const previous=content.querySelector(".orivane-send-error");
+ if(!typing||!previous?.keepsDraft)previous?.remove();
 }
-function orivaneShowSendError(message,retry){
+function orivaneShowSendError(message,retry,failedText=""){
  // Keep failures out of assistant actions, exports and the model's history.
  orivaneClearSendError();
  const notice=orivaneChatElement("div","orivane-send-error");
+ if(failedText)message=message.replace(/Your prompt is kept in the composer[^.]*\./i,"Your new draft is unchanged.");
  const label=orivaneChatElement("span","",message);
  label.setAttribute("role","alert");
  notice.append(label);
  if(retry)notice.append(orivaneArtifactButton("Retry",retry));
+ if(failedText){
+  // If the user started typing again, make the failed text available separately.
+  // Never send it or save it to chat history. Drop it on dismissal, navigation or the next send.
+  notice.keepsDraft=true;
+  const details=orivaneChatElement("details","od-recover");
+  details.append(orivaneChatElement("summary","",orivaneT("View failed prompt")));
+  const text=orivaneChatElement("pre","",failedText);
+  details.append(text);
+  const copy=orivaneArtifactButton("Copy prompt",async()=>{
+   try{await navigator.clipboard.writeText(failedText);copy.textContent=orivaneT("Copied");}
+   catch{window.getSelection()?.selectAllChildren(text);copy.textContent=orivaneT("Select and copy");}
+  });
+  details.append(copy);
+  notice.append(orivaneArtifactButton("Dismiss",()=>notice.remove()));
+  notice.append(details);
+ }
  content.append(notice);
 }
 async function sendMessage(value){
@@ -799,7 +817,7 @@ orivaneAttachmentLabel();const searchState=data.webSearchStatus;if(researchEnabl
     const sameDraft=()=>input.value.trim()===originalPrompt&&imageAttachment===attachedImage&&attachmentPayload===attachedContext;
     const retry=()=>{if(sameDraft())form.requestSubmit();};
     orivaneShowSendError(error.message||"I couldn't reach the AI service. Please try again.",
-     retryImage&&sameDraft()?retry:null);
+     retryImage&&sameDraft()?retry:null,!imageAttachment&&!attachmentPayload&&input.value.trim()!==originalPrompt?originalPrompt:"");
     chatNote.textContent=/daily free AI usage limit/i.test(error.message||"")?"Cloud quota reached. Open AI backend to load a local model.":"";
    }
   }
@@ -844,7 +862,7 @@ document.getElementById("voiceModeClose")?.addEventListener("click",closeVoiceMo
 voiceListenButton?.addEventListener("click",()=>{if(voiceListening)stopVoiceListening();else startVoiceListening();});
 voiceSendButton?.addEventListener("click",async()=>{const spoken=voiceFinalText.trim();if(!spoken)return;stopVoiceListening();voiceFinalText="";voiceTranscript.textContent="Sending: "+spoken;voiceSendButton.disabled=true;setVoiceStatus("ORIVANE is thinking…");const reply=await sendMessage(spoken);if(!voiceModeActive)return;if(reply){await speakVoiceReply(reply);}if(voiceModeActive){voiceTranscript.textContent="Ready for your next message.";startVoiceListening();}});
 form.addEventListener("submit",e=>{e.preventDefault();sendMessage(input.value);});
-input.addEventListener("input",()=>{orivaneClearSendError();input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
+input.addEventListener("input",()=>{orivaneClearSendError(true);input.style.height="auto";input.style.height=Math.min(input.scrollHeight,160)+"px";});
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();form.requestSubmit();}});
 document.querySelectorAll("[data-prompt]").forEach(button=>button.addEventListener("click",()=>sendMessage(button.dataset.prompt)));
 document.getElementById("newChat").addEventListener("click",()=>{window.OrivaneDesk?.cancel();conversation.length=0;content.replaceChildren();if(memoryEnabled)localStorage.removeItem(MEMORY_KEY);welcome.hidden=false;chatNote.textContent=orivaneT("New conversation started.");input.value="";sidebar.classList.remove("open");document.getElementById("currentPage").textContent="Chat";window.scrollTo({top:0,behavior:"smooth"});});

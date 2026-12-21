@@ -69,7 +69,7 @@ function calculate(text,lang="en"){
  const read=s=>s.includes(",")&&lang==="en"&&/,\d{3}$/.test(s)?NaN:Number(s.replace(",","."));
  const result=(num,unit,kind)=>{
   if(!Number.isFinite(num)||Math.abs(num)>Number.MAX_SAFE_INTEGER)return null;
-  let str=String(+num.toPrecision(12));
+  let str=String(Number.isSafeInteger(num)?num:+num.toPrecision(14));
   if(!only.test(text.trim())&&["fr","nl","de","es"].includes(lang))str=str.replace(".",",");
   return {answer:str+(unit&&!only.test(text.trim())?" "+unit:""),kind};
  };
@@ -88,7 +88,7 @@ function calculate(text,lang="en"){
  return result(v,b.label,"Converted on device");
 }
 function style(text,turn,prefs){
- if(turn.development||turn.studio||turn.literal||/\b(?:continue|keep going|go on|ga verder|la suite|more detail|detailed|explain|walk me through|step by step|in depth|long|paragraphs?|words?|lines?|full|complete|détaill\w*|explique|mots|uitgebreid|leg uit|woorden|short|brief|concise|shorter|one sentence|court|kort)\b/i.test(text))return "";
+ if(turn.development||turn.studio||turn.literal||/\b(?:only|exactly|just the|single word|no explanation|uniquement|seulement|alleen|solo|nur)\b/i.test(text)||/\b(?:continue|keep going|go on|ga verder|la suite|more detail|detailed|explain|walk me through|step by step|in depth|long|paragraphs?|words?|lines?|full|complete|détaill\w*|explique|mots|uitgebreid|leg uit|woorden|short|brief|concise|shorter|one sentence|court|kort)\b/i.test(text))return "";
  if(prefs.replyLength==="brief")return "Lead with the answer. Prefer one to three short sentences. Follow any requested format or length and keep essential details.";
  if(prefs.replyLength==="detailed")return "Explain the answer clearly with a useful example when appropriate. Follow the requested format and length.";
  return "";

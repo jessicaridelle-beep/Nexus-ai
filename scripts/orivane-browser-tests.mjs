@@ -38,7 +38,7 @@ async function withPage(url,fixture,fn){
     const headers={"access-control-allow-origin":new URL(url).origin,"access-control-allow-credentials":"true","access-control-allow-methods":"POST,GET,OPTIONS","access-control-allow-headers":req.headers()["access-control-request-headers"]||"content-type"};
     if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
     if(req.method()==="POST"&&!u.searchParams.get("action")){
-      requests++;const res=fixture(requests,req.postDataJSON());return route.fulfill({...res,headers});
+      requests++;const res=await fixture(requests,req.postDataJSON());return route.fulfill({...res,headers});
     }
     return route.fulfill({status:200,contentType:"application/json",headers,body:JSON.stringify({ok:true,user:null,authenticated:false})});
    });
@@ -670,6 +670,26 @@ try{
   assert.equal(await page.locator("#promptInput").inputValue(),"What makes sunsets red?");
   assert.equal(await page.locator("#chatHistory .history-item").count(),1);assert.equal(count(),2);
  }));
+ await check("Browser: a busy provider preserves new and failed draft text without resubmitting",async()=>{
+  let release,seen;
+  const pending=new Promise(resolve=>{release=resolve;}),started=new Promise(resolve=>{seen=resolve;});
+  await withPage(local,async()=>{seen();await pending;return {status:429,contentType:"application/json",body:JSON.stringify({code:"model_rate_limited",error:"Please retry later."})};},async(page,count)=>{
+   const input=page.locator("#promptInput");
+   stage="hold_reply";await input.fill("Where is Mercury?");await page.locator(submitSelector).click();
+   try{
+    await Promise.race([started,new Promise((_,reject)=>setTimeout(()=>reject(Error("No request")),5000))]);
+    await input.fill("New draft");
+   }finally{release();}
+   stage="recover_text";await page.getByText("View failed prompt",{exact:true}).click();
+   await input.fill("My newer draft");
+   assert.equal(await page.locator(".od-recover pre").innerText(),"Where is Mercury?");
+   assert.equal(await input.inputValue(),"My newer draft");assert.equal(count(),1);
+   assert.equal(await page.locator("#chatContent .user-message").count(),0);
+   stage="dismiss_recovery";await page.locator(".orivane-send-error").getByRole("button",{name:"Dismiss"}).click();
+   assert.equal(await page.locator(".od-recover").count(),0);
+   assert.equal(await input.inputValue(),"My newer draft");assert.equal(count(),1);
+  });
+ });
  await check("Browser: Fast reply length applies only when appropriate",async()=>{
   const texts=[];
   await withPage(local,(n,p)=>{texts.push(p.messages.at(-1).content);return json("Sample text.");},async(page,count)=>{
