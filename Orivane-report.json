@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T09:00:06.583Z",
-  "commit": "09c943b88fad1071e3627acc863ac562e0e7e894",
+  "generatedAt": "2026-12-21T09:05:53.792Z",
+  "commit": "c2676c4aedf05bbbd59a2396ab8e78a40bcca4ef",
   "codeChecks": {
     "passed": 84,
     "failed": 0,
@@ -347,7 +347,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 31,
+    "passed": 32,
     "failed": 0,
     "skipped": 1,
     "checks": [
@@ -469,6 +469,10 @@
       },
       {
         "name": "Browser: interrupted edit restores the original and keeps failed text available",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: a busy provider preserves new and failed draft text without resubmitting",
         "status": "pass"
       },
       {
