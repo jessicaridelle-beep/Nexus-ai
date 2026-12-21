@@ -32,7 +32,7 @@ u.register("connect","Connect",v=>{
   ["Existing plugins","Open the original plugin manager","panel","legacy"]
  ])cards.append(tile(name,what,icon,id==="legacy"?()=>{u.close();document.getElementById("pluginsOpen")?.click();}:open(id)));
  v.append(intro("Your connections","Network tools ask before connecting. Credentials and private keys don’t belong in these fields."),cards,
-  group(link("Private project bridge","./orivane-mcp.py"),link("Setup guide","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md")));
+  group(link("Local project bridge","./orivane-mcp.py"),link("ChatGPT connector setup","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md#private-chatgpt-connector"),link("Setup guide","https://github.com/jessicaridelle-beep/Nexus-ai/blob/main/CONNECT.md")));
 });
 u.register("permissions","Permission center",v=>{
  const list=el("div","od-stack"),events=el("div","od-log");
@@ -140,7 +140,7 @@ u.register("servers","Distributed Server Connect",v=>{
  v.append(intro("Use your own models","Add up to four trusted OpenAI-compatible endpoints. Each run sends only the visible prompt. Automatic routing chooses the fewest active jobs, then the fastest recent response."),
  group(field("Model API",address),add),group(action("Permissions",open("permissions")),link("PC launcher","./orivane-local.py")),pool,
  field("Destination",pick),field("One-off prompt",prompt),group(send,action("Open Council",open("council"))),out,
- muted("For speculative decoding use the optional local llama.cpp launcher. Browser and server must both permit the connection."));
+ muted("The PC launcher supports a draft model and GPU splitting. Browser and server must both permit the connection."));
  return ()=>control.abort();
 });
 const saved=()=>read("local-tools",[]).filter(t=>t&&typeof t.name==="string"&&Array.isArray(t.steps));

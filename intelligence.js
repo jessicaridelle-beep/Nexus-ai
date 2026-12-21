@@ -52,6 +52,11 @@ async function ask({target,mode,question,context="",signal,coding,final}){
  if(!res.ok||!data.reply?.trim())throw Error(data.error||"The model returned no text.");
  return {reply:G.clean(data.reply,G.allow(question,coding)),ms:performance.now()-start,model:data.model||data.backend||mode};
 }
+async function buildProject({text,signal}){
+ const preferences=S.preferences();
+ const mode=["fast","thinking","pro"].includes(preferences.coding)?preferences.coding:"thinking";
+ return S.schedule(()=>ask({target:"selected",mode,question:text,signal,coding:true,final:true}),1,signal);
+}
 function compress(messages,turn,max=7000){
  if(messages.length<4||turn.development||turn.literal)return messages;
  const latest=messages.at(-1),pairs=[];
@@ -76,5 +81,5 @@ function route({text,mode,turn,settings,image,armed,pinned,restricted}){
  if(text.length>=2200||/\b(?:prove rigorously|architecture review|mathematical proof)\b/i.test(text))return "pro";
  return turn.development||text.length>550||/\b(?:compare|derive|prove|analyze|analyse|explique pourquoi|onderzoek)\b/i.test(text)?"thinking":"fast";
 }
-root.OrivaneIntelligence=Object.freeze({plan,team,compress,route});
+root.OrivaneIntelligence=Object.freeze({buildProject,plan,team,compress,route});
 })(globalThis);

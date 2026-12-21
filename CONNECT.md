@@ -36,9 +36,9 @@ The table describes what this build does, including existing features. The PC op
 | 11 | Turbo Cache | Reuses deterministic calculations in this tab. Ordinary chat answers stay out of this cache. Clear it with Reset measurements. |
 | 12 | Model Warmup | AI backend can load WebGPU models or preload an installed Ollama model and set its retention time. |
 | 13 | Parallel Processing | Independent cloud reviews can overlap. A single selected local model runs sequentially. |
-| 14 | Speculative Decoding | The optional PC launcher can request llama.cpp n-gram speculation. Requires a compatible build and model. Measure the effect locally. |
+| 14 | Speculative Decoding | The optional PC launcher can request a smaller draft model or n-gram speculation. This needs a compatible llama.cpp build and models. Measure the effect locally. |
 | 15 | Context Compression | Fast trims older turns to a character budget. It keeps recent pairs and the current prompt. Code and literal tasks skip this optimization. |
-| 16 | GPU Load Balancer | At server launch the PC helper uses NVIDIA memory and activity to select one available GPU or use CPU. It does not migrate running models. |
+| 16 | GPU Load Balancer | At server launch the PC helper checks NVIDIA memory and activity. It selects a GPU, splits layers across multiple eligible devices on request or falls back to CPU. It does not migrate running models. |
 | 17 | Priority Scheduler | Waiting chat requests go ahead of queued reviews. Already running jobs finish or can be stopped. |
 | 18 | Gaming Mode | Limits the chat and review queue to one running job, shortens ordinary local generation, requests Ollama unload after use and pauses Dream. The PC launcher has separate gaming settings. |
 | 19 | Network Optimizer | Chat speed reduces Fast context when the browser signals data saving or a slow connection. Streaming shows text as it arrives. |
@@ -57,13 +57,13 @@ The table describes what this build does, including existing features. The PC op
 | 27 | Automatic Test Generator | Generate Node smoke tests for file content, JSON syntax, viewport and unique HTML IDs. Run them on a reviewed export. |
 | 28 | Code Time Machine | Save and restore up to twelve local snapshots within a shared storage budget. Export important work before clearing browser data. |
 | 29 | Game Development Mode | Choose Roblox, Unity or Unreal for engine-specific prompts and starter countdown scripts. Build and play them in the matching engine. |
-| 30 | Project Builder | Create a starter, edit multiple files, import sources, download a file, export JSON or reopen a project. Imports allow up to 80 files and 550,000 characters in total. |
+| 30 | Project Builder | Build with AI proposes complete files from your brief for review. Alternatively, create a local starter. Edit, import, download, export JSON and reopen projects. Imports allow up to 80 files and 550,000 characters in total. |
 
 ### Connect
 
 | # | Feature | Where it works and what it does |
 |---|---|---|
-| 31 | ORIVANE Connect | A private local MCP bridge exposes snapshots of files selected at startup. Pairing with ChatGPT or a hosted authenticated service is separate. |
+| 31 | ORIVANE Connect | Local and OAuth-protected MCP servers expose snapshots of files selected at startup. The hosted option requires an identity provider, HTTPS deployment and separate ChatGPT pairing. |
 | 32 | Universal MCP Client | The browser client supports compatible Streamable HTTP tool listings, JSON and event-stream replies. Only explicitly approved calls to tools marked read-only are offered. Browser access and server support are required. |
 | 33 | Plugin Marketplace | A built-in catalogue of local text tools supports installation, removal, import and export. There is no public marketplace backend. |
 | 34 | Plugin Creator | Combine up to twelve supported text operations. Plugins contain data and cannot run arbitrary code. |
@@ -85,13 +85,19 @@ The table describes what this build does, including existing features. The PC op
 | 45 | DNA | Restore earlier local personality and behavior settings. Saved versions can contain custom instructions. |
 | 46 | Timeline | Branch a chat and review project snapshots, restores, proposed changes and manually entered decisions. |
 | 47 | Collective | Planner, specialist and critic provide separate proposals. An editor synthesizes their work. |
-| 48 | Genesis | Create a one-turn specialist or open the project generator for a plan and initial implementation. The starter needs further customization for the brief. |
+| 48 | Genesis | Create a one-turn specialist or open the project generator for a plan and initial implementation. For a custom implementation, choose Build with AI and review the resulting source before running it. |
 | 49 | Guardian | Checks supported attachment formats, sizes, dimensions and read limits. Chat removes detected repetition from display and history. Archives are excluded. Review files before running code. |
 | 50 | Observatory | Refresh Worker health and the latest published test report. Review failed checks, recent chat activity, browser heap if exposed and local Ollama memory on request. |
 
 ## Optional PC setup
 
 Download the helpers from this repository and review them. Use Python 3.10 or later. Each service runs on the computer where you start it. A tablet’s loopback address refers to that tablet.
+
+### Turn a brief into a project
+
+Open **Forge Projects**, choose a target and enter a brief. Select **Build with AI** to generate a new project with one model request. This sends your project name, platform and brief along with the generation instructions. For an edit that uses existing source, choose **Draft coding request** and inspect the excerpt in chat first.
+
+The proposed files stay separate until you choose **Open proposed project**. Review the file selector and generated code first. The builder adds smoke tests. It cannot verify that generated code works. Web previews start only when you choose **Run preview**. A chat answer with complete named files can also open directly in Forge Projects.
 
 ### Unpack a Forge export
 
@@ -115,6 +121,26 @@ Open **Connect → MCP client** and enter `http://127.0.0.1:8765/mcp`. Use the d
 
 While the browser bridge runs, other local processes and pages on the same GitHub Pages origin could also read those snapshots. Exclude credentials and private material. Press Ctrl+C to stop the bridge. Disconnecting in ORIVANE cancels the tab’s requests only. Keep the service on loopback. A remote ChatGPT connector needs its own authorized deployment and pairing.
 
+### Private ChatGPT connector
+
+The optional [OAuth server](orivane-connect.py) is separate from the public website and the loopback bridge. It supports a single approved account and an individual registered OAuth client. It cannot publish, write files or execute commands. Only the files explicitly selected at launch are available.
+
+For an operator with a dedicated HTTPS host and an existing OAuth provider, the setup is as follows.
+
+1. Configure the provider to issue short-lived RS256 access tokens for the exact resource URL ending in `/mcp`. Enable PKCE and the `project:read` scope. Tokens must include `iss`, `sub`, `aud`, `iat`, `exp`, `client_id` and `scope`. The client ID and owner subject must match this installation. Keep credentials at the provider.
+2. On that host, keep [orivane-mcp.py](orivane-mcp.py) and [orivane-connect.py](orivane-connect.py) together. In a separate Python environment install the dependencies from [requirements-connect.txt](requirements-connect.txt). Use a trusted reverse proxy with HTTPS, a preserved Host header and request limits to forward the MCP and discovery routes to the loopback process. Keep logs free of authorization headers and request bodies.
+3. Replace the illustrative public configuration below with your own host, issuer, provider signing-key URL, owner subject and public client ID. Choose reviewed source files only. Do not paste passwords, access tokens or signing keys into the command. Approve the file list when prompted.
+
+```sh
+python -m pip install -r requirements-connect.txt
+python orivane-connect.py --resource https://project.example.org/mcp --issuer https://login.example.org/ --jwks https://login.example.org/keys --owner owner-subject --client-id registered-client README.md
+```
+
+4. Serve `/mcp`, `/.well-known/oauth-protected-resource` and `/.well-known/oauth-protected-resource/mcp` from the process on port 8766. Confirm that discovery returns the expected audience and that an unauthenticated request to the tools returns HTTP 401. The OAuth provider handles sign-in. Complete pairing in the authorized ChatGPT account using the resource URL.
+5. The available tools are `list_files`, `find_text` and `read_file`. A read returns at most 12,000 characters at once. Stop the process to withdraw these snapshots and revoke access at the provider when finished. Local tests use a temporary identity. They cannot validate your provider, reverse proxy or account.
+
+See the [OpenAI authentication guide](https://developers.openai.com/apps-sdk/build/auth/) for the host and identity-provider requirements.
+
 ### Run a local model
 
 Ollama and WebGPU have their own **AI backend** panel. For a separate local model endpoint, use a trusted GGUF model and a compatible llama.cpp installation with `llama-server` on your PATH.
@@ -123,7 +149,13 @@ Ollama and WebGPU have their own **AI backend** panel. For a separate local mode
 python orivane-local.py serve "model.gguf" --gaming --speculative
 ```
 
-Both flags are optional. Gaming reserves more headroom and reduces parallelism. Speculation requires support for `--spec-type ngram-simple`. If unavailable, omit that flag. Inspect the selected device before confirming. GPU selection uses a startup estimate, and it cannot guarantee a model will fit.
+To try a compatible smaller draft model on a machine with multiple NVIDIA GPUs, use the alternative below. Omit `--multi-gpu` on a single-GPU PC.
+
+```sh
+python orivane-local.py serve "model.gguf" --draft-model "draft.gguf" --multi-gpu
+```
+
+These settings are optional. The draft model must be compatible with the target model and tokenizer. The launcher estimates memory for both. The multi-GPU option divides the layers in proportion to estimated free memory after reservations. Gaming reserves more headroom and reduces parallelism. Speculation requires support for `--spec-type ngram-simple`. Check your installed build against the [llama.cpp server options](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md). If an option is unavailable, omit that flag. Inspect the selected device before confirming. GPU selection uses a startup estimate, and it cannot guarantee a model will fit.
 
 Open **Connect → Model servers**, leave `http://127.0.0.1:8080/v1` for the local launcher and press **Connect**. Review the model, destination and prompt before sending. This client requires browser-accessible endpoints without embedded credentials. Do not expose an unauthenticated model server publicly. Stop the local process when finished.
 
@@ -136,9 +168,10 @@ In **Connect → Creative Connect**, add objects, choose their colors and export
 ```sh
 node --test scripts/*.test.mjs voice/tests/*.test.mjs
 python scripts/connect_test.py
+python scripts/remote_connect_test.py
 blender -b --factory-startup --disable-autoexec --python-exit-code 1 --python scripts/check-blender.py
 node scripts/orivane-browser-tests.mjs
 node scripts/orivane-diagnostics.mjs
 ```
 
-The browser checks require Playwright and Chromium. The [published report](Orivane-report.json) records the source commit it tested. The report may arrive after the website updates.
+The remote connector tests require the optional OAuth server packages. The browser checks require Playwright and Chromium. The [published report](Orivane-report.json) records the source commit it tested. The report may arrive after the website updates.

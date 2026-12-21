@@ -140,14 +140,34 @@ function orivaneProjectCard(container,files,incomplete){
  if(files.size>1)buttons.append(orivaneArtifactButton(incomplete?"Download complete files (.zip)":"Download project (.zip)",()=>orivaneDownload(orivaneZip(files),"orivane-project.zip")));
  if(files.size===1&&!container.querySelector('[data-orivane-label="Download file"]')){const [path,value]=[...files][0];buttons.append(orivaneArtifactButton("Download file",()=>orivaneDownload(new Blob([value],{type:"application/octet-stream"}),path.split("/").pop())));}
  if(!incomplete&&files.size){
+  if(window.OrivaneDesk&&window.OrivaneProjects)buttons.append(orivaneArtifactButton("Open files in Forge Projects",()=>{
+   try{
+    if(OrivaneForge.importFiles(new Map(files),"Chat project")){
+     OrivaneForge.note("Opened "+files.size+" proposed files from chat");
+     OrivaneDesk.open("builder");
+    }
+   }catch(e){status.textContent=e.message;}
+  }));
   buttons.append(orivaneArtifactButton("Export to Developer",()=>orivaneDownload(new Blob([JSON.stringify({files:Object.fromEntries(files),objects:[]},null,2)],{type:"application/json"}),"orivane-project.json")));
   buttons.append(orivaneArtifactButton("Open in Developer",()=>{try{OrivaneAgent.queue({actions:[...Array.from(files,([path,content])=>({op:"write_file",path,content})),{op:"open",view:"code"}]});location.assign("./developer.html#agent");}catch(e){status.textContent=e.message;}}));
  }
  if(!incomplete&&[...files.keys()].some(p=>/\.html?$/i.test(p))){
   if(window.OrivaneDesk)buttons.append(orivaneArtifactButton("Edit in Forge",()=>{try{window.OrivaneDesk.openForge(orivaneProjectDocument(files));}catch(e){status.textContent=e.message;}}));
   const frame=document.createElement("iframe");frame.title="Generated application preview";frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";frame.style.cssText="width:100%;height:420px;min-height:250px;resize:vertical;border:1px solid #667080;border-radius:8px;background:white;";frame.hidden=true;
-  const start=orivaneArtifactButton("▶ Play / Preview",()=>{try{const html=orivaneProjectDocument(files);frame.srcdoc=html;frame.hidden=false;stop.hidden=false;status.textContent="Preview started in an isolated browser frame. Execution has not been verified."; }catch(e){status.textContent=e.message;}});
-  const stop=orivaneArtifactButton("Stop preview",()=>{frame.srcdoc="";frame.hidden=true;stop.hidden=true;status.textContent="Preview stopped.";});stop.hidden=true;buttons.prepend(start,stop);card.append(title,summary,buttons,list,status,frame);
+  let activeUrl="";
+  const release=()=>{if(activeUrl)URL.revokeObjectURL(activeUrl);activeUrl="";};
+  const start=orivaneArtifactButton("▶ Play / Preview",()=>{
+   try{
+    const html=orivaneProjectDocument(files);
+    release();
+    const url=activeUrl=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+    frame.onload=()=>{if(activeUrl===url){release();status.textContent="Preview loaded. Try the controls to check the result.";}};
+    frame.src=url;frame.hidden=false;stop.hidden=false;status.textContent="Loading isolated preview…";
+    setTimeout(()=>{if(activeUrl===url)release();},60000);
+   }catch(e){status.textContent=e.message;}
+  });
+  const stop=orivaneArtifactButton("Stop preview",()=>{frame.onload=null;release();frame.removeAttribute("src");frame.hidden=true;stop.hidden=true;status.textContent="Preview stopped.";});
+  stop.hidden=true;buttons.prepend(start,stop);card.append(title,summary,buttons,list,status,frame);
  }else{if(incomplete)status.textContent="Ask ORIVANE to regenerate all files completely before playing.";card.append(title,summary,buttons,list,status);}
  container.append(card);
 }

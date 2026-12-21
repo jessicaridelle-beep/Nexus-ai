@@ -34,7 +34,7 @@ function probe(){
 function importFiles(files,name="Imported project"){
  const validated=P.validate(files);
  if(current?.dirty&&!confirm("Replace the unsaved project in this tab?"))return false;
- current={name,platform:"Web",goal:"",files:validated,active:files.keys().next().value,dirty:true};
+ current={name,platform:"Web",goal:"",files:validated,active:files.has("index.html")?"index.html":files.keys().next().value,dirty:true};
  return true;
 }
 function timeline(v){
@@ -185,6 +185,42 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
   state=current={name:P.cleanName(title.value),platform:platform.value,goal:goal.value,files:next,active:next.has("index.html")?"index.html":"README.md",dirty:true};
   stop();watch.firstChild.checked=false;refresh();
  }
+ let buildController;
+ const proposal=el("div","od-card");proposal.hidden=true;
+ const stopBuild=btn("Cancel build",()=>buildController?.abort(),"stop");stopBuild.hidden=true;
+ const create=btn("Build with AI",async()=>{
+  if(u.busy||buildController)throw Error("Wait for the current model request to finish.");
+  const name=P.cleanName(title.value),request=goal.value.trim(),target=platform.value;
+  const text=P.design(name,request,target);
+  if(!confirm("Send the project name, platform and brief to "+root.OrivaneLocal.backendLabel()+" for one generation? Existing source files and chat history stay here."))return;
+  const ctl=buildController=new AbortController(),start=performance.now();
+  const timeout=setTimeout(()=>ctl.abort(),160000);
+  const elapsed=()=>Math.round((performance.now()-start)/1000)+"s";
+  const progress=()=>{if(!disposed)notice("Generating proposed files · "+elapsed());};
+  const timer=setInterval(progress,500);
+  create.disabled=true;stopBuild.hidden=false;proposal.replaceChildren();proposal.hidden=true;progress();
+  try{
+   const result=await root.OrivaneIntelligence.buildProject({text,signal:ctl.signal});
+   if(disposed||ctl.signal.aborted)return;
+   proposal.hidden=false;
+   const generated=el("pre","od-output",result.reply.slice(0,30000));
+   const details=el("details","od-fold");details.append(el("summary","","View model response"),generated);
+   proposal.append(heading("Proposed project · "+elapsed()),details,group(btn("Download answer",()=>download("proposal.txt",result.reply,"text/plain"))));
+   const next=P.proposal(result.reply,name,request,target);
+   const previewCode=el("pre","od-output"),choice=select([...next.keys()],next.keys().next().value);
+   choice.onchange=()=>{previewCode.textContent=next.get(choice.value);};choice.onchange();
+   proposal.append(muted(next.size+" proposed files with generated smoke tests. Review them before opening or running any code."),field("Review file",choice),previewCode,
+    group(btn("Open proposed project",()=>{
+     if(state.dirty&&!confirm("Replace unsaved changes with the proposed project?"))return;
+     stop();watch.firstChild.checked=false;
+     state=current={name,platform:target,goal:request,files:next,active:next.has("index.html")?"index.html":next.keys().next().value,dirty:true};
+     refresh();note("Opened generated project "+name+" · "+next.size+" files");proposal.hidden=true;proposal.replaceChildren();
+     notice("Ready to edit. Preview is stopped.");editor.scrollIntoView({block:"center"});
+    },"folder",true),btn("Dismiss",()=>{proposal.hidden=true;proposal.replaceChildren();})));
+   notice("Draft complete · "+elapsed());proposal.scrollIntoView({block:"nearest"});
+  }catch(e){if(!disposed)notice(ctl.signal.aborted?"Build stopped.":e.message);}
+  finally{clearInterval(timer);clearTimeout(timeout);create.disabled=false;stopBuild.hidden=true;buildController=null;}
+ },"spark",true);
  function exportProject(){
   const name=P.cleanName(state.name).replace(/\s/g,"-");
   download(name+".orivane.json",{name:state.name,goal:goal.value,platform:platform.value,files:Object.fromEntries(P.validate(state.files))});
@@ -200,8 +236,8 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
  v.append(
   intro("Build a project","Create a starter or import source. A preview runs only after you start it. Snapshots stay on this device."),
   group(field("Project",title),field("Target",platform),btn("Create starter",build,"plus",true)),field("Brief",goal),
-  group(btn("Draft coding request",ai,"spark"),btn("Team review",()=>u.open("council",P.briefing(state.files,file(),goal.value,state.platform)),"agent"),
-   projectInput,btn("Open project",()=>projectInput.click()),btn("Import files",()=>fileInput.click()),btn("Folder",()=>folderInput.click()),btn("GitHub",()=>u.open("github")),fileInput,folderInput),
+  group(create,stopBuild,btn("Draft coding request",ai,"spark"),btn("Team review",()=>u.open("council",P.briefing(state.files,file(),goal.value,state.platform)),"agent"),
+   projectInput,btn("Open project",()=>projectInput.click()),btn("Import files",()=>fileInput.click()),btn("Folder",()=>folderInput.click()),btn("GitHub",()=>u.open("github")),fileInput,folderInput),proposal,
   group(field("Editing",files),btn("Snapshot",save,"check"),btn("Export project",exportProject),btn("Download file",()=>download(file().split("/").pop(),editor.value,"text/plain"))),
   group(btn("Run preview",run,"forward",true),btn("Stop preview",()=>{watch.firstChild.checked=false;stop();}),watch),
   split,heading("Visual debugger"),errors,
@@ -219,6 +255,6 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
    entries.splice(+versions.value,1);if(write("code-versions",entries))list();
   }))));
  list();refresh();
- return ()=>{disposed=true;removeEventListener("message",message);stop();};
+ return ()=>{disposed=true;buildController?.abort();removeEventListener("message",message);stop();};
 });
 })(globalThis);

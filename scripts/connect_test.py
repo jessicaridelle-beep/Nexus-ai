@@ -49,6 +49,24 @@ class ConnectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(model, [], port=0)
 
+    def test_draft_model_and_multi_gpu(self):
+        target = self.directory / "large.gguf"
+        draft = self.directory / "small.gguf"
+        target.touch()
+        draft.touch()
+        run = local["server_options"]
+        gpu, args = run(target, [(0, 7000, 30), (1, 9600, 15)], draft=draft, multi_gpu=True)
+        self.assertEqual(gpu, "1,0")
+        self.assertEqual(args[args.index("--tensor-split") + 1], "8064,5464")
+        self.assertEqual(args[args.index("--model-draft") + 1], str(draft))
+        self.assertIn("draft-simple", args)
+        self.assertNotIn("ngram-simple", args)
+        gpu, args = run(target, [(0, 9000, 75), (1, 9000, 8)], gaming=True, multi_gpu=True)
+        self.assertEqual(gpu, 1)
+        self.assertNotIn("--tensor-split", args)
+        with self.assertRaises(ValueError):
+            run(target, [], draft=target)
+
     def test_server_decline(self):
         model = self.directory / "fixture.gguf"
         model.touch()

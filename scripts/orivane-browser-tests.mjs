@@ -569,6 +569,44 @@ try{
   assert.equal(count(),2);
   assert.equal(await page.evaluate(()=>conversation.length),0);
  }));
+ const webFixture=["\x60\x60\x60file:index.html",'<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><button id="ready">Toggle button</button><script src="main.js"><\/script></body></html>',"\x60\x60\x60","\x60\x60\x60file:main.js",'document.querySelector("#ready").onclick=e=>e.target.textContent="Changed";',"\x60\x60\x60"].join("\n");
+ await check("Browser: build from a brief, inspect files, then explicitly preview",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
+  stage="new_project";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:/^Forge Projects/i}).click();
+  await panel.getByLabel("Brief",{exact:true}).fill("Make a toggle button.");
+  const source=panel.getByLabel("File source");
+  const original=await source.inputValue();
+  page.once("dialog",d=>d.accept());stage="generate_project";
+  await panel.getByRole("button",{name:"Build with AI",exact:true}).click();
+  await panel.getByLabel("Review file").waitFor();
+  assert.equal(await source.inputValue(),original);assert.equal(await panel.locator("iframe").count(),0);
+  assert.equal(count(),1);
+  stage="inspect_generated_files";await panel.getByLabel("Review file").selectOption("main.js");
+  assert.match(await panel.locator(".od-output:visible").innerText(),/Changed/);
+  page.once("dialog",d=>d.accept());
+  await panel.getByRole("button",{name:"Open proposed project",exact:true}).click();
+  stage="generated_editor";assert.match(await source.inputValue(),/Toggle button/);
+  assert.equal(await panel.locator("iframe").count(),0);
+  await panel.getByRole("button",{name:"Run preview"}).click();
+  const frame=page.frameLocator(".od-preview");
+  stage="generated_interaction";await frame.getByRole("button",{name:"Toggle button"}).click();
+  await frame.getByRole("button",{name:"Changed"}).waitFor();
+ }));
+ await check("Browser: preview chat files and open the original source tree in Forge",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
+  const reply=await send(page,"Write a web button in two files.");
+  stage="chat_project_preview";await reply.getByRole("button",{name:/Play \/ Preview/}).click();
+  const frame=reply.frameLocator("iframe[title='Generated application preview']");
+  await frame.getByRole("button",{name:"Toggle button"}).click();
+  await frame.getByRole("button",{name:"Changed"}).waitFor();
+  stage="stop_chat_project";await reply.getByRole("button",{name:"Stop preview"}).click();
+  assert.equal(await reply.locator("iframe:visible").count(),0);
+  stage="chat_to_forge";await reply.getByRole("button",{name:"Open files in Forge Projects"}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByLabel("Editing",{exact:true}).selectOption("main.js");
+  assert.match(await panel.getByLabel("File source").inputValue(),/Changed/);
+  assert.equal(await panel.locator("iframe").count(),0);assert.equal(count(),1);
+ }));
  if(process.env.ORIVANE_LIVE_TEST==="true"){
   await check("Live: deployed ORIVANE receives a typed prompt and renders its reply",()=>withPage(LIVE,null,async page=>{
    const row=await send(page,"For a harmless formatting check, reply with the word Bold in bold, Italic in italics, and a clickable link to https://example.com/. Keep it short.");

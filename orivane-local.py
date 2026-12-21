@@ -77,18 +77,33 @@ def available_gpus():
         return []
 
 
-def server_options(model, gpus, gaming=False, speculative=False, port=8080):
+def server_options(model, gpus, gaming=False, speculative=False, port=8080, draft=None, multi_gpu=False):
     if model.suffix.lower() != ".gguf" or not model.is_file() or not 1024 <= port <= 65535:
         raise ValueError("Choose a local GGUF model and a port from 1024 to 65535.")
     reserve = 4096 if gaming else 1536
-    need = model.stat().st_size / 1048576 + reserve
-    eligible = [(free - util * 32, index) for index, free, util in gpus
-                if free >= need and (not gaming or util < 40)]
-    device = max(eligible)[1] if eligible else None
+    need = model.stat().st_size / 1048576
+    if draft is not None:
+        if draft.suffix.lower() != ".gguf" or not draft.is_file() or draft.samefile(model):
+            raise ValueError("Choose a separate compatible GGUF draft model.")
+        need += draft.stat().st_size / 1048576 + 512
+    # Keep capacity and order consistent with CUDA_VISIBLE_DEVICES.
+    candidates = sorted(((free - reserve, util, index) for index, free, util in gpus
+                         if free > reserve and (not gaming or util < 40)),
+                        key=lambda item: item[0] - item[1] * 32, reverse=True)
+    device = next((index for free, util, index in candidates if free >= need), None)
+    split = multi_gpu and len(candidates) >= 2 and sum(x[0] for x in candidates) >= need
+    if split:
+        device = ",".join(str(index) for free, util, index in candidates)
     args = ["--model", str(model), "--host", "127.0.0.1", "--port", str(port),
             "--ctx-size", "4096" if gaming else "8192", "--parallel", "1" if gaming else "2",
             "--threads", "4" if gaming else "8", "--n-gpu-layers", "auto" if device is not None else "0"]
-    if speculative:
+    if split:
+        args += ["--split-mode", "layer", "--tensor-split", ",".join(str(x[0]) for x in candidates)]
+    if draft is not None:
+        args += ["--spec-type", "draft-simple", "--model-draft", str(draft)]
+        if device is None:
+            args += ["--gpu-layers-draft", "0"]
+    elif speculative:
         args += ["--spec-type", "ngram-simple"]
     return device, args
 
@@ -98,10 +113,16 @@ def serve_model(opts):
     if not exe:
         raise ValueError("Install llama.cpp with llama-server on PATH before using serve.")
     devices = available_gpus()
-    gpu, args = server_options(opts.model.resolve(), devices, opts.gaming, opts.speculative, opts.port)
+    draft = getattr(opts, "draft_model", None)
+    gpu, args = server_options(opts.model.resolve(), devices, opts.gaming, opts.speculative, opts.port,
+                               draft.resolve() if draft else None, getattr(opts, "multi_gpu", False))
     env = os.environ.copy()
     if gpu is not None:
         env["CUDA_VISIBLE_DEVICES"] = str(gpu)
+    else:
+        env["CUDA_VISIBLE_DEVICES"] = ""
+    if draft:
+        print("Draft model:", draft)
     print("Selected", "CPU" if gpu is None else f"NVIDIA GPU {gpu}", "for this launch.")
     print("Model:", opts.model, "· local endpoint:", f"http://127.0.0.1:{opts.port}/v1")
     print("Only start trusted models. Local apps and browser origins allowed by llama-server can use the model until you stop it.")
@@ -130,7 +151,10 @@ def main():
     server.add_argument("model", type=Path)
     server.add_argument("--port", type=int, default=8080)
     server.add_argument("--gaming", action="store_true")
-    server.add_argument("--speculative", action="store_true")
+    spec = server.add_mutually_exclusive_group()
+    spec.add_argument("--speculative", action="store_true", help="Try n-gram speculation")
+    spec.add_argument("--draft-model", type=Path, help="Compatible smaller local GGUF for draft decoding")
+    server.add_argument("--multi-gpu", action="store_true", help="Split layers across available NVIDIA GPUs")
     a = parser.parse_args()
     if a.action == "serve":
         return serve_model(a)

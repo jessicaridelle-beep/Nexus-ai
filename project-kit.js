@@ -118,10 +118,36 @@ function briefing(files,active,goal,platform){
   "Files: "+[...files.keys()].join(", ").slice(0,550)+"\nImports to check: "+info.missing.join(", ").slice(0,200)+
   "\nSelected file: "+active+"\n"+files.get(active).slice(0,3100)).slice(0,5100);
 }
+function design(name,goal,platform){
+ if(!Object.hasOwn(platforms,platform)||!goal.trim())throw Error("Choose a target and describe the project.");
+ const target={Web:"Include index.html, a mobile viewport, and all styles and scripts. Use classic JavaScript with no dependencies or module imports. Inline assets and CSS are fine.",
+  Unity:"Include complete C# files under Assets and brief scene setup instructions in README.md.",
+  Roblox:"Include complete .luau scripts under the proper service folders, with setup instructions in README.md.",
+  Unreal:"Include a complete component header, implementation and setup instructions in README.md."};
+ return ["Build a small, working "+platform+" project named "+cleanName(name)+".",platforms[platform],target[platform],
+  "Return only complete files as fenced blocks starting with three backticks and file:path. Use simple ASCII filenames. No external actions, binary data or package installs.",
+  "Prioritize a working main interaction and clear user feedback. Include a short test plan. Do not claim to have run any code.",
+  "Brief: "+goal.trim().slice(0,700)].join("\n");
+}
+function proposal(reply,name,goal,platform){
+ const normalized=root.OrivaneReplies.normalizeFiles(reply);
+ const parsed=root.OrivaneAgent.parseReply(normalized);
+ if(parsed.invalid||parsed.incomplete||parsed.plans.length)throw Error("Incomplete project or unsupported actions. No changes made.");
+ const files=new Map(parsed.files);
+ if(platform==="Web"&&!files.size){
+  const one=normalized.match(/^\s*\x60{3}html\s*\n([\s\S]*?)\n\x60{3}\s*$/i);
+  if(one)files.set("index.html",one[1]);
+ }
+ const required={Web:/^index\.html$/,Roblox:/\.lua[u]?$/i,Unity:/\.cs$/i,Unreal:/\.(?:h|cpp)$/i};
+ if(!Object.hasOwn(required,platform)||![...files.keys()].some(p=>required[platform].test(p)))throw Error("No usable entry file for "+platform+". The draft has not changed.");
+ if(!files.has("README.md"))files.set("README.md","# "+cleanName(name)+"\n\n"+goal.trim().slice(0,700)+"\n\n"+platforms[platform]+"\n");
+ files.set("project.test.mjs",tests(files));
+ return validate(files);
+}
 function step(state,rain,growth){
  const plants=Math.max(0,Math.min(1000,state.plants+rain*growth*state.plants*(1-state.plants/1000)-.12*state.herd));
  const herd=Math.max(0,Math.min(2000,state.herd*(1+.08*(plants/350-1))));
  return {day:state.day+1,plants,herd};
 }
-root.OrivaneProjects=Object.freeze({fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step});
+root.OrivaneProjects=Object.freeze({design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step});
 })(globalThis);

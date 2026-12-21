@@ -1,0 +1,4 @@
+# Only needed for the hosted OAuth connector.
+mcp==1.29.0
+PyJWT[crypto]==2.13.0
+uvicorn==0.52.1

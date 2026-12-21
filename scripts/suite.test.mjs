@@ -4,6 +4,8 @@ import {mkdtempSync, writeFileSync, rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {execFileSync} from "node:child_process";
+import "../agent-tools.js";
+import "../reply-ui.js";
 import "../guardian.js";
 import "../reflex.js";
 import "../connect.js";
@@ -182,6 +184,30 @@ test("Generated web project tests run against the actual exported contents",t=>{
  writeFileSync(join(dir,"index.html"),"<main>Incomplete</main>");
  assert.throws(()=>execFileSync(process.execPath,["--test","project.test.mjs"],{cwd:dir,env,stdio:"pipe"}));
  assert.match(result,/viewport/i);
+});
+test("Project builder converts named complete replies to reviewable files and rejects incomplete projects",()=>{
+ const prompt=P.design("My UI","Make a timer","Web");
+ assert.match(prompt,/Make a timer/);assert.match(prompt,/index\.html/);
+ assert.throws(()=>P.design("Demo","   ","Web"));
+ const mark="\x60\x60\x60",body="<html><body>Working</body></html>",reply=[mark+"file:index.html",body,mark,mark+"file:app.js","const demo=1;",mark].join("\n");
+ const files=P.proposal(reply,"Demo","A goal","Web");
+ assert.equal(files.get("index.html"),body);assert.ok(files.has("app.js"));
+ assert.ok(files.has("project.test.mjs"));assert.match(files.get("README.md"),/A goal/);
+ assert.equal(P.proposal(mark+"html\n"+body+"\n"+mark,"a","b","Web").get("index.html"),body);
+ assert.throws(()=>P.proposal(reply.slice(0,-3),"a","b","Web"));
+ assert.throws(()=>P.proposal(reply,"a","b","Unity"));
+ assert.throws(()=>P.proposal(reply.replace("app.js","../app.js"),"a","b","Web"));
+});
+test("Project generation submits one isolated brief and only asks for code",async t=>{
+ let requests=0;
+ mockGlobals(t,{document:{documentElement:{lang:"fr"}},OrivaneLocal:{mode:()=>"cloud",request:async payload=>{
+  requests++;assert.ok(payload.developerMode);assert.equal(payload.reviewOnly,false);
+  assert.deepEqual(payload.messages,[{role:"user",content:"Create a timer"}]);
+  assert.equal(payload.attachments,"");assert.equal(payload.language,"fr");
+  return Response.json({reply:"Draft!"});
+ }}});
+ assert.equal((await I.buildProject({text:"Create a timer",signal:signal()})).reply,"Draft!");
+ assert.equal(requests,1);
 });
 test("World responds to rainfall and stays within the simulated limits",()=>{
  const start={day:0,plants:640,herd:120};
