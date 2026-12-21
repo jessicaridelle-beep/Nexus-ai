@@ -1,4 +1,4 @@
-const VERSION = "orivane-shell-v91";
+const VERSION = "orivane-shell-v92";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
@@ -10,7 +10,7 @@ const SHELL = [
   new URL("./developer.html", BASE).href,
   new URL("./guardian.js?v=1", BASE).href,
   new URL("./chat-tools.js?v=1", BASE).href,
-  new URL("./chat-tools-ui.js?v=1", BASE).href,
+  new URL("./chat-tools-ui.js?v=2", BASE).href,
   new URL("./chat-tools.css?v=1", BASE).href,
   new URL("./chat-boost.js?v=2", BASE).href,
   new URL("./reflex.js?v=2", BASE).href,

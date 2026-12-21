@@ -82,7 +82,10 @@ document.addEventListener("selectionchange",()=>{
  pending=requestAnimationFrame(()=>{
   pending=0;
   if(clips.contains(document.activeElement)&&excerpt)return;
-  const sel=document.getSelection(),host=sel?.anchorNode?.parentElement?.closest(".assistant-message-content,.user-message");
+  const sel=document.getSelection(),anchor=sel?.anchorNode;
+  // Selecting a whole block anchors the range on the element itself.
+  const start=anchor?.nodeType===Node.ELEMENT_NODE?anchor:anchor?.parentElement;
+  const host=start?.closest(".assistant-message-content,.user-message");
   const valid=!sel?.isCollapsed&&host&&chat.contains(host)&&host.contains(sel.focusNode)&&!host.closest(".oc-stream")&&!$("odPanel").open;
   excerpt=valid?sel.toString().trim():"";
   clips.hidden=!excerpt;clipStatus.textContent=excerpt?excerpt.length.toLocaleString()+" selected":"";
@@ -194,6 +197,7 @@ u.register("chatTools","Chat tools",(view,tools,opts={})=>{
     if(update(t,{note:note.value.trim()})){draw();notice("Note saved in local chat history.");}
    }),mini("Clear note",()=>{if(update(t,{note:""}))draw();})),small("Stored in this browser’s chat history. Excluded from model requests and shared transcripts."));
    const compare=mini("Compare",()=>{state.a=String(t.n-1);state.b="";state.compareSource="";switchTo("Compare");});
+   named(compare,"Compare turn "+t.n);
    const card=box(group(choose(t),star,mini("Jump",()=>jump(t)),compare),q,a);
    if(data.note)card.append(el("p","ct-note",data.note));
    card.append(detail);if(initial===t&&items.has(key("",t)))card.classList.add("ct-chosen");
@@ -398,9 +402,9 @@ u.register("chatTools","Chat tools",(view,tools,opts={})=>{
    })));
  }
  function sharePage(){
-  const roles=select([["both","Both sides"],["answers","Replies only"],["questions","Questions only"]],state.side);
+  const roles=named(select([["both","Both sides"],["answers","Replies only"],["questions","Questions only"]],state.side),"Include");
   const protect=check("Mask emails, phone-like numbers and web links",state.hidden);
-  const terms=inputBox(state.masks,600,true);terms.rows=2;terms.placeholder="One name or phrase per line";
+  const terms=named(inputBox(state.masks,600,true),"Also hide these words or phrases");terms.rows=2;terms.placeholder="One name or phrase per line";
   const out=named(el("textarea","ct-preview"),"Transcript preview");out.readOnly=true;out.rows=9;
   const info=small("");
   function draw(){

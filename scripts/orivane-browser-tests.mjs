@@ -836,7 +836,9 @@ try{
   await send(page,"First display question");await page.locator("#newChat").click();
   await send(page,"Second display question");await page.locator("#promptInput").fill("Keep this draft.");
   const panel=await openChatTools(page);
-  stage="saved_comparison";await tap(panel,"Compare");await panel.getByLabel("Other chat",{exact:true}).selectOption("1");
+  stage="saved_comparison";await tap(panel,"Compare");
+  stage="second_chat";await panel.getByLabel("Other chat",{exact:true}).selectOption("1");
+  stage="compare_highlights";
   assert.match(await panel.locator("mark.ct-new").first().innerText(),/120/);
   assert.match(await panel.locator("mark.ct-old").first().innerText(),/240/);
   stage="mix_from_saved";await tap(panel,"Remix");
@@ -858,7 +860,7 @@ try{
   await tap(panel,"Numbers · 1");assert.equal(await panel.locator(".ct-number").innerText(),"240 Hz");
   stage="transcript_mask";await tap(panel,"Share");
   await panel.getByLabel("Also hide these words or phrases").fill("Nora");
-  await panel.getByLabel("Include",{exact:true}).selectOption("answers");
+  stage="transcript_roles";await panel.getByLabel("Include",{exact:true}).selectOption("answers");
   const exported=await panel.getByLabel("Transcript preview").inputValue();
   assert.doesNotMatch(exported,/Nora|example\.com|name@|First question/);assert.match(exported,/240 Hz/);
   stage="save_transcript";const [file]=await Promise.all([page.waitForEvent("download"),tap(panel,"Save text file")]);
@@ -875,7 +877,7 @@ try{
    const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
   });
   await tap(page.locator(".ct-selection"),"Keep clip");
-  const panel=chatPanel(page),input=page.locator("#promptInput");
+  stage="check_clip";const panel=chatPanel(page),input=page.locator("#promptInput");
   assert.match(await panel.getByLabel("Edit draft 1").inputValue(),/visible passage/);await tap(panel,"Close workspace");
   stage="park_prompt";await input.fill("Keep this question");await openChatTools(page);await tap(panel,"Drafts");
   await tap(panel,"Park current draft");assert.equal(await input.inputValue(),"");
