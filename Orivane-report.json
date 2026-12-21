@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T12:03:52.511Z",
-  "commit": "23c949778a412df5921f20511f5582c124373a5d",
+  "generatedAt": "2026-12-21T12:08:08.976Z",
+  "commit": "101a6dc894320c75b2b72b0ad0e12371cc344eed",
   "codeChecks": {
     "passed": 84,
     "failed": 0,
@@ -347,12 +347,16 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 34,
+    "passed": 35,
     "failed": 0,
     "skipped": 1,
     "checks": [
       {
         "name": "Browser: public connector on mobile, link navigation and consent",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: render approved MCP results with first-party links",
         "status": "pass"
       },
       {
