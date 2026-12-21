@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T12:08:08.976Z",
-  "commit": "101a6dc894320c75b2b72b0ad0e12371cc344eed",
+  "generatedAt": "2026-12-21T12:52:06.611Z",
+  "commit": "f7426fc430ee3304a37bfc480b968e08c4024f1c",
   "codeChecks": {
-    "passed": 84,
+    "passed": 87,
     "failed": 0,
     "checks": [
       {
@@ -25,6 +25,14 @@
       },
       {
         "name": "JavaScript syntax: chat-intent.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chat-tools-ui.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chat-tools.js",
         "status": "pass"
       },
       {
@@ -161,6 +169,10 @@
       },
       {
         "name": "JavaScript syntax: scripts/chat-intent.test.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/chat-tools.test.mjs",
         "status": "pass"
       },
       {
@@ -347,8 +359,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 35,
-    "failed": 0,
+    "passed": 37,
+    "failed": 3,
     "skipped": 1,
     "checks": [
       {
@@ -489,6 +501,32 @@
       },
       {
         "name": "Browser: Fast reply length applies only when appropriate",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: turn notes, tasks, bookmarks, focus mode and history privacy",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: compare saved answers, mix two chats in reverse order and keep the original",
+        "status": "fail",
+        "code": "browser_error",
+        "stage": "saved_comparison"
+      },
+      {
+        "name": "Browser: collection, masked transcript and flashcard review use existing replies",
+        "status": "fail",
+        "code": "timeout",
+        "stage": "transcript_mask"
+      },
+      {
+        "name": "Browser: selecting a passage, parking drafts, swapping text and appending a quote",
+        "status": "fail",
+        "code": "timeout",
+        "stage": "select_passage"
+      },
+      {
+        "name": "Browser: chat tools fit narrow phones, tablets and desktop",
         "status": "pass"
       },
       {
