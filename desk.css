@@ -94,9 +94,9 @@ body.orivane-compact .main .chat-shell{max-width:852px;min-height:calc(100dvh - 
 .od-time .od-row{gap:12px;margin:5px 0;justify-content:start}
 .od-time time{min-width:46px;color:var(--accent)}
 html:has(#odPanel[open]){overflow:hidden}
-#odPanel{color:var(--text);background:var(--panel);padding:0;width:min(810px,94vw);max-height:90dvh;border:1px solid var(--line);border-radius:23px;margin:auto;box-shadow:0 36px 140px #0008;font:14px/1.5 system-ui}
+#odPanel,.od-edit{color:var(--text);background:var(--panel);padding:0;width:min(810px,94vw);max-height:90dvh;border:1px solid var(--line);border-radius:23px;margin:auto;box-shadow:0 36px 140px #0008;font:14px/1.5 system-ui}
 #odPanel[open]{display:flex;flex-direction:column}
-#odPanel::backdrop{background:#050509aa;backdrop-filter:blur(8px)}
+#odPanel::backdrop,.od-edit::backdrop{background:#050509aa;backdrop-filter:blur(8px)}
 #odPanel[data-page=vision],#odPanel[data-page=forge]{width:min(1060px,96vw)}
 .od-head{display:flex;align-items:center;gap:12px;min-height:66px;flex:none;padding:10px 22px;border-bottom:1px solid var(--line)}
 .od-head h2{flex:1;letter-spacing:-.025em;font-size:19px;font-weight:620;margin:0}
@@ -355,6 +355,13 @@ html:has(#odPanel[open]){overflow:hidden}
 .od-view .od-tile:disabled{opacity:.55}
 .od-predict{display:flex;align-items:center;gap:7px;margin:8px auto 0;border:0;border-radius:12px;color:var(--accent);background:var(--wash);padding:7px 12px;font:520 12px system-ui}
 .od-predict[hidden]{display:none}
+.od-predict:not([hidden]){min-height:34px;max-width:100%;overflow-wrap:anywhere;cursor:pointer}
+.od-edit{width:min(535px,94vw)}
+.od-edit .od-row{justify-content:flex-end}
+.od-edit .od-view{max-height:86dvh;gap:12px}
+.od-edit textarea{min-height:116px;font-size:16px}
+.od-edit h3{font-size:19px;font-weight:600;letter-spacing:-.02em}
+@media(max-width:500px){.od-edit .od-view{padding:18px}.od-edit .od-btn{min-height:45px;flex:auto}}
 #odPanel[data-page=builder]{width:min(1240px,96vw)}
 #odPanel[data-page=builder] .od-code{tab-size:2}
 #odPanel .od-preview{box-sizing:border-box}

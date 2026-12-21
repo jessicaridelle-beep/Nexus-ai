@@ -5,24 +5,59 @@ const I=root.OrivaneIntelligence,C=root.OrivaneConnect,S=root.OrivaneSpeed,P=roo
 const muted=t=>el("p","od-muted",t),heading=t=>el("h3","od-label",t),primary=(name,fn,icon="forward")=>u.button(name,fn,icon,"od-btn od-primary");
 const time=ms=>Number.isFinite(ms)?(ms<1000?Math.round(ms)+" ms":(ms/1000).toFixed(2)+" s"):"—";
 const labelFor={vision:"Vision",forge:"Forge",vault:"Knowledge Vault",connect:"Connect",observatory:"Observatory"};
-const hint=u.button("",()=>{if(hint.dataset.view)u.open(hint.dataset.view);},"spark","od-predict");
+let warmed=false;
+function warmConnection(){
+ if(warmed||!navigator.onLine||navigator.connection?.saveData||root.OrivaneLocal?.mode()!=="cloud")return;
+ // A browser connection hint only. The draft stays in the composer.
+ const link=document.createElement("link");
+ link.rel="preconnect";link.crossOrigin="anonymous";link.href=new URL(ORIVANE_API_URL).origin;
+ document.head.append(link);warmed=true;
+}
+const hint=u.button("",async()=>{
+ if(hint.dataset.view)return u.open(hint.dataset.view);
+ const value=hint.dataset.answer;
+ if(!value)return;
+ try{
+  await navigator.clipboard.writeText(value);
+  if(value===hint.dataset.answer)txt.textContent="Copied "+value;
+ }catch{
+  const area=document.createElement("textarea");area.value=value;document.body.append(area);
+  area.select();let ok=false;try{ok=document.execCommand("copy");}catch{}
+  area.remove();input.focus();if(ok)txt.textContent="Copied "+value;
+ }
+},"spark","od-predict");
 const input=document.getElementById("promptInput");hint.hidden=true;
 const txt=el("span");hint.append(txt);document.querySelector(".composer-wrap").append(hint);
 function predict(){
- const key=S.preferences().predict!==false&&input.value.length>4&&!u.busy?S.route(input.value):"";
- hint.hidden=!key;hint.dataset.view=key||"";txt.textContent=key?"Open "+labelFor[key]:"";
+ const value=input.value.trim(),prefs=S.preferences();
+ const eligible=value&&value.length<=145&&prefs.reflex!==false&&prefs.preview!==false&&
+  responseMode==="fast"&&!u.busy&&u.settings.voice==="Normal"&&!studyEnabled&&!researchEnabled&&
+  !attachedImage&&!attachedContext&&!preparingImage&&!document.querySelector('.od-drive[aria-pressed="true"],.od-agent:not([hidden])');
+ const result=eligible&&(root.OrivaneBoost?.calculate(value,orivaneLanguage())||S.arithmetic(value,true));
+ const key=!result&&prefs.predict!==false&&value.length>4&&!u.busy?S.route(value):"";
+ hint.hidden=!(key||result);hint.dataset.view=key||"";hint.dataset.answer=result?.answer||"";
+ txt.textContent=result?"= "+result.answer+"  ·  Copy result":key?"Open "+labelFor[key]:"";
 }
-input.addEventListener("input",predict);document.getElementById("chatForm").addEventListener("submit",()=>{hint.hidden=true;},true);
+input.addEventListener("input",e=>{
+ predict();
+ if(e.isTrusted&&input.value.trim().length>=3&&!hint.dataset.answer&&!/^[\d\s+*/().,%=-]+$/.test(input.value))warmConnection();
+});
+document.getElementById("chatForm").addEventListener("submit",()=>{hint.hidden=true;},true);
+document.getElementById("newChat").addEventListener("click",predict);
+document.querySelector(".composer-wrap").addEventListener("click",e=>{if(!hint.contains(e.target))predict();});
+new MutationObserver(predict).observe(document.querySelector(".od-drive"),{attributes:true,attributeFilter:["aria-pressed"]});
 u.register("speed","Chat speed",v=>{
  const saved=S.preferences();
  const options=[
-  ["reflex","Reflex · answer simple calculations and greetings locally",saved.reflex!==false],
+  ["reflex","Reflex · answer calculations, conversions and greetings locally",saved.reflex!==false],
+  ["preview","Show a copyable result while I type in Fast mode",saved.preview!==false],
   ["router","Model Router · choose Thinking or Pro for difficult Fast requests",!!saved.router],
   ["compression","Compress long chat history on ordinary Fast turns",saved.compression!==false],
   ["predict","Suggest a workspace as I type",saved.predict!==false],
   ["gaming","Gaming mode · one job at a time and shorter local replies",!!saved.gaming],
   ["network","Use smaller context on slow or data-saving connections",saved.network!==false]];
  const controls=options.map(([,label,on])=>check(label,on));
+ const length=select([["auto","Auto"],["brief","Brief · answer first"],["detailed","Detailed · include examples"]],saved.replyLength||"auto");
  const coding=select([["auto","Use current mode"],["fast","Fast"],["thinking","Thinking"],["pro","Pro"]],saved.coding||"auto");
  const model=select([["","Default Ollama model"]],""),status=muted(saved.ollamaCode?"Saved coding model · "+saved.ollamaCode:"Optional · select a specialized coding model installed on this PC.");
  const detect=u.button("List installed models",async()=>{
@@ -34,10 +69,11 @@ u.register("speed","Chat speed",v=>{
  });
  const save=()=>{
   const next=Object.fromEntries(options.map(([key],i)=>[key,controls[i].firstChild.checked]));
-  next.coding=coding.value;next.ollamaCode=model.dataset.loaded?model.value:saved.ollamaCode||"";
+  next.replyLength=length.value;next.coding=coding.value;next.ollamaCode=model.dataset.loaded?model.value:saved.ollamaCode||"";
   if(write("speed",next)){notice("Saved for the next request.");predict();}
  };
  v.append(intro("Tune chat for this device","Manual Thinking, Pro, Overdrive, images and pinned models keep their own routing. Fast calculations use no model. Ordinary chat answers stay out of the computation cache."),
+  field("Fast reply length",length),muted("Brief uses less older context. Your latest message stays intact. Try 15% of 240, 2 GiB to MiB or 90 min to hours."),
   ...controls,heading("Forge coding engine"),group(field("Fast coding requests",coding),field("Ollama coding model",model)),group(detect),status,
   muted("Gaming mode shortens local generation, limits concurrent reviews and releases Ollama models after use. A model already occupying memory must be unloaded separately."),
   group(primary("Save settings",save,"check"),u.button("AI backend",()=>{u.close();root.OrivaneLocal.show();}),u.button("Performance",()=>u.open("observatory"))));

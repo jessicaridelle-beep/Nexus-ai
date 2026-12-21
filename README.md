@@ -7,6 +7,14 @@ Use **Workspaces → Chat speed** to set routing, Gaming mode and local model pr
 
 [![OpenRepos](https://img.shields.io/endpoint?url=https://openrepos.org/status/orivane.openrepos.org.json&style=flat-square)](https://orivane.openrepos.org/)
 
+## Faster chat
+
+- Open **Workspaces → Chat speed** to choose **Auto**, **Brief** or **Detailed** for ordinary Fast requests. Brief gives preference to short answers and limits older context. Explicit requests, special modes and coding tools keep their own instructions.
+- In Fast mode, try `15% of 240`, `2 GiB to MiB`, `90 min to hours` or `32 °F to °C`. Tap the result to copy it without sending a message. Reflex can also answer these on the device when you send them. Storage symbols distinguish bytes and binary units. Ambiguous conversions go to the selected model on send.
+- Choose **Edit** on a question or **Follow-up → Try again** on an answer. Edit the text and choose **Send as new chat**. The earlier messages go into a new version. **Original chat** reopens the prior conversation. The usual history limits apply on this browser, with up to 40 chats and the latest 100 messages per chat. Attachments are excluded from replays.
+- **Follow-up → Continue** prepares a draft. Send it when ready. When continuing a long reply, the model gets its opening and ending within the existing context allowance.
+- While streaming text, the renderer updates the current line and reuses finished lines. Run `node --test scripts/chat-boost.test.mjs` to compare work on identical input and check the compact Worker instructions. These checks measure rendering work and request size. Live model speed varies.
+
 ## Chat and saved notes
 
 Chat keeps your original wording. Common typos and shorthand can help identify a request or supply spelling hints to the model. For example, `chnage teh setings` offers a button to open Settings. You choose whether to open it. Use `new topic` to leave the previous discussion out of the next request while keeping it in the transcript.

@@ -3,16 +3,25 @@
   const $=id=>document.getElementById(id);
   const HISTORY_KEY="orivane-chat-history-v1";
   const PROMPTS_KEY="orivane-prompt-library-v1";
-  let activeChatId=null;
+  let activeChatId=null,chatRevision=0,versionTitle="";
   const read=(key,fallback=[])=>{try{const v=JSON.parse(localStorage.getItem(key)||"null");return Array.isArray(v)?v:fallback;}catch{return fallback;}};
   const write=(key,value)=>localStorage.setItem(key,JSON.stringify(value));
-  const snapshot=()=>({id:activeChatId||("chat-"+Date.now()),title:(conversation||[]).find(m=>m.role==="user")?.content?.slice(0,52)||"New conversation",updated:Date.now(),messages:(conversation||[]).slice(-100)});
-  function saveChat(){const messages=conversation||[];if(!messages.length)return;const item=snapshot();activeChatId=item.id;let all=read(HISTORY_KEY);const i=all.findIndex(x=>x.id===item.id);if(i>=0)all[i]=item;else all.unshift(item);write(HISTORY_KEY,all.sort((a,b)=>b.updated-a.updated).slice(0,40));renderHistory();}
-  function renderHistory(){const box=$("chatHistory");if(!box)return;box.replaceChildren();read(HISTORY_KEY).forEach(chat=>{const row=document.createElement("div");row.className="history-item";const open=document.createElement("button");open.type="button";open.className="history-open";open.textContent=chat.title||"Saved conversation";open.addEventListener("click",()=>loadChat(chat.id));const del=document.createElement("button");del.type="button";del.className="history-delete";del.textContent="×";del.setAttribute("aria-label","Delete conversation");del.addEventListener("click",e=>{e.stopPropagation();write(HISTORY_KEY,read(HISTORY_KEY).filter(x=>x.id!==chat.id));if(activeChatId===chat.id)activeChatId=null;renderHistory();});row.dataset.chatId=chat.id;row.append(open,del);box.append(row);});}
-  function loadChat(id){window.OrivaneDesk?.cancel();const chat=read(HISTORY_KEY).find(x=>x.id===id);if(!chat)return;conversation.length=0;conversation.push(...chat.messages);$("chatContent").replaceChildren();chat.messages.forEach(m=>addMessage(m.role,m.content,true));$("welcome").hidden=true;activeChatId=id;$("currentPage").textContent="Chat";$("chatNote")?.textContent;renderHistory();document.querySelectorAll(".side-link").forEach(b=>b.classList.toggle("active",b.dataset.view==="chat"));}
+  const snapshot=()=>({id:activeChatId||("chat-"+(globalThis.crypto?.randomUUID?.()||Date.now()+"-"+Math.random())),title:versionTitle||(conversation||[]).find(m=>m.role==="user")?.content?.slice(0,52)||"New conversation",updated:Date.now(),messages:(conversation||[]).slice(-100)});
+  function saveChat(){
+    if(!conversation.length)return false;
+    try{
+      const item=snapshot(),all=read(HISTORY_KEY).filter(x=>x.id!==item.id);
+      // The newest entry goes first. Reuse this list instead of parsing the full history again.
+      all.unshift(item);const saved=all.slice(0,40);
+      write(HISTORY_KEY,saved);activeChatId=item.id;renderHistory(saved);
+      return true;
+    }catch{chatNote.textContent="Chat history could not be saved on this device.";return false;}
+  }
+  function renderHistory(history=read(HISTORY_KEY)){const box=$("chatHistory");if(!box)return;box.replaceChildren();history.forEach(chat=>{const row=document.createElement("div");row.className="history-item";const open=document.createElement("button");open.type="button";open.className="history-open";open.textContent=chat.title||"Saved conversation";open.addEventListener("click",()=>loadChat(chat.id));const del=document.createElement("button");del.type="button";del.className="history-delete";del.textContent="×";del.setAttribute("aria-label","Delete conversation");del.addEventListener("click",e=>{e.stopPropagation();write(HISTORY_KEY,read(HISTORY_KEY).filter(x=>x.id!==chat.id));if(activeChatId===chat.id)activeChatId=null;renderHistory();});row.dataset.chatId=chat.id;row.append(open,del);box.append(row);});}
+  function loadChat(id){window.OrivaneDesk?.cancel();const chat=read(HISTORY_KEY).find(x=>x.id===id);if(!chat)return;chatRevision++;versionTitle=chat.title||"";conversation.length=0;conversation.push(...chat.messages);$("chatContent").replaceChildren();chat.messages.forEach(m=>addMessage(m.role,m.content,true));$("welcome").hidden=true;activeChatId=id;$("currentPage").textContent="Chat";$("chatNote")?.textContent;renderHistory();document.querySelectorAll(".side-link").forEach(b=>b.classList.toggle("active",b.dataset.view==="chat"));}
   const originalSend=sendMessage;
-  if(typeof originalSend==="function"){sendMessage=async value=>{const result=await originalSend(value);if(result!=null)saveChat();return result;};}
-  $("newChat")?.addEventListener("click",()=>{activeChatId=null;renderHistory();});
+  if(typeof originalSend==="function"){sendMessage=async value=>{const revision=chatRevision;const result=await originalSend(value);if(result!=null&&chatRevision===revision)saveChat();return result;};}
+  $("newChat")?.addEventListener("click",()=>{chatRevision++;activeChatId=null;versionTitle="";renderHistory();});
   $("exportChat")?.addEventListener("click",()=>{const messages=conversation||[];if(!messages.length){alert("There is no conversation to export yet.");return;}const text=messages.map(m=>(m.role==="user"?"YOU":"ORIVANE")+":\n"+m.content).join("\n\n");const blob=new Blob([text],{type:"text/plain;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="orivane-chat.txt";a.click();URL.revokeObjectURL(url);});
   function getPrompts(){return read(PROMPTS_KEY);}
   function renderPrompts(){const list=$("promptLibraryList");if(!list)return;list.replaceChildren();const prompts=getPrompts();if(!prompts.length){const p=document.createElement("p");p.textContent="No saved prompts yet. Use Save prompt to add one.";list.append(p);return;}prompts.forEach((item,index)=>{const row=document.createElement("div");row.className="prompt-library-item";const use=document.createElement("button");use.type="button";use.className="prompt-use";use.textContent=item.title;use.title=item.text;use.addEventListener("click",()=>{ $("promptInput").value=item.text;$("promptInput").focus();$("promptOverlay").hidden=true;});const remove=document.createElement("button");remove.type="button";remove.textContent="Delete";remove.addEventListener("click",()=>{const next=getPrompts();next.splice(index,1);write(PROMPTS_KEY,next);renderPrompts();});row.append(use,remove);list.append(row);});}
@@ -21,7 +30,6 @@
   $("savedPromptsOpen")?.addEventListener("click",openPrompts);
   $("promptClose")?.addEventListener("click",()=>{$("promptOverlay").hidden=true;if(!document.querySelector(".overlay:not([hidden])"))document.body.classList.remove("dialog-open");});
   $("savePrompt")?.addEventListener("click",()=>{const text=$("promptInput").value.trim();if(!text){alert("Write a prompt first, then save it.");return;}const title=prompt("Name this prompt:",text.slice(0,38));if(!title)return;const prompts=getPrompts();if(prompts.length>=50){alert("Your prompt library is full (50 prompts).");return;}prompts.unshift({title:title.slice(0,60),text});write(PROMPTS_KEY,prompts);renderPrompts();});
-  $("regenerateLast")?.addEventListener("click",()=>{const messages=conversation||[];if(!messages.length||messages[messages.length-1].role!=="assistant"){alert("There is no last answer to regenerate.");return;}messages.pop();const last=messages[messages.length-1];if(!last||last.role!=="user"){alert("The last question could not be found.");return;}const question=last.content;messages.pop();$("chatContent").replaceChildren();messages.forEach(m=>addMessage(m.role,m.content,true));sendMessage(question);});
 
   // Chat-local tools: never modify existing messages or send a request automatically.
   function installConversationTools(){
@@ -45,6 +53,16 @@
       ["No saved replies","Aucune réponse enregistrée","Geen opgeslagen antwoorden","Keine gespeicherten Antworten","Sin respuestas guardadas"],
       ["Remove","Supprimer","Verwijderen","Entfernen","Eliminar"],
       ["Insert into draft","Insérer dans le brouillon","In concept invoegen","In Entwurf einfügen","Insertar en borrador"],
+      ["Edit","Modifier","Bewerken","Bearbeiten","Editar"],
+      ["Edit prompt","Modifier la demande","Vraag bewerken","Frage bearbeiten","Editar pregunta"],
+      ["Try again","Réessayer","Opnieuw proberen","Erneut versuchen","Volver a intentar"],
+      ["Continue","Continuer","Ga verder","Weiter","Continuar"],
+      ["Cancel","Annuler","Annuleren","Abbrechen","Cancelar"],
+      ["Send as new chat","Envoyer dans une copie","Als nieuwe chat sturen","Als neuen Chat senden","Enviar como chat nuevo"],
+      ["Original chat","Discussion d’origine","Originele chat","Ursprünglicher Chat","Chat original"],
+      ["New version","Nouvelle version","Nieuwe versie","Neue Version","Nueva versión"],
+      ["Earlier messages are included. Your original chat stays in history.","Les messages précédents sont inclus. La discussion d’origine reste dans l’historique.","Eerdere berichten gaan mee. Je oorspronkelijke chat blijft in de geschiedenis.","Frühere Nachrichten werden übernommen. Der ursprüngliche Chat bleibt im Verlauf.","Se incluyen los mensajes anteriores. El chat original se conserva en el historial."],
+      ["Text only. Files and images won’t be resent.","Texte uniquement. Les fichiers et les images ne seront pas renvoyés.","Alleen tekst. Bestanden en beelden worden niet opnieuw verzonden.","Nur Text. Dateien und Bilder werden nicht erneut gesendet.","Solo texto. Los archivos e imágenes no se volverán a enviar."],
       ["Follow-up","Suite","Vervolgvraag","Nachfrage","Seguimiento"],
       ["Shorter","Plus court","Korter","Kürzer","Más corto"],
       ["More detail","Plus de détails","Meer details","Mehr Details","Más detalles"],
@@ -141,11 +159,86 @@
         if(!savedPanel.hidden)renderSaved();
       }catch{chatNote.textContent="Saved reply could not be stored on this device.";}
     }
+    function readyToEdit(){
+      if(sendButton.disabled||window.OrivaneDesk?.tools.busy){chatNote.textContent="Wait for this reply to finish or stop it first.";return false;}
+      if(preparingImage||attachedImage||attachedContext){chatNote.textContent="Send or remove the current attachment before editing an earlier message.";return false;}
+      return true;
+    }
+    function editPrompt(row,retry=false){
+      if(!readyToEdit())return;
+      const all=rows(),index=all.indexOf(row)-(retry?1:0),message=conversation[index];
+      if(index<0||message?.role!=="user"||orivaneMessageSources.get(all[index])!==message.content){
+        chatNote.textContent="This question is no longer available.";return;
+      }
+      const make=(tag,cls,label="")=>{
+        const el=document.createElement(tag);el.className=cls;el.textContent=label;return el;
+      };
+      const dialog=make("dialog","od-dialog od-edit"),view=make("section","od-view");
+      const heading=make("h3","",t(retry?"Try again":"Edit prompt"));
+      heading.id="odEditTitle";dialog.setAttribute("aria-labelledby",heading.id);
+      const note=make("p","od-muted",t("Earlier messages are included. Your original chat stays in history."));
+      const editor=make("textarea","");editor.value=message.content;editor.maxLength=5500;editor.rows=5;
+      editor.setAttribute("aria-label",t("Edit prompt"));editor.autofocus=true;
+      const controls=make("div","od-row"),cancel=button("Cancel",()=>dialog.close());
+      const confirm=button("Send as new chat",async()=>{
+        const value=editor.value.trim();
+        if(!value||value.length>5500||conversation[index]!==message||!readyToEdit())return;
+        if(!saveChat()){note.textContent=chatNote.textContent;return;}
+        const originalId=activeChatId,oldTitle=versionTitle,draft=composer.value;
+        const oldMessages=conversation.slice(),oldNodes=Array.from(chat.childNodes);
+        const revision=++chatRevision;
+        dialog.close();closeSearch();
+        activeChatId=null;versionTitle=t("New version")+" · "+value.slice(0,42);
+        conversation.length=index;
+        // Keep earlier rows, including rendered code and their controls, intact.
+        for(const node of all.slice(index))node.remove();
+        const sending=sendMessage(value);
+        if(draft&&!composer.value){composer.value=draft;composer.dispatchEvent(new Event("input",{bubbles:true}));}
+        const answer=await sending;
+        if(revision!==chatRevision)return;
+        if(answer==null){
+          const error=chat.querySelector(".orivane-send-error");
+          activeChatId=originalId;versionTitle=oldTitle;
+          conversation.splice(0,conversation.length,...oldMessages);
+          chat.replaceChildren(...oldNodes);
+          if(error){orivaneClearSendError();chat.append(error);}
+          welcome.hidden=true;saveMemory();return;
+        }
+        const original=button("Original chat",()=>{
+          if(!sendButton.disabled&&read(HISTORY_KEY).some(x=>x.id===originalId))loadChat(originalId);
+          else chatNote.textContent="Finish this reply or check your chat history.";
+        });
+        if(activeChatId)rows().at(-1)?.querySelector(".message-actions")?.append(original);
+      });
+      const validate=()=>{confirm.disabled=!editor.value.trim()||editor.value.length>5500;};
+      editor.addEventListener("input",validate);validate();
+      editor.addEventListener("keydown",event=>{
+        if(event.key==="Enter"&&!event.isComposing&&(event.ctrlKey||event.metaKey)){event.preventDefault();confirm.click();}
+      });
+      cancel.className="od-btn";confirm.className="od-btn od-primary";
+      controls.append(cancel,confirm);view.append(heading,note,editor);
+      if(message.hadAttachment||all[index].querySelector("img"))view.append(make("p","od-muted",t("Text only. Files and images won’t be resent.")));
+      view.append(controls);dialog.append(view);document.body.append(dialog);
+      dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+      dialog.showModal();editor.focus();editor.setSelectionRange(editor.value.length,editor.value.length);
+    }
+    $("regenerateLast")?.addEventListener("click",()=>{
+      const row=rows().at(-1);
+      if(row?.matches(".assistant-message"))editPrompt(row,true);
+      else chatNote.textContent="There is no last answer to regenerate.";
+    });
     function followUp(row){
       const group=document.createElement("span");group.className="orivane-followup";
       const menu=document.createElement("span");menu.className="orivane-followup-menu";menu.hidden=true;
       const toggle=button("Follow-up",()=>{menu.hidden=!menu.hidden;toggle.setAttribute("aria-expanded",String(!menu.hidden));});
       toggle.setAttribute("aria-expanded","false");
+      const hide=()=>{menu.hidden=true;toggle.setAttribute("aria-expanded","false");};
+      menu.append(button("Continue",()=>{
+        hide();
+        const prompt=({fr:"Continue à partir de la fin de ta réponse sans répéter le début.",nl:"Ga verder vanaf het einde van je antwoord zonder herhaling.",de:"Weiter ab der letzten Stelle, ohne den Anfang zu wiederholen.",es:"Continúa desde el final de tu respuesta sin repetir el principio."})[orivaneLanguage()]||"Continue from the end of your previous answer without repeating it.";
+        const last=rows().at(-1)===row;
+        insertDraft(last?prompt:prompt+"\n\n"+replySource(row).trim().slice(-1780).split("\n").map(line=>"> "+line).join("\n"));
+      }),button("Try again",()=>{hide();editPrompt(row,true);}));
       const actions=[["Shorter","Make this reply shorter while keeping the main points."],["More detail","Expand this reply with useful details."],["Give examples","Give practical examples that explain this reply."],["Review for errors","Review this reply for possible errors or unsupported claims. State uncertainty clearly."]];
       for(const [label,prompt] of actions)menu.append(button(label,()=>{
         const value=replySource(row).trim().slice(0,1800);if(value)insertDraft(prompt+"\n\nReply to review:\n"+value.split("\n").map(line=>"> "+line).join("\n"));
@@ -162,7 +255,7 @@
         if(!isUser&&!replySource(row).trim())continue;
         const group=document.createElement("span");group.className="orivane-local-actions";
         const text=()=>messageText(row);
-        if(isUser){const copyButton=button("Copy",()=>copy(text(),copyButton));group.append(copyButton,button("Reuse prompt",()=>insertDraft(text())));}
+        if(isUser){const copyButton=button("Copy",()=>copy(text(),copyButton));group.append(copyButton,button("Edit",()=>editPrompt(row)),button("Reuse prompt",()=>insertDraft(text())));}
         group.append(button("Quote",()=>{const value=text();if(value)insertDraft(value.slice(0,1200).split("\n").map(line=>"> "+line).join("\n")+"\n");}));
         if(!isUser){const save=button("Save reply",()=>saveReply(row,save));const md=button("Copy Markdown",()=>copy(replySource(row),md));group.append(save,md,followUp(row));}
         host.append(group);

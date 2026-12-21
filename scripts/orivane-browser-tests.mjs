@@ -620,6 +620,71 @@ try{
   assert.match(await panel.getByLabel("File source").inputValue(),/Toggle button/);
   assert.equal(await panel.locator("iframe").count(),0);assert.equal(count(),1);
  }));
+ await check("Browser: instant preview and conversions use zero model requests",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  const input=page.locator("#promptInput"),preview=page.locator(".od-predict");
+  stage="inline_conversion";await input.fill("2 GiB to MiB");
+  await preview.filter({hasText:"2048 MiB"}).waitFor();
+  assert.equal(count(),0);assert.equal(await page.locator("#chatContent .user-message").count(),0);
+  stage="clear_preview";await input.fill("1 GB to kg");await preview.waitFor({state:"hidden"});
+  const result=await send(page,"2 GiB to MiB");
+  stage="byte_units";assert.equal((await body(result)).trim(),"2048 MiB");assert.equal(count(),0);
+  const pct=await send(page,"15% of 240");
+  stage="percentage";assert.equal((await body(pct)).trim(),"36");assert.equal(count(),0);
+  await preview.waitFor({state:"hidden"});
+ }));
+ await check("Browser: edit and retry preserve earlier versions and unsent drafts",()=>withPage(local,(n,p)=>json("Version "+n+" from "+p.messages.length+" messages."),async(page,count)=>{
+  await send(page,"Tell me about Mars.");const row=await send(page,"Describe Venus.");
+  const editor=page.locator("dialog.od-edit"),input=page.locator("#promptInput");
+  const ctl=(parent,name)=>parent.getByRole("button",{name,exact:true});
+  stage="continue_draft";await ctl(row,"Follow-up").click();await ctl(row,"Continue").click();
+  assert.match(await input.inputValue(),/^Continue from the end/);assert.equal(count(),2);
+  await input.fill("My unsent draft");
+  stage="cancel_editor";const user=page.locator("#chatContent .user-message").first();
+  await ctl(user,"Edit").click();assert.equal(await editor.locator("textarea").inputValue(),"Tell me about Mars.");
+  await ctl(editor,"Cancel").click();assert.equal(count(),2);
+  stage="fork_first";await ctl(user,"Edit").click();await editor.locator("textarea").fill("Tell me about Jupiter.");
+  await ctl(editor,"Send as new chat").click();
+  await row.getByText("Version 3 from 1 messages.",{exact:true}).first().waitFor();
+  stage="retained_draft";assert.equal(await input.inputValue(),"My unsent draft");
+  assert.equal(await page.locator("#chatContent .user-message").count(),1);
+  assert.equal(await page.locator("#chatHistory .history-item").count(),2);
+  stage="open_original";await ctl(row,"Original chat").click();
+  assert.match(await body(row),/Version 2 from 3 messages/);
+  stage="retry_last";await ctl(row,"Follow-up").click();await ctl(row,"Try again").click();
+  assert.equal(await editor.locator("textarea").inputValue(),"Describe Venus.");
+  await ctl(editor,"Send as new chat").click();
+  await row.getByText("Version 4 from 3 messages.",{exact:true}).first().waitFor();
+  stage="separate_histories";assert.equal(await page.locator("#chatHistory .history-item").count(),3);
+  assert.equal(count(),4);
+ }));
+ await check("Browser: interrupted edit restores the original and keeps failed text available",()=>withPage(local,n=>n===1?json("Saved response."):{status:429,contentType:"application/json",body:JSON.stringify({error:"Please retry later.",code:"model_rate_limited"})},async(page,count)=>{
+  const row=await send(page,"What makes the sky blue?");
+  stage="mobile_editor";await page.setViewportSize({width:390,height:790});
+  await page.locator("#chatContent .user-message").getByRole("button",{name:"Edit",exact:true}).click();
+  const dialog=page.locator("dialog.od-edit");
+  assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth));
+  await dialog.locator("textarea").fill("What makes sunsets red?");
+  stage="provider_refuses";await dialog.getByRole("button",{name:"Send as new chat"}).click();
+  await page.locator(".orivane-send-error").waitFor();
+  stage="restore_original";assert.match(await body(row),/Saved response/);
+  assert.equal(await page.locator("#promptInput").inputValue(),"What makes sunsets red?");
+  assert.equal(await page.locator("#chatHistory .history-item").count(),1);assert.equal(count(),2);
+ }));
+ await check("Browser: Fast reply length applies only when appropriate",async()=>{
+  const texts=[];
+  await withPage(local,(n,p)=>{texts.push(p.messages.at(-1).content);return json("Sample text.");},async(page,count)=>{
+   stage="open_speed";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+   const panel=page.locator("#odPanel");
+   await panel.getByRole("button",{name:/^Chat speed/i}).click();
+   stage="select_brief";await panel.getByLabel("Fast reply length").selectOption("brief");
+   await panel.getByRole("button",{name:"Save settings",exact:true}).click();
+   await panel.getByRole("button",{name:"Close workspace"}).click();
+   await send(page,"Why are clouds white?");
+   stage="brief_sent";assert.match(texts[0],/Lead with the answer/);
+   await send(page,"Give a detailed answer about rain.");
+   stage="explicit_request_wins";assert.doesNotMatch(texts[1],/Lead with the answer/);assert.equal(count(),2);
+  });
+ });
  if(process.env.ORIVANE_LIVE_TEST==="true"){
   await check("Live: deployed ORIVANE receives a typed prompt and renders its reply",()=>withPage(LIVE,null,async page=>{
    const row=await send(page,"For a harmless formatting check, reply with the word Bold in bold, Italic in italics, and a clickable link to https://example.com/. Keep it short.");

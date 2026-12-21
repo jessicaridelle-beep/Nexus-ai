@@ -116,9 +116,13 @@
       }
     }
     if(recent[start]?.role==="assistant")start++;
+    // A continuation needs the stopping point more than the start of a long response.
+    const continuing=/^(?:continue|go on|keep going|carry on|la suite|poursuis|ga verder|verder|weiter|contin[uú]a)\b/i.test(turn.query);
     return recent.slice(start).map((m,i,items)=>({
       role:m.role,
-      content:i===items.length-1?m.content:m.content.slice(0,2000)
+      content:i===items.length-1?m.content:
+        continuing&&i===items.length-2&&m.role==="assistant"&&m.content.length>2000?
+          m.content.slice(0,210)+"\n[…]\n"+m.content.slice(-1780):m.content.slice(0,2000)
     }));
   }
   root.OrivaneChat=Object.freeze({interpret,relevantFacts,recentMessages});

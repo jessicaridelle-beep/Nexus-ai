@@ -76,6 +76,7 @@ function orivaneStreamPreview(container,text){
   orivanePreviewProse(container,text);
 }
 function orivanePreviewProse(container,text){
+  if(globalThis.OrivaneBoost?.prose(container,text,orivaneInline))return;
   if(/^\s*\x60\x60\x60(?:orivane-ui|file:)/im.test(text)){container.textContent=text;return;}
   const fragment=document.createDocumentFragment();let fenced=false;
   const lines=String(text).split("\n");
@@ -499,7 +500,7 @@ async function sendMessage(value){
  const originalPrompt=value;
  if(!value)value=imageAttachment.gifFrames?"Describe this GIF.":"Describe this image.";
  if(value.length>5500){chatNote.textContent="Messages are limited to 5,500 characters. Attach long text as a file instead.";return null;}welcome.hidden=true;
- const userRow=addMessage("user",value,false,imageAttachment),pending={role:"user",content:value};
+ const userRow=addMessage("user",value,false,imageAttachment),pending={role:"user",content:value,...(imageAttachment||attachmentPayload?{hadAttachment:true}:{})};
  input.value="";input.style.height="auto";conversation.push(pending);saveMemory();sendButton.disabled=true;sendButton.textContent="…";chatNote.textContent=orivaneT("Orivane is thinking…");
  let run,finalRow,failed=false,retryImage=false;
  try{
@@ -555,11 +556,14 @@ async function sendMessage(value){
  }
  const validOutgoing=OrivaneChat.recentMessages(conversation,turn);
  const perfPrefs=speed?.preferences()||{};
+ const lengthNote=responseMode==="fast"&&!withAttachment&&!run?.wasArmed&&!run?.pendingAgent&&!studyEnabled&&!researchEnabled&&!modeling?.guide
+  ?window.OrivaneBoost?.style(value,turn,perfPrefs):"";
  const intelligence=window.OrivaneIntelligence;
  if(intelligence&&!withAttachment&&!run?.wasArmed&&responseMode==="fast"&&perfPrefs.compression!==false){
   const link=window.navigator?.connection;
   const compact=perfPrefs.network!==false&&(link?.saveData||/2g/.test(link?.effectiveType));
-  const short=intelligence.compress(validOutgoing,turn,compact?3800:8500);
+  const brief=lengthNote&&perfPrefs.replyLength==="brief"&&!/\b(?:earlier|above|before|previous|remember|conversation|previously|first|original|avant|précédent|eerder)\b/i.test(value);
+  const short=intelligence.compress(validOutgoing,turn,brief?3400:compact?3800:8500);
   if(short.length<validOutgoing.length){validOutgoing.splice(0,validOutgoing.length,...short);run?.step("Condensed older context");}
  }
  const latest=validOutgoing.at(-1);
@@ -593,6 +597,7 @@ async function sendMessage(value){
    annotate("Current workspace capability",OrivaneAgent.studioCapability);
   }
   const prefs=readPrefs(),personal=[];
+  if(lengthNote&&effectiveMode==="fast"&&!adminConfig.research&&(!adminConfig.model||["auto","fast"].includes(adminConfig.model)))personal.push(lengthNote);
   if(prefs.useName&&prefs.name)personal.push("The user's preferred name is "+prefs.name+".");
   if(prefs.instructions)personal.push("Custom instructions: "+prefs.instructions);
   if(prefs.style&&prefs.style!=="balanced")personal.push("Preferred response style: "+prefs.style+".");

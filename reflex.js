@@ -3,7 +3,7 @@
 "use strict";
 const cache=new Map(),history=[],pending=[];
 let hits=0,running=0;
-function arithmetic(raw){
+function arithmetic(raw,preview=false){
  if(raw.length>145)return null;
  const s=raw.trim().toLowerCase().replace(/^(?:what(?:'s| is)|calculate|combien (?:font|fait)|calcule|hoeveel is|bereken)\s+/,"")
   .replace(/[?.!]?\s*(?:answer with (?:the )?number only|just the number)\.?$/,"").replace(/[?=]$/,"").trim()
@@ -13,7 +13,7 @@ function arithmetic(raw){
  const tokens=s.match(/\d+(?:\.\d+)?|[-+*/()]/g);
  if(!tokens||tokens.join("")!==s.replaceAll(" ","")||tokens.length>50||/\d\s+\d/.test(s))return null;
  const key=tokens.join("");
- if(cache.has(key)){hits++;return {answer:cache.get(key),cached:true};}
+ if(cache.has(key)){if(!preview)hits++;return {answer:cache.get(key),cached:true};}
  let i=0,ops=0;
  function unit(){
   const t=tokens[i++];
@@ -35,6 +35,7 @@ function arithmetic(raw){
  try{
   const v=sum();if(!ops||i!==tokens.length||!Number.isFinite(v))return null;
   const answer=String(+v.toPrecision(14));
+  if(preview)return {answer,cached:false};
   if(cache.size>=64)cache.delete(cache.keys().next().value);
   cache.set(key,answer);return {answer,cached:false};
  }catch{return null;}
@@ -49,6 +50,8 @@ function route(text){
  return "";
 }
 function quick(text,lang,first){
+ const instant=root.OrivaneBoost?.calculate(text,lang);
+ if(instant)return instant;
  const math=arithmetic(text);
  if(math)return {...math,kind:math.cached?"Reused local calculation":"Calculated on device"};
  if(!first)return;
