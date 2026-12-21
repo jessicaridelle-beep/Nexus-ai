@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-21T12:52:06.611Z",
-  "commit": "f7426fc430ee3304a37bfc480b968e08c4024f1c",
+  "generatedAt": "2026-12-21T12:56:07.267Z",
+  "commit": "fdf347cad88109253a56b80198620f7d326480e4",
   "codeChecks": {
     "passed": 87,
     "failed": 0,
@@ -359,8 +359,8 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 37,
-    "failed": 3,
+    "passed": 39,
+    "failed": 1,
     "skipped": 1,
     "checks": [
       {
@@ -477,7 +477,9 @@
       },
       {
         "name": "Browser: build from a brief, inspect files, then explicitly preview",
-        "status": "pass"
+        "status": "fail",
+        "code": "timeout",
+        "stage": "generated_interaction"
       },
       {
         "name": "Browser: preview chat files and open the original source tree in Forge",
@@ -509,21 +511,15 @@
       },
       {
         "name": "Browser: compare saved answers, mix two chats in reverse order and keep the original",
-        "status": "fail",
-        "code": "browser_error",
-        "stage": "saved_comparison"
+        "status": "pass"
       },
       {
         "name": "Browser: collection, masked transcript and flashcard review use existing replies",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "transcript_mask"
+        "status": "pass"
       },
       {
         "name": "Browser: selecting a passage, parking drafts, swapping text and appending a quote",
-        "status": "fail",
-        "code": "timeout",
-        "stage": "select_passage"
+        "status": "pass"
       },
       {
         "name": "Browser: chat tools fit narrow phones, tablets and desktop",
