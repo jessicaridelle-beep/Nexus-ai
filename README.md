@@ -124,3 +124,7 @@ In **Forge Projects**, rescan to find undeclared packages, malformed dependency 
 For developer replies, **Overdrive V2** uses sequential review roles. With at least three requests it reserves one within the selected limit for **Phoenix** recovery. Phoenix checks the file list, closed blocks, JSON and supported dependencies before accepting a whole replacement. A failed stream can leave a temporary, inert text download in the chat error. A failed repair of a cut-off block keeps the original incomplete draft. Check recovered files before previewing. No tests are inferred from reviewer text.
 
 Run the checks from the project root with `node --test scripts/*.test.mjs voice/tests/*.test.mjs` and `python scripts/blender_bridge_test.py`. With Playwright and Chromium installed, run `node scripts/modeling-browser-test.cjs` and `node scripts/orivane-browser-tests.mjs` for local browser checks. The model and service responses in those local tests are fixtures.
+
+### Single-file 3D Studio
+
+Use `node scripts/build-blender-preview.mjs` to make **ORIVANE-Studio.html**. Open the generated file in a WebGL 2 browser, then choose **File → Quick commands** to preview local edits or **Export → Blender** to get the scene and PC helper. This offline edition works without a chat service. It supports preset commands, and the paired rendering form stays in the full workspace. Run `node scripts/blender-preview-test.cjs` to check the offline build. The builder checks specific integration points in the bundled editor and will need updating if the editor build renames them.
