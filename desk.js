@@ -181,7 +181,7 @@ tools.register("overdrive","Overdrive",v=>{
  const count=el("input");count.type="range";count.min="2";count.max="16";count.value=p.count;
  const minutes=select([2,10,30,60].map(n=>[n,n+" minutes"]),p.minutes),adaptive=check("Automatically use Thinking for longer or technical prompts in Fast mode",p.adaptive);
  const summary=el("p","od-summary"),label=field("Model requests",count);
- const update=()=>{label.firstChild.textContent=count.value+" model requests";summary.textContent=(+count.value-1)+" review passes and one final answer. Up to "+minutes.value+" minutes. Uses your selected backend and can consume its quota.";};
+ const update=()=>{label.firstChild.textContent=count.value+" model requests";summary.textContent=(+count.value-1)+" review passes and one final answer. "+(+count.value>=3?"For code, Overdrive V2 reserves one review slot for a single recovery if needed. ":"")+"Up to "+minutes.value+" minutes. Uses your selected backend and can consume its quota.";};
  effort.onchange=()=>{count.value={High:3,Extreme:6,Maximum:10}[effort.value];update();};count.oninput=minutes.onchange=update;update();
  function save(arm){if(active)return notice("Finish the current response first.");
   if(tools.saveSettings({...p,effort:effort.value,count:+count.value,minutes:+minutes.value,adaptive:adaptive.firstChild.checked})){

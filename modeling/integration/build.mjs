@@ -21,7 +21,7 @@ try{
     if(!text.includes(original))throw Error('3D editor integration anchor has changed: '+original);
     return text.replace(original,()=>replacement);
   }
-  let integrated="import {runScenePlan,summarizeScene,startSceneBridge} from './scene-executor.js';\n"+app;
+  let integrated="import {evaluated as exportMesh,sampleKeys as snapshotPose} from './model.js';\nimport {runScenePlan,summarizeScene,startSceneBridge} from './scene-executor.js';\n"+app;
   integrated=patch(integrated,'let stage;', "let stage;\nconst bridgeSession=identity();let sceneRevision=0;");
   integrated=patch(integrated,'  dirty=true;scheduleSave();return true;', '  sceneRevision++;dirty=true;scheduleSave();return true;');
   integrated=patch(integrated,'  dirty=true;scheduleSave();sync();', '  sceneRevision++;dirty=true;scheduleSave();sync();');
@@ -40,6 +40,12 @@ if(stage){
   if(project.shot)stage.setCamera(project.shot);else if(project.title!=='Orbital Study')stage.frame();
   startSceneBridge({
     state:()=>summarizeScene(project,selected,bridgeSession+'-'+sceneRevision+'-'+(selected??'')),
+    snapshot:()=>{
+      if(sim)throw Error('Exit Play before exporting.');
+      return {title:project.title,revision:bridgeSession+'-'+sceneRevision,objects:project.objects.filter(o=>o.visible).map(o=>({
+        name:o.name,smooth:o.smooth,mesh:exportMesh(o),material:o.material,...(snapshotPose(o.keys,0)??{position:o.position,rotation:o.rotation,scale:o.scale})
+      }))};
+    },
     apply:steps=>{
       if(sim)throw Error('Exit Play before applying chat edits.');
       const next=runScenePlan(project,selected,steps);

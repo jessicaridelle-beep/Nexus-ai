@@ -1,12 +1,14 @@
-const VERSION = "orivane-shell-v92";
+const VERSION = "orivane-shell-v93";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./", BASE).href,
   new URL("./index.html", BASE).href,
-  new URL("./modeling/index.html?v=1", BASE).href,
+  new URL("./modeling/index.html?v=2", BASE).href,
   new URL("./modeling/protocol.js?v=1", BASE).href,
-  new URL("./modeling/host.js?v=1", BASE).href,
-  new URL("./modeling/host.css?v=1", BASE).href,
+  new URL("./modeling/host.js?v=2", BASE).href,
+  new URL("./modeling/host.css?v=2", BASE).href,
+  new URL("./modeling/blender-panel.js?v=1", BASE).href,
+  new URL("./modeling/blender_bridge.py", BASE).href,
   new URL("./developer.html", BASE).href,
   new URL("./guardian.js?v=1", BASE).href,
   new URL("./chat-tools.js?v=1", BASE).href,
@@ -15,9 +17,9 @@ const SHELL = [
   new URL("./chat-boost.js?v=2", BASE).href,
   new URL("./reflex.js?v=2", BASE).href,
   new URL("./connect.js?v=1", BASE).href,
-  new URL("./project-kit.js?v=2", BASE).href,
+  new URL("./project-kit.js?v=3", BASE).href,
   new URL("./intelligence.js?v=2", BASE).href,
-  new URL("./forge-projects.js?v=3", BASE).href,
+  new URL("./forge-projects.js?v=4", BASE).href,
   new URL("./connect-ui.js?v=4", BASE).href,
   new URL("./observatory.js?v=3", BASE).href,
   new URL("./experiments.js?v=1", BASE).href,
@@ -28,8 +30,8 @@ const SHELL = [
   new URL("./compact-ui.js?v=2", BASE).href,
   new URL("./lab.html", BASE).href,
   new URL("./desk.css?v=7", BASE).href,
-  new URL("./runtime.js?v=3", BASE).href,
-  new URL("./desk.js?v=5", BASE).href,
+  new URL("./runtime.js?v=4", BASE).href,
+  new URL("./desk.js?v=6", BASE).href,
   new URL("./workspaces.js?v=3", BASE).href,
   new URL("./frames.js?v=1", BASE).href,
   new URL("./vision.js?v=1", BASE).href,
@@ -43,7 +45,7 @@ const SHELL = [
   new URL("./canvas.js?v=3", BASE).href,
   new URL("./motion.js?v=2", BASE).href,
   new URL("./reply-ui.js?v=2", BASE).href,
-  new URL("./script.js?v=102", BASE).href,
+  new URL("./script.js?v=103", BASE).href,
   new URL("./owner-panel.js?v=39", BASE).href,
   new URL("./feature-suite.js?v=5", BASE).href,
   new URL("./owner-panel.css?v=3", BASE).href,
@@ -81,7 +83,7 @@ self.addEventListener("fetch", event => {
     event.respondWith(fetch(request,{cache:"no-cache"}).then(response => {
       if (response.ok) caches.open(VERSION).then(cache => cache.put(request, response.clone()));
       return response;
-    }).catch(async () => (await caches.match(request)) || (/\/voice\/(?:index\.html)?$/.test(url.pathname) ? await caches.match(new URL("./voice/index.html", BASE).href) : url.pathname.endsWith("/modeling/index.html") ? await caches.match(new URL("./modeling/index.html?v=1", BASE).href) : url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
+    }).catch(async () => (await caches.match(request)) || (/\/voice\/(?:index\.html)?$/.test(url.pathname) ? await caches.match(new URL("./voice/index.html", BASE).href) : url.pathname.endsWith("/modeling/index.html") ? await caches.match(new URL("./modeling/index.html?v=2", BASE).href) : url.pathname.endsWith("/developer.html") ? await caches.match(new URL("./developer.html", BASE).href) : await caches.match(new URL("./index.html", BASE).href)) || Response.error()));
     return;
   }
   if (SHELL.includes(request.url) || /\.(?:css|js|svg|json)$/.test(url.pathname)) {

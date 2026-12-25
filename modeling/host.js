@@ -35,11 +35,19 @@
     const consent=el('label',null,'orivane-3d-consent');
     share=el('input');share.type='checkbox';share.id='orivane3dShareContext';
     consent.append(share,document.createTextNode('Share scene summary with the AI model'));
-    const controls=el('div',null,'orivane-3d-controls');controls.append(consent,close);
+    const controls=el('div',null,'orivane-3d-controls');const blender=button('Blender',async()=>{
+      blender.disabled=true;
+      try{
+        const {openBlender}=await import('./blender-panel.js?v=1');
+        await openBlender(dialog,call);
+      }catch(error){help.textContent=error.message;}
+      finally{blender.disabled=false;}
+    });
+    controls.append(consent,blender,close);
     header.append(title,controls);
     const help=el('p','In chat, start a scene request with 3D:. Object names and transforms are shared only if you check the box above.','orivane-3d-help');
     frame=el('iframe');frame.title='ORIVANE 3D modeling editor';
-    const url=new URL('./modeling/index.html?v=1',document.baseURI);
+    const url=new URL('./modeling/index.html?v=2',document.baseURI);
     url.hash=new URLSearchParams({orivaneBridge:token}).toString();
     frame.src=url.href;
     dialog.append(header,help,frame);

@@ -94,3 +94,33 @@ Open **KIO Voice** from the dashboard or visit [the public voice studio](https:/
 The standalone native KIO project remains private and separate. The public browser edition includes original procedural effects, recording, 28 English neural voices using the Apache-2.0 Kokoro ONNX model (about 100 MB first launch plus runtime), and a device voice playback mode. Neural model files come from Hugging Face and the pinned JS runtime from jsDelivr; text/audio inference is local. The WAV library is session-only. Browser support and first-use download times vary. The optional ORIVANE Live preference is saved on this device.
 
 Use the [browser SDK](https://jessicaridelle-beep.github.io/Nexus-ai/voice/api.html) for local text-to-speech and sound synthesis in other applications. It is not a cloud API, nor a live neural voice changer. Native Android/Windows models and RVC conversion remain separate. Run `node --test voice/tests/*.test.mjs` for audio and protocol regression checks.
+
+## Blender, Forge and code recovery
+
+### Try the 3D Studio bridge
+
+Install Blender 4.3+ and Python 3.10+ on the same computer. Extract the project first. On Windows open **Start-ORIVANE.cmd** or run the following command from the repository root.
+
+```sh
+python modeling/blender_bridge.py --studio
+```
+
+Keep the terminal open. If the browser does not open automatically, visit [local 3D Studio](http://127.0.0.1:8812/?studio=3d). Select **Blender**, enter the pairing code printed in that terminal and select **Render on PC**. Stop both local services with Ctrl+C. Pass `--blender` with the executable path if discovery fails. The paired process listens on loopback port 8769 and accepts scene data from this local site. Running the helper without `--studio` instead pairs it with the hosted ORIVANE origin.
+
+**Tablet or offline handoff.** Choose **Save scene JSON**, move the file to the PC and run the following from the repository root. The output directory must be new.
+
+```sh
+python modeling/blender_bridge.py scene.json --out MyModel
+```
+
+The converter snapshots visible geometry at frame zero, with evaluated mesh edits, transforms, vertex UVs, supported material settings and embedded PNG textures. It converts Y-up to Z-up. The GLB contains the meshes. The Blender file adds a fitted camera and three lights. The preview uses a CPU render. The helper also writes review.json with counts and warnings. Check transparent materials and texture tint visually. Animation tracks, the editor’s lighting and the original camera are outside this export. The helper runs a fixed bundled script. It accepts up to 100 objects, 120,000 vertices, 200,000 triangles and 10 MB of JSON.
+
+**Review image in chat** attaches the PNG to an unsent draft. Sending it to a vision-capable model is optional. Request corrections in chat with a separate command such as `3D: Move Core to 0, 3, 0`, approve the edits and render again. Model access depends on the chosen backend. No model is needed to edit, render or export a scene.
+
+### Verify a generated web project
+
+In **Forge Projects**, rescan to find undeclared packages, malformed dependency entries, missing references and incompatible preview sources. **Test phone layout** starts a sandboxed 390 × 740 preview. Look under **Visual debugger** for overflow, missing viewport, controls below 40 pixels and pointer feedback. Tap a control and check its effect. This is a smoke test. A canvas game may need its own control tests. **Add viewport** suggests a single local change for an index.html with a head and no viewport. It asks before applying and stops the preview.
+
+For developer replies, **Overdrive V2** uses sequential review roles. With at least three requests it reserves one within the selected limit for **Phoenix** recovery. Phoenix checks the file list, closed blocks, JSON and supported dependencies before accepting a whole replacement. A failed stream can leave a temporary, inert text download in the chat error. A failed repair of a cut-off block keeps the original incomplete draft. Check recovered files before previewing. No tests are inferred from reviewer text.
+
+Run the checks from the project root with `node --test scripts/*.test.mjs voice/tests/*.test.mjs` and `python scripts/blender_bridge_test.py`. With Playwright and Chromium installed, run `node scripts/modeling-browser-test.cjs` and `node scripts/orivane-browser-tests.mjs` for local browser checks. The model and service responses in those local tests are fixtures.

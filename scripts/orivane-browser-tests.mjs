@@ -15,10 +15,10 @@ const card=(type,question,options)=>"[ORIVANE_CARD]"+JSON.stringify({type,questi
 const sse=(reply)=>({status:200,contentType:"text/event-stream",body:[{orivaneEvent:"answer-started"},{response:reply.slice(0,5)},{response:reply.slice(5)},{orivaneEvent:"done"}].map(x=>"data: "+JSON.stringify(x)+"\n\n").join("")});
 const json=reply=>({status:200,contentType:"application/json",body:JSON.stringify({reply})});
 const submitSelector="#chatForm button[type=submit]";
-async function withPage(url,fixture,fn){
+async function withPage(url,fixture,fn,hasTouch=false){
  // Local fixtures run over HTTP, where install.js skips registration. Playwright's
  // block shim reads navigator.serviceWorker even inside Forge's opaque iframe.
- const context=await browser.newContext({locale:"en-US",serviceWorkers:fixture?"allow":"block"});
+ const context=await browser.newContext({locale:"en-US",hasTouch,serviceWorkers:fixture?"allow":"block"});
  try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];
@@ -680,6 +680,66 @@ try{
   assert.equal(await page.evaluate(()=>conversation.length),0);
  }));
  const webFixture=["\x60\x60\x60file:index.html",'<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><button id="ready">Toggle button</button><script src="main.js"><\/script></body></html>',"\x60\x60\x60","\x60\x60\x60file:main.js",'document.querySelector("#ready").onclick=e=>e.target.textContent="Changed";',"\x60\x60\x60"].join("\n");
+ await check("Browser: phone preview measures its frame and accepts a touch after a one-pass fix",()=>withPage(local,()=>json("Unexpected model request"),async(page,count)=>{
+  const panel=page.locator("#odPanel");
+  await page.setViewportSize({width:430,height:880});
+  await page.evaluate(()=>{
+   const files=new Map([["index.html",'<html><head></head><body><button style="height:26px" id="try">Try it</button><script src="main.js?v=4"></script></body></html>'],
+    ["main.js",'document.getElementById("try").onclick=e=>e.target.textContent="Tapped"']]);
+   window.OrivaneDesk.open("builder",{files,name:"Phone check"});
+  });
+  const phone=panel.getByRole("button",{name:"Test phone layout"});
+  const output=panel.locator(".od-console");
+  stage="phone_preview";await phone.click();
+  await output.getByText(/Missing viewport/).waitFor();
+  assert.match(await output.innerText(),/390 × 740 px.*1 under 40 px/);
+  assert.equal(await panel.locator("iframe").getAttribute("sandbox"),"allow-scripts");
+  page.once("dialog",d=>d.accept());
+  stage="viewport_fix";await panel.getByRole("button",{name:"Add viewport"}).click();
+  await panel.locator("iframe").waitFor({state:"detached"});
+  assert.match(await panel.getByLabel("File source").inputValue(),/width=device-width/);
+  await phone.click();
+  await output.getByText(/390 × 740 px/).waitFor();
+  assert.doesNotMatch(await output.innerText(),/Missing viewport/);
+  stage="tap_control";
+  const preview=panel.frameLocator('iframe[title="Phone preview"]');
+  await preview.getByRole("button",{name:"Try it"}).tap();
+  await preview.getByRole("button",{name:"Tapped"}).waitFor();
+  await output.getByText(/touch reached BUTTON/).waitFor();
+  await panel.getByRole("button",{name:"Stop preview"}).click();
+  assert.equal(await panel.locator("iframe").count(),0);assert.equal(count(),0);
+ },true));
+ await check("Browser: Overdrive V2 reserves one Phoenix repair and keeps both project files",()=>withPage(local,(n,b)=>{
+  if(n===1&&b.reviewOnly)return json("Use a small page.");
+  if(n===2&&b.developerMode)return json(webFixture.slice(0,-12));
+  if(n===3&&!b.stream)return json(webFixture);
+  return json("Unexpected response.");
+ },async(page,count)=>{
+  stage="arm_code";await page.getByRole("button",{name:"Overdrive",exact:true}).click();
+  await page.getByRole("button",{name:"Arm next text reply"}).click();
+  const reply=await send(page,"Write JavaScript code for a web app with index.html and main.js.");
+  stage="checked_replacement";assert.equal(count(),3);
+  assert.match(await body(reply),/2 complete files/);
+  assert.equal(await reply.locator("iframe[src],iframe[srcdoc],iframe:visible").count(),0);
+  assert.match(await reply.locator(".od-time").textContent(),/All file blocks recovered/);
+ }));
+ await check("Browser: interrupted developer stream stays inert if the retry drops a file",()=>withPage(local,n=>{
+  if(n>1)return json("Here is something else.");
+  const draft=sse(webFixture.slice(0,-12));
+  draft.body=draft.body.split('data: {"orivaneEvent":"done"}')[0];
+  return draft;
+ },async(page,count)=>{
+  stage="partial_stream";
+  await page.locator("#promptInput").fill("Write JavaScript code for a web app with index.html and main.js.");
+  await page.locator(submitSelector).click();
+  const notice=page.locator(".orivane-send-error");
+  await notice.getByText(/View unfinished code/).click();
+  assert.match(await notice.locator("pre").innerText(),/file:main.js/);
+  assert.equal(await notice.locator("iframe,script").count(),0);
+  assert.equal(count(),2);
+  await notice.getByRole("button",{name:"Dismiss"}).click();
+  assert.equal(await notice.count(),0);
+ }));
  await check("Browser: build from a brief, inspect files, then explicitly preview",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
   stage="new_project";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
   const panel=page.locator("#odPanel");

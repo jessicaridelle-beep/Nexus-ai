@@ -13,7 +13,7 @@ function safe(action){
  return async()=>{try{notice("");await action();}catch(e){notice(e.message||"Unable to complete that action.");}};
 }
 const btn=(name,action,icon="",primary=false)=>u.button(name,safe(action),icon,primary?"od-btn od-primary":"od-btn");
-function probe(){
+function probe(phone){
  const send=(kind,message)=>parent.postMessage({forge:1,kind,message:String(message).slice(0,400)},"*");
  window.addEventListener("error",event=>send("Error",event.message+" · line "+event.lineno));
  window.addEventListener("unhandledrejection",event=>send("Promise",event.reason));
@@ -30,6 +30,19 @@ function probe(){
   }
   const count=document.querySelectorAll("button,input,select,textarea,a[href]").length;
   send("Ready",count+" interactive element"+(count===1?"":"s"));
+  if(phone)requestAnimationFrame(()=>{
+   const visible=[...document.querySelectorAll("button:not([disabled]),a[href],input:not([disabled]),select,textarea,[role=button]")]
+    .filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility!=="hidden");
+   const small=visible.filter(n=>{const r=n.getBoundingClientRect();return r.width<40||r.height<40;});
+   const extra=Math.max(0,document.documentElement.scrollWidth-innerWidth);
+   send("Phone",innerWidth+" × "+innerHeight+" px · "+visible.length+" visible controls · "+small.length+" under 40 px · "+extra+" px overflow");
+   if(!document.querySelector('meta[name="viewport" i]'))send("Layout","Missing viewport. Use Add viewport to patch index.html.");
+   if(extra)send("Layout","Content extends beyond the right edge.");
+   for(const n of small.slice(0,6))send("Small target",n.getAttribute("aria-label")||n.id||n.innerText.slice(0,80)||n.tagName);
+   if(!visible.length&&document.querySelector("canvas"))send("Controls","Canvas only. Try a real touch gesture to verify controls.");
+   let sent=0;
+   addEventListener("pointerdown",e=>{if(e.isTrusted&&sent++<6)send("Input",e.pointerType+" reached "+e.target.tagName);},true);
+  });
  });
 }
 function importFiles(files,name="Imported project"){
@@ -96,13 +109,21 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
   errors.append(el("p",data.kind==="Ready"?"od-pass":"",data.kind.slice(0,28)+" · "+data.message.slice(0,400)));
  }
  addEventListener("message",message);
- function run(){
+ function run(phone=false){
   stop();errors.replaceChildren();
-  const doc=orivaneProjectDocument(P.validate(state.files));
-  const html=doc.replace(/<meta[^>]*Content-Security-Policy[^>]*>/i,m=>m+'<script>('+probe.toString()+')();<\/script>');
+  const check=P.scan(state.files);
+  for(const item of check.problems)errors.append(el("p","",item));
+  if(check.missing.length)errors.append(el("p","","Check packages · "+check.missing.join(", ").slice(0,300)));
+  const doc=orivaneProjectDocument(state.files);
+  const html=doc.replace(/<meta[^>]*Content-Security-Policy[^>]*>/i,m=>m+'<script>('+probe.toString()+')('+(phone?'true':'false')+');<\/script>');
   frame=el("iframe","od-preview");
   frame.setAttribute("sandbox","allow-scripts");frame.title="Project preview";frame.referrerPolicy="no-referrer";
-  url=URL.createObjectURL(new Blob([html],{type:"text/html"}));
+  url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));
+  preview.style.overflow=phone?"auto":"";
+  if(phone){
+   frame.style.cssText="width:390px;height:740px;max-width:none;border:0;margin-inline:auto";
+   frame.title="Phone preview";
+  }
   frame.src=url;preview.replaceChildren(frame);
   if(!watch.firstChild.checked)frame.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"});
  }
@@ -243,7 +264,12 @@ u.register("builder","Forge · Projects",(v,tools,payload)=>{
   group(create,stopBuild,btn("Draft coding request",ai,"spark"),btn("Team review",()=>u.open("council",P.briefing(state.files,file(),goal.value,state.platform)),"agent"),
    projectInput,btn("Open project",()=>projectInput.click()),btn("Import files",()=>fileInput.click()),btn("Folder",()=>folderInput.click()),btn("GitHub",()=>u.open("github")),fileInput,folderInput),proposal,
   group(field("Editing",files),btn("Snapshot",save,"check"),btn("Export project",exportProject),btn("Download file",()=>download(file().split("/").pop(),editor.value,"text/plain"))),
-  group(btn("Run preview",run,"forward",true),btn("Stop preview",()=>{watch.firstChild.checked=false;stop();}),watch),
+  group(btn("Run preview",run,"forward",true),btn("Test phone layout",()=>run(true)),btn("Add viewport",()=>{
+    const next=P.phonePatch(state.files);
+    if(!next)return notice("Use an index.html with a head and no existing viewport.");
+    if(!confirm('Add <meta name="viewport" content="width=device-width,initial-scale=1"> to the index.html draft?'))return;
+    stop();watch.firstChild.checked=false;change(next,"index.html");notice("Added the mobile viewport. Run the phone test to check it.");
+   }),btn("Stop preview",()=>{watch.firstChild.checked=false;stop();}),watch),
   split,heading("Visual debugger"),errors,
   group(newName,btn("Add file",()=>{const name=newName.value.trim();if(state.files.has(name))throw Error("This file exists.");change(new Map(state.files).set(name,""),name);newName.value="";}),
    btn("Remove file",()=>{if(state.files.size===1||!confirm("Remove "+file()+" from the draft?"))return;const next=new Map(state.files);next.delete(file());change(next,next.keys().next().value);})),

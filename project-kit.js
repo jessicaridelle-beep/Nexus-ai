@@ -28,8 +28,42 @@ function scan(files){
   extensions[ext]=(extensions[ext]||0)+1;
   lines+=text.split("\n").length;
   if(name==="package.json"){
-   try{const parsed=JSON.parse(text);manifest={...parsed.dependencies,...parsed.devDependencies};}
+   try{
+    const parsed=JSON.parse(text);
+    if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();
+    for(const section of ["dependencies","devDependencies","peerDependencies","optionalDependencies"]){
+     if(!Object.hasOwn(parsed,section))continue;
+     const entries=parsed[section];
+     if(!entries||typeof entries!=="object"||Array.isArray(entries)){problems.push("package.json · "+section+" must be an object.");continue;}
+     for(const [id,version] of Object.entries(entries)){
+      if(!/^(?:@[\w.-]+\/)?[\w.-]+$/.test(id)||typeof version!=="string"||!version.trim()){
+       problems.push("Check dependency "+id.slice(0,80)+" in "+section+".");continue;
+      }
+      Object.defineProperty(manifest,id,{value:version,configurable:true,enumerable:true});
+     }
+    }
+   }
    catch{problems.push("Fix package.json syntax before editing dependencies.");}
+  }
+  if(/^html?$/.test(ext)){
+   // Static feedback only. The preview also resolves the actual parsed DOM.
+   const content=text.replace(/<!--[\s\S]*?-->/g,"");
+   for(const [tag,kind] of content.matchAll(/<(script|link)\b[^>]{1,1024}>/gi)){
+    const attr=key=>{
+     const match=tag.match(new RegExp("\\s"+key+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))","i"));
+     return match?.[1]??match?.[2]??match?.[3];
+    };
+    const script=kind.toLowerCase()==="script";
+    if(!script&&!String(attr("rel")).toLowerCase().split(/\s+/).includes("stylesheet"))continue;
+    if(script&&attr("type")?.toLowerCase()==="module")problems.push(name+" · Module scripts require a separate build for preview.");
+    const raw=attr(script?"src":"href");if(raw===undefined)continue;
+    try{
+     const url=new URL(raw,"https://preview.invalid/"+name);
+     if(url.origin!=="https://preview.invalid"||!raw.trim())throw Error();
+     const path=decodeURIComponent(url.pathname.slice(1));
+     if(!files.has(path))problems.push(name+" references a missing file · "+path);
+    }catch{problems.push(name+" · Cannot preview an external or invalid source · "+raw.slice(0,120));}
+   }
   }
   if(isJS.test(name)){
    for(const m of text.matchAll(/(?:\bfrom\s*|\b(?:require|import)\s*\(?\s*)["']([^"'\r\n]{1,160})["']/g)){
@@ -48,6 +82,36 @@ function scan(files){
   problems.push(from+" references a missing file · "+ref);
  const missing=[...imports].filter(id=>!Object.hasOwn(manifest,id));
  return {lines,extensions,symbols,packages:manifest,missing,problems:problems.slice(0,40)};
+}
+// A single, explicit and idempotent local fix. Do not rewrite script or style contents.
+function phonePatch(files){
+ validate(files);
+ const html=files.get("index.html");
+ if(!html||!/<head(?:\s[^>]*)?>/i.test(html)||/<meta\b[^>]*\bname\s*=\s*["']?viewport\b/i.test(html))return null;
+ const next=new Map(files);
+ next.set("index.html",html.replace(/<head(?:\s[^>]*)?>/i,'$&\n<meta name="viewport" content="width=device-width,initial-scale=1">'));
+ return validate(next);
+}
+// Phoenix only accepts whole projects with every original file still present.
+// Earlier code never gets concatenated with a different generation.
+function replacement(original,candidate){
+ if(typeof candidate!=="string"||candidate.length>600000)return null;
+ const prior=root.OrivaneAgent.parseReply(original);
+ const reply=root.OrivaneReplies.normalizeFiles(candidate);
+ const after=root.OrivaneAgent.parseReply(reply);
+ if(prior.invalid||prior.plans.length||after.invalid||after.incomplete||after.plans.length||!after.files.size)return null;
+ const required=new Set(prior.files.keys());
+ for(const m of original.matchAll(/^\s*\x60{3}file:([\w./-]+)\s*$/gm))required.add(m[1]);
+ for(const path of required)if(!after.files.get(path)?.trim())return null;
+ try{
+  const data=scan(after.files);
+  if(data.problems.length||data.missing.length)return null;
+  for(const [path,content] of after.files){
+   if(!content.trim())return null;
+   if(/\.json$/i.test(path))JSON.parse(content);
+  }
+ }catch{return null;}
+ return reply;
 }
 function dependency(files,id,version,remove=false){
  if(!/^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]{0,80}$/.test(id)||["constructor","prototype","__proto__"].includes(id))throw Error("Use a package name like three or @scope/library.");
@@ -149,5 +213,5 @@ function step(state,rain,growth){
  const herd=Math.max(0,Math.min(2000,state.herd*(1+.08*(plants/350-1))));
  return {day:state.day+1,plants,herd};
 }
-root.OrivaneProjects=Object.freeze({design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step});
+root.OrivaneProjects=Object.freeze({design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step,phonePatch,replacement});
 })(globalThis);

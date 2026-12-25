@@ -140,6 +140,7 @@ export function startSceneBridge(api){
       !Number.isSafeInteger(d.id)||d.id<1)return;
     try{
       if(d.type==='state')post({type:'result',id:d.id,state:api.state()});
+      else if(d.type==='snapshot')post({type:'result',id:d.id,state:api.snapshot()});
       else if(d.type==='apply'){
         if(d.revision!==api.state().revision)throw Error('The scene changed since this plan was prepared. Send the request again.');
         const steps=validate(d.steps);
