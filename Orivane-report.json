@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-27T12:58:20.272Z",
-  "commit": "a1ed792cee1f6e356d5de7a8f0723c2c7ce95abf",
+  "generatedAt": "2026-12-27T13:08:07.329Z",
+  "commit": "ffb133588a51c60ceef9f73d7ddf83017185bf0a",
   "codeChecks": {
     "passed": 104,
     "failed": 1,
@@ -431,9 +431,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 46,
+    "passed": 47,
     "failed": 0,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "Browser: city command and reviewed specialist proposals",
@@ -620,9 +620,8 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
