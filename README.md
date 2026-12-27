@@ -28,6 +28,16 @@ Use **Workspaces → Chat speed** to set routing, Gaming mode and local model pr
 
 [![OpenRepos](https://img.shields.io/endpoint?url=https://openrepos.org/status/orivane.openrepos.org.json&style=flat-square)](https://orivane.openrepos.org/)
 
+## Chess Arena
+
+Send `@Chessy` in chat, choose **Chessy** in the sidebar, or [open the board](chess.html). Tap a piece and a destination, drag a piece, or use the arrow keys and Enter. **New game** lets you choose a side, set one of three computer difficulties, or play with someone on the same device.
+
+**First moves** previews an opening without playing it. **Hint** shows a suggestion from the local opponent. Choose a move in the list to review the position, then use the last arrow to resume. **PGN** copies the whole game and **FEN** copies the position on display.
+
+The tab keeps your current game across reloads when browser storage is available. The speaker and board controls remember sound and theme preferences on this device. The rules, search and effects run locally. After the ORIVANE offline cache finishes installing, Chessy can also play without a connection.
+
+The board uses a local build of [chess.js 1.4.0](https://github.com/jhlywa/chess.js/tree/v1.4.0) under the BSD 2-Clause license included in [chess/rules.js](chess/rules.js). The build omits the unused PGN importer. Run `node --test scripts/chess.test.mjs` for chess checks. The browser suite in `scripts/orivane-browser-tests.mjs` also covers the chat command, sound, touch input and replay.
+
 ## Chat tools
 
 Open **Chat tools** in the top bar. On phones, use the speech bubble beside the personality and mode controls. You can also use **Follow-up → Chat tools** on a reply to select its question and answer together. These tools run locally on existing text. You choose whether to send any draft to a model.

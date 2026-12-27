@@ -1027,6 +1027,74 @@ try{
   }
   assert.equal(count(),1);
  }));
+ await check("Browser: Chessy opens in chat, respects mute and keeps the game on touch screens",()=>withPage(local,()=>json("Unexpected model request"),async(page,count)=>{
+  stage="chess_command";
+  await page.setViewportSize({width:390,height:844});
+  await page.locator("#promptInput").fill("@Chessy");
+  await page.locator("#promptInput").press("Enter");
+  const pane=page.locator("#orivane-chessy-pane");
+  const frame=pane.frameLocator("iframe");
+  const square=name=>frame.locator('[data-square="'+name+'"]');
+  await square("e2").waitFor();
+  assert.equal(await frame.locator(".sq").count(),64);
+  assert.equal(await frame.locator(".sq .piece").count(),32);
+  assert.ok(await frame.locator("#board").evaluate(el=>el.clientWidth>=300&&document.body.scrollWidth<=innerWidth));
+  stage="chess_audio";
+  await frame.locator("body").evaluate(()=>{
+   window.chessSounds=[];
+   const start=AudioBufferSourceNode.prototype.start;
+   AudioBufferSourceNode.prototype.start=function(...args){
+    const samples=this.buffer?.getChannelData(0);
+    if(samples?.some(v=>Math.abs(v)>.02)) window.chessSounds.push(this.buffer.duration);
+    return start.apply(this,args);
+   };
+  });
+  const sounds=()=>frame.locator("body").evaluate(()=>window.chessSounds.length);
+  await square("e2").tap();
+  assert.equal(await frame.locator(".sq.target").count(),2);
+  await square("e4").tap();
+  await frame.locator("#moves .pair button").nth(1).waitFor();
+  assert.ok(await sounds()>=4);
+  assert.equal(await frame.locator(".sq.last").count(),2);
+  await frame.locator("#sound").tap();
+  const before=await sounds();
+  await frame.locator("#undo").tap();
+  await square("d2").tap();await square("d4").tap();
+  await frame.locator("#moves .pair button").nth(1).waitFor();
+  assert.equal(await sounds(),before);
+  stage="chess_reopen";
+  await pane.getByRole("button",{name:"Close Chessy"}).tap();
+  assert.ok(!await pane.isVisible());
+  await page.locator("#promptInput").fill("@chessy play");
+  await page.locator(submitSelector).tap();
+  await square("d4").locator(".white").waitFor();
+  assert.equal(await frame.locator("#sound").getAttribute("aria-pressed"),"false");
+  assert.equal(count(),0);
+ },true));
+ await check("Browser: Chessy local play, replay, checkmate and undo",()=>withPage(local,()=>json("Unexpected model request"),async(page,count)=>{
+  await page.goto(local+"chess.html");
+  await page.locator(".sq").first().waitFor();
+  stage="chess_new_game";
+  await page.locator("#new").click();
+  await page.locator("#mode").selectOption("local");
+  await page.locator("#start button[type=submit]").click();
+  const square=name=>page.locator('[data-square="'+name+'"]');
+  stage="chess_checkmate";
+  await square("f2").dragTo(square("f3"));
+  await square("f3").locator(".white").waitFor();
+  for(const name of ["e7","e5","g2","g4","d8","h4"])await square(name).click();
+  assert.equal(await page.locator("#status").textContent(),"Checkmate");
+  assert.equal(await page.locator(".sq.check").getAttribute("data-square"),"e1");
+  stage="chess_replay";
+  await page.locator("#first").click();
+  assert.equal(await page.locator(".sq .piece").count(),32);
+  assert.ok(await page.locator("#undo").isDisabled());
+  await page.locator("#latest").click();
+  await page.locator("#undo").click();
+  assert.equal(await page.locator("#moves .pair button").count(),3);
+  assert.equal(await page.locator(".sq.check").count(),0);
+  assert.equal(count(),0);
+ }));
  if(process.env.ORIVANE_LIVE_TEST==="true"){
   await check("Live: deployed ORIVANE receives a typed prompt and renders its reply",()=>withPage(LIVE,null,async page=>{
    const row=await send(page,"For a harmless formatting check, reply with the word Bold in bold, Italic in italics, and a clickable link to https://example.com/. Keep it short.");

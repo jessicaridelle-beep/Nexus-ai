@@ -1,6 +1,15 @@
-const VERSION = "orivane-shell-v95";
+const VERSION = "orivane-shell-v96";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
+  new URL("./chess.html", BASE).href,
+  new URL("./chessy.js?v=2", BASE).href,
+  new URL("./chess/arena.css?v=1", BASE).href,
+  new URL("./chess/rules.js?v=1", BASE).href,
+  new URL("./chess/arena.js?v=1", BASE).href,
+  new URL("./chess/art.js?v=1", BASE).href,
+  new URL("./chess/board.js?v=1", BASE).href,
+  new URL("./chess/engine.js?v=1", BASE).href,
+  new URL("./chess/sound.js?v=1", BASE).href,
   new URL("./agent/index.html", BASE).href,
   new URL("./agent/adapters.js?v=1", BASE).href,
   new URL("./agent/archive.js?v=1", BASE).href,
