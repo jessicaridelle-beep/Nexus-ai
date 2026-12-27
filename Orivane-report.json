@@ -1,11 +1,11 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-27T12:49:58.473Z",
-  "commit": "65559a7d6385156eb66e08733286a06599114025",
+  "generatedAt": "2026-12-27T12:57:01.643Z",
+  "commit": "ff80164fdf8fddbb17767efd89e3094f45eadf48",
   "codeChecks": {
     "passed": 104,
-    "failed": 0,
+    "failed": 1,
     "checks": [
       {
         "name": "JavaScript syntax: agent-tools.js",
@@ -61,6 +61,10 @@
       },
       {
         "name": "JavaScript syntax: chat-tools.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chessy.js",
         "status": "pass"
       },
       {
@@ -337,7 +341,7 @@
       },
       {
         "name": "Chat asset versions match service worker",
-        "status": "pass"
+        "status": "fail"
       },
       {
         "name": "GIF patch preserves the shared rich renderer",
