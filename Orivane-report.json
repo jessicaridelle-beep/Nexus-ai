@@ -1,11 +1,11 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-27T13:08:07.329Z",
-  "commit": "ffb133588a51c60ceef9f73d7ddf83017185bf0a",
+  "generatedAt": "2026-12-27T17:58:43.717Z",
+  "commit": "fbb5c497d31d433b114b00608d3c5d2ceb757c86",
   "codeChecks": {
-    "passed": 104,
-    "failed": 1,
+    "passed": 112,
+    "failed": 0,
     "checks": [
       {
         "name": "JavaScript syntax: agent-tools.js",
@@ -61,6 +61,30 @@
       },
       {
         "name": "JavaScript syntax: chat-tools.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/arena.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/art.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/board.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/engine.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/rules.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: chess/sound.js",
         "status": "pass"
       },
       {
@@ -240,6 +264,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: scripts/chess.test.mjs",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: scripts/frames.test.mjs",
         "status": "pass"
       },
@@ -341,7 +369,7 @@
       },
       {
         "name": "Chat asset versions match service worker",
-        "status": "fail"
+        "status": "pass"
       },
       {
         "name": "GIF patch preserves the shared rich renderer",
@@ -431,9 +459,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 47,
+    "passed": 48,
     "failed": 0,
-    "skipped": 0,
+    "skipped": 1,
     "checks": [
       {
         "name": "Browser: city command and reviewed specialist proposals",
@@ -620,8 +648,17 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "name": "Browser: Chessy opens in chat, respects mute and keeps the game on touch screens",
         "status": "pass"
+      },
+      {
+        "name": "Browser: Chessy local play, replay, checkmate and undo",
+        "status": "pass"
+      },
+      {
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
