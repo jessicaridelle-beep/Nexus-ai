@@ -128,3 +128,22 @@ Run the checks from the project root with `node --test scripts/*.test.mjs voice/
 ### Single-file 3D Studio
 
 Use `node scripts/build-blender-preview.mjs` to make **ORIVANE-Studio.html**. Open the generated file in a WebGL 2 browser, then choose **File → Quick commands** to preview local edits or **Export → Blender** to get the scene and PC helper. This offline edition works without a chat service. It supports preset commands, and the paired rendering form stays in the full workspace. Run `node scripts/blender-preview-test.cjs` to check the offline build. The builder checks specific integration points in the bundled editor and will need updating if the editor build renames them.
+
+## Game export and review
+
+Use **Export → Blender & games → Game export** in the standalone editor, or **Blender → Game export** in the full workspace. Select the destination and check the front, side and top silhouettes. Optional corrections affect the exported copy only. A ZIP contains a frame-zero GLB, checks.json and import instructions. Use the existing animated GLB export for keyframes. The Blender helper now also writes an FBX and a transparent preview. It measures the visible pixels and can adjust the camera and render once more.
+
+- Roblox Studio defaults to flat shading and solid colors. Disable that option to retain textures and material values.
+- Unity 6 uses a model under Assets/ORIVANE and needs a GLB importer such as Unity glTFast.
+- Unreal Engine 5 gets a static mesh file for the Content Browser. Check scale and collisions after importing.
+
+In the full workspace, **Review image in chat** prepares an unsent image and a `/3d review` request. Scene names and transforms are included only if you enable scene summary sharing. Review and apply a proposed change, then render again to check it. Any correction requires your approval. The standalone **File → Quick commands** supports commands such as `Texture Sky with pinstripes`, `Rotate Sky to 0, 90, 0` and `Set Sky roughness to 40%`.
+
+In **Forge Projects**, name one engine in the brief or override the target manually. **Check project** checks source paths and dependencies. **Source ZIP** exports reviewed text files and a static check report. When building from a brief, a missing mobile viewport can be added to the proposal. An optional Phoenix retry can use the brief and generated paths once. The existing editor contents stay local. Review the files before running a preview. No engine is launched by these controls.
+
+### Branch verification
+
+- 143 Node regression tests and 94 code checks passed. The local browser diagnostic suite passed 43 checks with the deployment check skipped. Model replies were fixtures. The 3D browser test also checked the image proposal, permission, and rollback paths at desktop and phone sizes.
+- Four Blender bridge tests, seven local connector tests and three remote connector fixture tests passed. Blender 4.3.2 reopened all six game packs from the two offline touch viewports, plus the helper GLB and FBX. Each test asset had five meshes and 3,572 faces. A deliberately off-center visible subject grew from 38% to 81% of frame span after one automatic reframe.
+- To repeat the asset tests, set `GAME_OUTPUT` to an empty folder while running `node scripts/blender-preview-test.cjs`. Convert its scene-1120.json with the helper. Run `blender -b --factory-startup --python-exit-code 1 --python scripts/check-game-packs.py -- GAME_OUTPUT_DIRECTORY HELPER_OUTPUT_DIRECTORY`.
+- Roblox Studio, Unity, Unreal, physical phone performance, live inference and deployed site behavior require separate testing.

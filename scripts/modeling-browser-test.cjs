@@ -7,7 +7,7 @@ const base='http://127.0.0.1:8124';
 const provider='https://nexus-ai-api.jessicaridelle.workers.dev';
 const suffix={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml'};
 const apiReply=(steps)=>'Proposed 3D edit.\n\n'+String.fromCharCode(96,96,96)+'orivane-actions\n'+JSON.stringify({actions:[{op:'scene3d',steps}]})+'\n'+String.fromCharCode(96,96,96);
-const nextPlan=(n)=>n===1?[{op:'add',shape:'Cube',name:'Model Pedestal',props:{position:[0,.5,0],scale:[1,.3,1]}},{op:'update',name:'Local Core',props:{color:'#48ccee'}}]:
+const nextPlan=(n)=>n===3?[{op:'update',name:'Local Core',props:{opacity:.9}}]:n===1?[{op:'add',shape:'Cube',name:'Model Pedestal',props:{position:[0,.5,0],scale:[1,.3,1]}},{op:'update',name:'Local Core',props:{color:'#48ccee'}}]:
   [{op:'add',shape:'Cube',name:'Rejected first step'},{op:'update',name:'missing object',props:{color:'#48ccee'}}];
 
 async function main(){
@@ -70,6 +70,14 @@ async function main(){
       const core=snapshot.objects.find(x=>x.name==='Local Core');
       assert.equal(core.mesh.t.length/3,1216);
       assert.equal(core.material.color,'#a989ff');
+      await exporter.getByText('Game export',{exact:true}).click();
+      await exporter.getByLabel('Game engine').selectOption('Unity');
+      await exporter.getByText('Prepare game ZIP').click();
+      const zip=page.waitForEvent('download');
+      await exporter.getByText('Download Unity 6 ZIP').click();
+      assert.equal((await zip).suggestedFilename(),'ORIVANE-Unity.zip');
+      assert.ok(await exporter.evaluate(d=>d.scrollWidth<=d.clientWidth));
+      await exporter.getByText('Game export',{exact:true}).click();
       await exporter.getByLabel('Blender pairing code').fill('0000000000000000');
       await exporter.getByText('Render on PC').click();
       await exporter.getByText(/Start the helper/).waitFor();
@@ -97,6 +105,15 @@ async function main(){
       await lastCard().getByRole('button',{name:'Apply 3D edits'}).click();
       await lastCard().getByText('Step 2 · No object named missing object.').waitFor();
       assert.equal((await stored()).objects.some(o=>o.name==='Rejected first step'),false);
+      const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
+      await page.locator('#orivaneImageInput').setInputFiles({name:'preview.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+      await page.getByRole('button',{name:'Remove image',exact:true}).waitFor();
+      await send('/3d review this Blender render and inspect its opacity');
+      await page.waitForFunction(()=>document.querySelectorAll('.orivane-3d-card').length>=5);
+      assert.match(drafts[2].image,/^data:image/);
+      assert.notEqual((await stored()).objects.find(o=>o.name==='Local Core').material.opacity,.9);
+      await lastCard().getByRole('button',{name:'Apply 3D edits'}).click();await verify(1);
+      assert.equal((await stored()).objects.find(o=>o.name==='Local Core').material.opacity,.9);
       await send('3D: List my scene');
       await page.getByText('Model Pedestal · Cube · 12 triangles',{exact:false}).waitFor();
       await page.reload();

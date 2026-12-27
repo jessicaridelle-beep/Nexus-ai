@@ -15,6 +15,9 @@ const user=content=>({role:"user",content});
 const answer=content=>({role:"assistant",content});
 const examples=[
   ["acctually","actually"],
+  ["pls exprot my blendre texutres","please export my blender textures"],
+  ["stpp exproter la vdo","s'il te plait exporter la video"],
+  ["gwn de vidoe bewerken","gewoon de video bewerken"],
   ["chnage teh setings","change the settings"],
   ["whta r u doign","what are you doing"],
   ["it dont wokr","it don't work"],
@@ -55,6 +58,12 @@ test("Offer only the requested view without applying any changes",()=>{
     "Can you find the editing app on my phone?", "open settings or 3D studio","I have a 3D printer"]){
     assert.equal(agent.studioReply(request),null,request);
   }
+});
+test("A shared editor keyword does not bring unrelated 3D notes into a video request",()=>{
+  const facts=[{text:"My 3D editor uses Blender"},{text:"My video editor uses a long fade"}];
+  assert.deepEqual(relevantFacts(facts,interpret("export my vidoe from the editor")),[facts[1].text]);
+  assert.deepEqual(relevantFacts(facts,interpret("my blender editor")),[facts[0].text]);
+  assert.equal(relevantFacts(facts,interpret("my 3D editor and video editor")).length,2);
 });
 test("Distinguish development requests from conversation",()=>{
   for(const s of ["Code me a game","Can u cdoe me a gmae","build a video editor","Crée un jeu en Python","fix my script","write a function"]){

@@ -26,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer, ThreadingHTTPServer
 LIMIT = 10_000_000
 HOST = '127.0.0.1:8769'
 ORIGIN = 'https://jessicaridelle-beep.github.io'
-FILES = ('preview.png', 'scene.glb', 'scene.blend')
+FILES = ('preview.png', 'scene.glb', 'scene.blend', 'scene.fbx')
 
 
 def require(ok, message='Invalid scene data.'):
@@ -85,6 +85,23 @@ def rgba(hex_value):
         s = c/255
         return s/12.92 if s <= .04045 else ((s+.055)/1.055)**2.4
     return tuple(linear(c) for c in bytes.fromhex(hex_value[1:])) + (1.0,)
+
+
+def footprint(width, height, rgba_pixels):
+    """Measure actual alpha, ignoring the barely visible antialias fringe."""
+    x0, y0, x1, y1, count = width, height, -1, -1, 0
+    for i in range(width * height):
+        if rgba_pixels[4*i+3] < .02:
+            continue
+        x, y = i % width, i // width
+        x0, x1 = min(x0, x), max(x1, x)
+        y0, y1 = min(y0, y), max(y1, y)
+        count += 1
+    if not count:
+        return {'coverage': 0, 'edge': False, 'bounds': None, 'span': 0}
+    return {'coverage': round(count/(width*height), 5), 'bounds': [x0, y0, x1, y1],
+            'edge': min(x0, y0, width-1-x1, height-1-y1) < 3,
+            'span': round(max((x1-x0+1)/width, (y1-y0+1)/height), 5)}
 
 
 def build(data, folder):
@@ -163,6 +180,9 @@ def build(data, folder):
     if all(o['material']['opacity'] == 0 for o in data['objects']):
         warnings.append('Every surface is transparent. Raise opacity to see the model.')
     bpy.ops.export_scene.gltf(filepath=str(folder/'scene.glb'), export_format='GLB', export_animations=False)
+    bpy.ops.export_scene.fbx(filepath=str(folder/'scene.fbx'), object_types={'MESH'},
+                             axis_forward='-Z', axis_up='Y', bake_anim=False, add_leaf_bones=False,
+                             path_mode='COPY', embed_textures=True)
     # Keep the camera and lights out of exported game assets.
     world = scene.world = bpy.data.worlds.new('Studio')
     world.use_nodes = True
@@ -198,10 +218,38 @@ def build(data, folder):
     scene.render.resolution_x, scene.render.resolution_y = 720, 480
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = 'PNG'
+    # Inspect rendered pixels, including transparent objects and rotated meshes.
+    # A single bounded camera correction never moves the user's geometry.
+    import array
+    scene.render.film_transparent = True
+    scene.render.image_settings.color_mode = 'RGBA'
+    scene.render.filepath = str(folder/'preview.png')
+    def render_and_measure():
+        bpy.ops.render.render(write_still=True)
+        image = bpy.data.images.load(str(folder/'preview.png'), check_existing=False)
+        try:
+            pixels = array.array('f', [0]) * len(image.pixels)
+            image.pixels.foreach_get(pixels)
+            return footprint(*image.size, pixels)
+        finally:
+            bpy.data.images.remove(image)
+    first = final = render_and_measure()
+    if first['edge'] or (first['bounds'] and first['span'] < .64):
+        if first['edge']:
+            cam.ortho_scale *= 1.18
+        else:
+            x0, y0, x1, y1 = first['bounds']
+            shift = Vector(((x0+x1+1)/2-360, (y0+y1+1)/2-240, 0)) * (cam.ortho_scale/720)
+            scene.camera.location += scene.camera.rotation_euler.to_matrix() @ shift
+            cam.ortho_scale *= max(.4, first['span']/.81)
+        final = render_and_measure()
+    if not final['bounds']:
+        warnings.append('No visible pixels. Check opacity and face orientation.')
+    elif final['edge']:
+        warnings.append('The preview still touches the frame. Check framing in Blender.')
+    stats['visual'] = {'initial': first, 'final': final, 'adjusted': first is not final}
     scene.render.filepath = '//preview.png'
     bpy.ops.wm.save_as_mainfile(filepath=str(folder/'scene.blend'), compress=True)
-    scene.render.filepath = str(folder/'preview.png')
-    bpy.ops.render.render(write_still=True)
     stats.update(warnings=warnings[:12], blender=bpy.app.version_string,
                  triangles=sum(len(o.data.polygons) for o in scene.objects if o.type == 'MESH'))
     (folder/'review.json').write_text(json.dumps(stats), encoding='utf8')

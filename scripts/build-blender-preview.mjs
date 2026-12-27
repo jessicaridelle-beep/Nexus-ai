@@ -9,11 +9,13 @@ const replace=(before,after)=>{
  html=html.replace(before,()=>after)
 }
 function mount(api,helper){
- const P=globalThis.Orivane3DProtocol,byId=id=>document.getElementById(id)
+ const P=globalThis.OrivaneOfflineProtocol,byId=id=>document.getElementById(id)
  const panel=byId('offline-panel'),info=byId('offline-info'),form=byId('offline-command')
  const input=byId('offline-input'),save=byId('offline-save'),apply=byId('offline-apply')
+ let disposeGames
  const links=[]
  function reset(){
+  disposeGames?.();disposeGames=null
   apply.hidden=true;apply.onclick=null;input.value='';info.textContent=''
   links.splice(0).forEach(url=>URL.revokeObjectURL(url))
  }
@@ -45,6 +47,7 @@ function mount(api,helper){
     throw Error('Show 1–100 meshes, up to 120k vertices, 200k triangles and 10 MB.')
    info.textContent=title+' · '+objects.length+' visible meshes · '+triangles.toLocaleString()+' triangles'
    download(save,data);save.hidden=false
+   disposeGames=globalThis.OrivaneGamePanel.mount(byId('offline-games'),objects)
   }catch(e){info.textContent=e.message}
  }
  input.oninput=()=>{apply.hidden=true;apply.onclick=null;info.textContent=''}
@@ -70,11 +73,17 @@ function mount(api,helper){
   }catch(e){info.textContent=e.message}
  }
 }
+const chat=read('script.js')
+const zip=chat.match(/function orivaneSafePath\(path\)[\s\S]*?\n\}/)?.[0]
+if(!zip?.includes('function orivaneZip(files)'))throw Error('Missing ZIP writer')
+const protocol=read('modeling/protocol.js').replace('root.Orivane3DProtocol=', 'root.OrivaneOfflineProtocol=')
+const kit=[zip,protocol,read('modeling/game-kit.js'),read('modeling/game-panel.js')].join('\n')
+replace('</head>', '<script>'+kit.replace(/<\/script/gi,'<\\/script')+'</script></head>')
 const helper=JSON.stringify(read('modeling/blender_bridge.py')).replace(/<\/script/gi,'<\\/script')
 replace('function sx(s){let t=new URLSearchParams(location.hash.slice(1)).get("orivaneBridge");',
  'function sx(s){if(parent===window){('+mount.toString()+')(s,'+helper+');return}let t=new URLSearchParams(location.hash.slice(1)).get("orivaneBridge");')
 replace('<div id="file-menu" class="menu" hidden>','<div id="file-menu" class="menu" hidden><button id="offline-actions">Quick commands</button>')
-replace('<div id="export-menu" class="menu" hidden>','<div id="export-menu" class="menu" hidden><button id="offline-export">Blender · save scene</button>')
+replace('<div id="export-menu" class="menu" hidden>','<div id="export-menu" class="menu" hidden><button id="offline-export">Blender & games</button>')
 replace('</head>',`
 <style>
 #offline-panel{width:min(460px,92vw);max-height:88dvh;box-sizing:border-box;overflow:auto;padding:22px;border:1px solid #67577d;border-radius:16px;color:#f7f5ff;background:#211e2f;font:14px/1.5 system-ui}
@@ -87,6 +96,8 @@ replace('</head>',`
 #offline-panel #offline-close{float:right;min-height:32px}
 #offline-panel #offline-save,#offline-panel #offline-apply{background:#f9b770;color:#28170e}
 #offline-panel input{width:100%;min-height:44px;box-sizing:border-box;display:block;font-size:16px;margin:12px 0}
+#offline-games summary{cursor:pointer;color:#ffbd83;font-weight:650;padding:10px 0}
+#offline-games{border-block:1px solid #574c69;margin:10px 0}
 #offline-panel [hidden]{display:none!important}
 </style></head>`)
 replace('<body>',`<body>
@@ -95,15 +106,16 @@ replace('<body>',`<body>
 <h2 id="offline-title">Blender export</h2>
 <p id="offline-info" role="status"></p>
 <div id="offline-blender">
+<div id="offline-games"></div>
 <a id="offline-save" download="scene.json">Save scene JSON</a>
 <a id="offline-helper" download="blender_bridge.py">Get PC helper</a>
 <p>Frame 0 includes visible meshes and materials. Transfer both files to a PC with Python 3.10+ and Blender 4.3+. In their folder run</p>
 <code>python blender_bridge.py scene.json --out MyModel</code>
-<p>Choose a new folder name. Open it to find the Blender file, GLB and PNG render.</p>
+<p>Choose a new folder name. Open it to find the Blender file, GLB, FBX and PNG render.</p>
 </div>
 <form id="offline-command">
 <p>Offline shortcuts for adding, moving, painting or animating objects. Review each edit before applying it.</p>
-<code>Add a blue sphere named Sky<br>Move Sky to 0, 3, 0<br>Paint Sky gold<br>Spin selected<br>List my scene</code>
+<code>Add a blue sphere named Sky<br>Move Sky to 0, 3, 0<br>Paint Sky gold<br>Texture Sky with pinstripes<br>Rotate Sky to 0, 90, 0<br>Set Sky roughness to 40%<br>Spin selected<br>List my scene</code>
 <input id="offline-input" aria-label="Scene command" maxlength="240" placeholder="Add a blue sphere named Sky" autocomplete="off" required>
 <button type="submit">Review</button> <button type="button" id="offline-apply" hidden>Apply edit</button>
 </form></dialog>`)

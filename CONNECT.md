@@ -52,12 +52,12 @@ The table describes what this build does, including existing features. The PC op
 | 22 | Repository Intelligence | Import a folder or selected GitHub files. Rescan to find declarations, source locations and missing JavaScript imports. This is a lightweight source scan. |
 | 23 | Visual Debugger | A preview reports console messages, runtime errors, duplicate IDs and some missing labels. Line numbers refer to the assembled preview. |
 | 24 | Live Preview | Start and stop an isolated web preview. Optionally refresh after typing. Use local styles and classic scripts. Remote assets and module imports are unsupported. |
-| 25 | Multi-Agent Development | Team review assigns architect, developer, tester and reviewer roles. Inspect proposed files before opening them. These roles cannot run tests or modify the repository. |
+| 25 | Multi-Agent Development | Team review passes bounded drafts from architecture to implementation, testing and final review. Inspect proposed files before opening them. These roles cannot run tests or modify the repository. |
 | 26 | Dependency Manager | Edit version entries in package.json without installing packages. Rescan to check the result. |
 | 27 | Automatic Test Generator | Generate Node smoke tests for file content, JSON syntax, viewport and unique HTML IDs. Run them on a reviewed export. |
 | 28 | Code Time Machine | Save and restore up to twelve local snapshots within a shared storage budget. Export important work before clearing browser data. |
-| 29 | Game Development Mode | Choose Roblox, Unity or Unreal for engine-specific prompts and starter countdown scripts. Build and play them in the matching engine. |
-| 30 | Project Builder | Build with AI proposes complete files from your brief for review. Alternatively, create a local starter. Edit, import, download, export JSON and reopen projects. Imports allow up to 80 files and 550,000 characters in total. |
+| 29 | Game Development Mode | Name one engine in the brief or choose it manually. Check the source, then use Blender → Game export in 3D Studio to prepare a static model for Roblox, Unity or Unreal. Build and play in the matching editor. |
+| 30 | Project Builder | Build with AI checks proposed files and offers one optional Phoenix retry. Source ZIP includes a static check summary. Alternatively, create a local starter. Edit, import, download, export JSON and reopen projects. Imports allow up to 80 files and 550,000 characters in total. |
 
 ### Connect
 

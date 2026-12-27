@@ -38,7 +38,7 @@
     const controls=el('div',null,'orivane-3d-controls');const blender=button('Blender',async()=>{
       blender.disabled=true;
       try{
-        const {openBlender}=await import('./blender-panel.js?v=1');
+        const {openBlender}=await import('./blender-panel.js?v=2');
         await openBlender(dialog,call);
       }catch(error){help.textContent=error.message;}
       finally{blender.disabled=false;}

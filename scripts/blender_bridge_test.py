@@ -37,6 +37,16 @@ class BlenderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bridge.validate(data)
 
+    def test_render_coverage(self):
+        pixels = [0.0] * (20 * 10 * 4)
+        self.assertIsNone(bridge.footprint(20, 10, pixels)['bounds'])
+        pixels[(5*20+7)*4+3] = 1
+        stats = bridge.footprint(20, 10, pixels)
+        self.assertEqual(stats['bounds'], [7, 5, 7, 5])
+        self.assertFalse(stats['edge'])
+        pixels[3] = .5
+        self.assertTrue(bridge.footprint(20, 10, pixels)['edge'])
+
     def test_pairing_contract(self):
         with bridge.LocalServer(('127.0.0.1',0),bridge.Bridge) as server:
             server.origin,server.pair=bridge.ORIGIN,'test-pair'

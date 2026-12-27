@@ -62,3 +62,26 @@ test('Stopping prevents the reserved call',async()=>{
   await assert.rejects(job.request(body,send),{name:'AbortError'})
  }finally{job.finish('Stopped')}
 })
+test('Forge only makes a second request when authorized and retains complete source paths',async()=>{
+ const base={name:'One',goal:'Build a game',target:'Web',reply:incomplete}
+ let count=0
+ const retry=async prompt=>{
+  count++;assert.match(prompt,/app.js/);assert.doesNotMatch(prompt,/let value=/)
+  return html+'\n'+block('app.js','const value=2;')
+ }
+ await assert.rejects(P.reviewDraft(base))
+ assert.equal(count,0)
+ const done=await P.reviewDraft({...base,retry})
+ assert.equal(count,1);assert.equal(done.recovered,true);assert.equal(done.files.get('app.js'),'const value=2;')
+ await assert.rejects(P.reviewDraft({...base,retry:async()=>html}),/one retry/)
+ await assert.rejects(P.reviewDraft({...base,retry,signal:AbortSignal.abort()}),{name:'AbortError'})
+ assert.equal(count,1)
+})
+test('Mobile repair works on the proposed copy, avoids remote calls and regenerates tests',async()=>{
+ const reply=block('index.html','<html><head></head><body>Hi</body></html>')
+ let count=0
+ const draft=await P.reviewDraft({name:'one',goal:'Hi',target:'Web',reply,retry:async()=>count++})
+ assert.equal(count,0);assert.equal(draft.viewport,true);assert.equal(draft.issues.length,0)
+ assert.match(draft.files.get('index.html'),/name="viewport"/)
+ assert.doesNotMatch(reply,/viewport/)
+})

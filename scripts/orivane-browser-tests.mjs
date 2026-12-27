@@ -740,6 +740,24 @@ try{
   await notice.getByRole("button",{name:"Dismiss"}).click();
   assert.equal(await notice.count(),0);
  }));
+ await check("Browser: game targets, source checks and one authorized Forge recovery",()=>withPage(local,n=>json(n===1?webFixture.slice(0,-12):webFixture),async(page,count)=>{
+  await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:/^Forge Projects/i}).click();
+  const brief=panel.getByLabel("Brief",{exact:true}),target=panel.getByLabel("Target",{exact:true});
+  stage="target";await brief.fill("Make a Roblox game");assert.equal(await target.inputValue(),"Roblox");
+  stage="manual_target";await target.selectOption("Unity");await brief.fill("Build a web app");assert.equal(await target.inputValue(),"Unity");
+  stage="detect_target";await panel.getByText("Auto-detect target",{exact:true}).click();assert.equal(await target.inputValue(),"Web");
+  stage="preflight";await panel.getByText("Check project",{exact:true}).click();await panel.getByText(/Web source checks passed/).waitFor();
+  stage="recovery";await panel.getByRole("checkbox",{name:/Allow one Phoenix/}).check();
+  page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Build with AI",exact:true}).click();
+  await panel.getByText(/Phoenix recovered a complete replacement/).waitFor();
+  assert.equal(count(),2);assert.equal(await panel.locator("iframe").count(),0);
+  assert.match(await panel.getByLabel("File source").inputValue(),/Launch plan/);
+  stage="zip";const zip=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Source ZIP"}).click();
+  assert.match((await zip).suggestedFilename(),/\.zip$/);
+ }));
  await check("Browser: build from a brief, inspect files, then explicitly preview",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
   stage="new_project";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
   const panel=page.locator("#odPanel");

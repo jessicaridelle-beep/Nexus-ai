@@ -70,6 +70,11 @@ test("Development, verification and collective reviews consume distinct role dra
   const calls=[];
   await I.team({kind,text:"A task",signal:signal(),targets:["selected"],call:async q=>{calls.push(q);return {reply:"ok"};}});
   assert.equal(calls.length,n);assert.equal(calls.at(-1).context.split("ok").length,n);
+  if(kind==="code"){
+   assert.match(calls[1].context,/Architect/);
+   assert.match(calls[2].context,/Developer/);
+   assert.match(calls[3].context,/Tester/);
+  }
  }
 });
 test("Gaming mode queues model work, prioritizes chat, and drops cancelled jobs",async t=>{

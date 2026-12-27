@@ -4,6 +4,8 @@
 
   // A small project vocabulary keeps the guesses bounded and predictable.
   const vocabulary = new Set([
+    "blender", "texture", "textures", "material", "materials", "render", "transition", "transitions", "export", "import",
+    "roblox", "unity", "unreal", "script", "mobile", "model", "animation", "modelisation", "exporter", "bewerken",
     "actually", "change", "code", "create", "design", "doing", "editor", "editing",
     "found", "game", "help", "image", "memory", "modeling", "open", "orivane",
     "please", "project", "settings", "studio", "that", "video", "voice", "what", "work",
@@ -11,6 +13,8 @@
     "instellingen", "openen", "github", "connect", "council", "observatory", "forge", "vision", "evolution", "overdrive", "genesis", "timeline", "personality", "workspaces"
   ]);
   const aliases = new Map(Object.entries({
+    smt:"something", smth:"something", abt:"about", btw:"by the way", atm:"at the moment", frfr:"for real",
+    stpp:"s’il te plaît", mrc:"merci", vdo:"video", mss:"misschien", gwn:"gewoon",
     teh:"the", pls:"please", plz:"please", thx:"thanks", nvm:"never mind",
     idk:"I don't know", rn:"right now", wsp:"what's up", wyd:"what are you doing",
     dont:"don't", cant:"can't", stp:"s’il te plaît", svp:"s’il vous plaît",
@@ -59,7 +63,7 @@
     const noStudio=/\b(?:(?:don't|do not|never|stop) (?:use|open|mention|bring|show|talk|suggest|using|mentioning|talking|bringing)|avoid|not about|without|forget)\b/.test(query);
     const studio=!noStudio && /\b(?:3d (?:studio|editor|scene|modeling)|model(?:l)?ing studio|studio (?:de modelisation|3d)|orivane 3d)\b/.test(query);
     const devVerb=/\b(?:build|create|make|write|develop|implement|debug|fix|refactor|design|generate|cree|coder|programme|corrige|maak|bouw)\b/.test(query);
-    const devTarget=/\b(?:code|game|app|application|website|site|editor|program|script|component|function|algorithm|api|bot|python|java|javascript|lua|html|css|unity|blender|jeu|editeur|fonction|spel)\b/.test(query);
+    const devTarget=/\b(?:code|game|app|application|website|site|editor|program|script|component|function|algorithm|api|bot|python|java|javascript|lua|luau|html|css|unity|unreal|ue5|roblox|blender|jeu|editeur|fonction|spel)\b/.test(query);
     const development=!literal && !/\b(?:don't|do not|never|stop|no need to|ne pas)\s+(?:code|build|create|make|write|program|implement|generate)\b/.test(query) &&
       ((devVerb && devTarget && !/^(?:what is|what's|what does|why is|i love|i like|my favorite)\b/.test(query)) ||
        /^(?:please )?(?:can you |could you )?(?:debug|refactor|(?:code|program) (?:me|a|an|this|that|it|my|the|un|une|moi))\b/.test(query));
@@ -73,7 +77,8 @@
   const related = new Map();
   for(const group of ["pc computer desktop ordinateur gpu cpu processor graphics rtx", "color colour couleur kleur",
     "cat cats chaton chats kat", "settings parametres reglages instellingen", "game games jeu jeux spel",
-    "video videos montage", "coding code programmation"]){
+    "video videos montage", "coding code programmation", "roblox luau", "unreal ue5", "texture textures texturing",
+    "materials material materiaux", "animation animations animer", "export exports exporter", "transition transitions"]){
     const words=group.split(" ");
     for(const word of words)related.set(word,words[0]);
   }
@@ -87,11 +92,15 @@
     const wanted=terms(turn.query);
     const recall=/^(?:what (?:do you know|do you remember|have you saved) about me|what do you remember|que sais tu de moi)$/.test(turn.query);
     if(!wanted.size&&!recall)return [];
+    const video=/\b(?:video|montage|clips?|footage|transitions?)\b/.test(turn.query);
+    const model=/\b(?:3d|modeling|mesh|blender|modele|modelisation)\b/.test(turn.query);
     const scores=new Map();
     for(const item of facts.slice(0,100)){
       if(typeof item?.text!=="string")continue;
       const fact=item.text.slice(0,300).trim();
       if(!fact||scores.has(fact)||turn.noStudio&&/\b3d studio\b/i.test(fact))continue;
+      if(video&&!model&&/\b(?:3d|blender|modeling)\b/i.test(fact)&&!/\b(?:video|montage|clip)\b/i.test(fact))continue;
+      if(model&&!video&&/\b(?:video|montage|footage)\b/i.test(fact)&&!/\b(?:3d|blender|modeling)\b/i.test(fact))continue;
       let score=0;
       for(const token of terms(fact))if(wanted.has(token))score++;
       if(score||recall)scores.set(fact,score);

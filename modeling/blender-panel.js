@@ -33,7 +33,7 @@ export async function openBlender(studio,call){
   const tools=node('div',null,'ob-row'),results=node('section'),stats=node('p'),form=node('form');
   const status=node('p'),key=node('input'),submit=node('button','Render on PC','orivane-3d-button ob-go');
   status.setAttribute('role','status');
-  head.append(node('strong','Blender'),close);
+  head.append(node('strong','Blender & games'),close);
   stats.textContent=objects.length+' visible meshes  ·  '+tris.toLocaleString()+' triangles  ·  '+(payload.size/1e6).toFixed(2)+' MB';
   const title=node('h2',state.title);
   const explain=node('p','Frame 0 includes mesh edits, modifiers and materials. The render uses studio lighting and a fitted camera.');
@@ -45,7 +45,10 @@ export async function openBlender(studio,call){
   key.type='password';key.autocomplete='off';key.placeholder='Pairing code from PC';key.setAttribute('aria-label','Blender pairing code');
   key.required=true;key.maxLength=16;key.pattern='[0-9a-fA-F]{16}';
   form.append(key,submit);
-  dialog.append(head,title,stats,explain,tools,guide,form,status,results);
+  const games=node('div');
+  dialog.append(head,title,stats,games,explain,tools,guide,form,status,results);
+  const dispose=globalThis.OrivaneGamePanel.mount(games,objects,globalThis.OrivaneForge?.target?.());
+  dialog.addEventListener('close',dispose,{once:true});
   if(!objects.length||objects.length>100||payload.size>10000000||tris>200000||objects.reduce((n,o)=>n+o.mesh.p.length/3,0)>120000){
     status.textContent='Show 1–100 objects, up to 10 MB, 120k vertices and 200k triangles.';form.hidden=true;
   }else status.textContent='Renders run on this computer. Only the scene snapshot goes to the local helper.';
@@ -65,7 +68,8 @@ export async function openBlender(studio,call){
       const preview=link('PNG','preview.png',png);
       picture.alt='Blender render of '+state.title;picture.src=preview.href;
       row.append(preview);
-      for(const [label,file] of [['Blender file','scene.blend'],['GLB','scene.glb']]){
+      for(const [label,file] of [['Blender file','scene.blend'],['GLB','scene.glb'],['FBX','scene.fbx']]){
+        if(!files[file])continue;
         row.append(link(label,file,new Blob([Uint8Array.from(atob(files[file]),v=>v.charCodeAt(0))])));
       }
       const review=node('button','Review image in chat','orivane-3d-button');
@@ -77,14 +81,15 @@ export async function openBlender(studio,call){
         await orivaneAttachImage(new File([png],'preview.png',{type:'image/png'}),'Blender preview');
         if(!attachedImage){status.textContent='Could not attach the preview. Download the PNG instead.';return;}
         if(!input.value.trim()){
-          input.value='Inspect this Blender render for clipping, proportions and materials. Suggest concrete 3D edits I can approve.';
+          input.value='/3d review this Blender render for clipping, proportions and materials. If a fix is visible, propose only the necessary edits for my approval. Otherwise explain what looks good.';
           input.dispatchEvent(new Event('input',{bubbles:true}));
         }
         dialog.close();studio.close();input.focus();
       };
       row.append(review);
       status.textContent='Blender '+s.blender+'  ·  '+s.seconds+' s  ·  '+s.triangles.toLocaleString()+' faces';
-      results.replaceChildren(picture,row,...s.warnings.map(w=>node('p',w)),node('small','Review attaches the PNG to a draft. You decide when to send it.'));
+      const report=s.visual?node('p',Math.round(s.visual.final.coverage*100)+'% visible pixel coverage · '+(s.visual.adjusted?'Camera reframed and checked again.':'Original camera framing.')):null;
+      results.replaceChildren(picture,row,...(report?[report]:[]),...s.warnings.map(w=>node('p',w)),node('small','Review attaches the PNG to a draft. You decide when to send it.'));
       form.hidden=true;guide.open=false;key.value='';results.scrollIntoView({block:'nearest'});
     }catch(error){
       status.textContent=error.name==='AbortError'?'Render timed out. Reopen Blender to retry.':

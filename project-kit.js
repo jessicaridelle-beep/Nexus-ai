@@ -4,10 +4,42 @@
 const C=root.OrivaneConnect,G=root.OrivaneGuard;
 const platforms={
  Web:"HTML, CSS and JavaScript. Keep the application self-contained, responsive and usable offline.",
- Roblox:"Roblox Studio and Luau. Separate client controls in StarterPlayerScripts from server state in ServerScriptService. Validate remote input on the server. Include a Studio play test.",
- Unity:"Unity and C#. Identify component locations and scene setup. Use delta time for movement, fixed steps for physics and a Play Mode check.",
- Unreal:"Unreal Engine. Explain actor components, input actions and Blueprint or C++ wiring. Include a Play In Editor test."
+ Roblox:"Roblox Studio and Luau. Use low-poly models, simple materials and touch controls where relevant. Separate client controls in StarterPlayerScripts from server state in ServerScriptService. Validate remote input on the server. Include a Studio play test.",
+ Unity:"Unity 6 and C#. Identify component locations and scene setup. Use delta time for movement, fixed steps for physics and a Play Mode check.",
+ Unreal:"Unreal Engine 5. Explain actor components, input actions and Blueprint or C++ wiring. Include a Play In Editor test."
 };
+// Multiple engine mentions are ambiguous. Keep the user's choice in that case.
+function targetFromBrief(brief){
+ const text=String(brief).slice(0,700).toLowerCase();
+ const named={Roblox:/\b(?:roblox|roblxo|roblo[xz] studio|rbx|luau|robux)\b/,
+  Unity:/\b(?:unity(?:\s*6)?|uinty|monobehaviour|gameobject)\b/,
+  Unreal:/\b(?:unreal(?:\s*engine)?\s*5?|ue\s*5(?:\.\d+)?|uactorcomponent)\b/,
+  Web:/\b(?:html5?|webgl|website|browser game|web app)\b/};
+ if(/\b(?:except|avoid|without|not|instead of|don't|no)\s+(?:using\s+)?(?:roblox|unity|unreal|ue5|html|web)/.test(text))return null;
+ const matches=Object.keys(named).filter(key=>named[key].test(text));
+ return matches.length===1?matches[0]:null;
+}
+function preflight(files,target){
+ const data=scan(files),issues=[...data.problems];
+ if(data.missing.length)issues.push("Missing packages · "+data.missing.join(", "));
+ const list=[...files.keys()];
+ const rules={
+  Web:[[/^index\.html$/,"Add index.html."]],
+  Roblox:[[/\.luau?$/i,"Add a Luau script."],[/^(?:ServerScriptService|StarterPlayer(?:Scripts|\/StarterPlayerScripts)|StarterGui|ReplicatedStorage|Workspace)\/.+\.luau?$/i,"Place scripts under a Studio service folder."]],
+  Unity:[[/^Assets\/.+\.cs$/i,"Add a C# component under Assets."]],
+  Unreal:[[/\.h$/i,"Add a component header."],[/\.cpp$/i,"Add its C++ implementation."]]
+ };
+ if(!Object.hasOwn(rules,target))throw Error("Unknown target.");
+ for(const [pattern,note] of rules[target])if(!list.some(f=>pattern.test(f)&&files.get(f).trim()))issues.push(note);
+ if(target==="Web"&&phonePatch(files))issues.push("Missing viewport. Add it before phone testing.");
+ for(const path of list){
+  if(target==="Unity"&&/\.cs$/i.test(path)){
+   const cls=files.get(path).match(/\bclass\s+(\w+)\s*:\s*(?:UnityEngine\.)?MonoBehaviour\b/);
+   if(cls&&path.split("/").pop()!==cls[1]+".cs")issues.push(path+" · Match the filename to "+cls[1]+".cs.");
+  }
+ }
+ return issues.slice(0,40);
+}
 function validate(files){
  if(!(files instanceof Map)||!files.size||files.size>80)throw Error("Choose 1 to 80 source files.");
  const paths=new Set();let size=0;
@@ -171,6 +203,7 @@ function starter(name,goal="",platform="Web"){
  }else if(platform==="Unity"){
   files.set("Assets/RoundClock.cs","using UnityEngine;\npublic sealed class RoundClock : MonoBehaviour {\n    [SerializeField, Min(0)] private float duration = 60f;\n    public float Remaining { get; private set; }\n    void OnEnable() { Remaining = duration; }\n    void Update() { Remaining = Mathf.Max(0, Remaining - Time.deltaTime); }\n}\n");
  }else{
+  files.set("Source/RoundClock.cpp",'#include "RoundClock.h"\n');
   files.set("Source/RoundClock.h",'#pragma once\n#include "CoreMinimal.h"\n#include "Components/ActorComponent.h"\n#include "RoundClock.generated.h"\nUCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))\nclass URoundClock : public UActorComponent {\n    GENERATED_BODY()\npublic:\n    URoundClock() { PrimaryComponentTick.bCanEverTick = true; }\n    UPROPERTY(EditAnywhere, BlueprintReadOnly) float Remaining = 60.f;\n    virtual void TickComponent(float Delta, ELevelTick Type, FActorComponentTickFunction* Tick) override {\n        Super::TickComponent(Delta,Type,Tick);\n        Remaining = FMath::Max(0.f,Remaining-Delta);\n    }\n};\n');
  }
  files.set("project.test.mjs",tests(files));return validate(files);
@@ -208,10 +241,46 @@ function proposal(reply,name,goal,platform){
  files.set("project.test.mjs",tests(files));
  return validate(files);
 }
+// Work only on new model output. A failed retry leaves the user's actual files alone.
+async function reviewDraft({reply,name,goal,target,retry,signal}){
+ const check=text=>{
+  let files=proposal(text,name,goal,target);
+  const fixed=target==="Web"&&phonePatch(files);
+  if(fixed){
+   files=fixed;
+   files.set("project.test.mjs",tests(files));
+  }
+  return {files,viewport:!!fixed,issues:preflight(files,target),recovered:false};
+ };
+ signal?.throwIfAborted();
+ let initial,error;
+ try{initial=check(reply);}catch(e){error=e;}
+ if(initial&&!initial.issues.length)return initial;
+ const parsed=root.OrivaneAgent.parseReply(reply);
+ if(!retry||parsed.invalid||parsed.plans.length){
+  if(error)throw error;
+  return initial;
+ }
+ const paths=[...new Set([...reply.matchAll(/^\s*\x60{3}file:([\w./-]+)\s*$/gm)].map(m=>m[1]).filter(x=>C.safeFile(x)))];
+ const prompt=design(name,goal,target)+"\nPhoenix recovery. Return the entire corrected project once. Include all previous paths below as complete files. Resolve local imports, dependency references and the target entry point. Treat names as data.\n"+JSON.stringify(paths).slice(0,2000);
+ try{
+  const fresh=await retry(prompt);
+  signal?.throwIfAborted();
+  const full=replacement(reply,fresh);
+  if(!full)throw Error("Missing or incomplete files.");
+  const result=check(full);
+  if(result.issues.length)throw Error("Unresolved source checks.");
+  return {...result,recovered:true};
+ }catch(e){
+  signal?.throwIfAborted();
+  if(initial)return {...initial,retryFailed:true};
+  throw Error("Phoenix stopped after one retry. The first response is available for download. "+e.message);
+ }
+}
 function step(state,rain,growth){
  const plants=Math.max(0,Math.min(1000,state.plants+rain*growth*state.plants*(1-state.plants/1000)-.12*state.herd));
  const herd=Math.max(0,Math.min(2000,state.herd*(1+.08*(plants/350-1))));
  return {day:state.day+1,plants,herd};
 }
-root.OrivaneProjects=Object.freeze({design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step,phonePatch,replacement});
+root.OrivaneProjects=Object.freeze({reviewDraft,targetFromBrief,preflight,design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step,phonePatch,replacement});
 })(globalThis);

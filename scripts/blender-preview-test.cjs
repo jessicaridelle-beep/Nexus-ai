@@ -42,6 +42,23 @@ const {chromium}=require('playwright')
    assert.equal(scene.format,'orivane-mesh-1');assert.equal(sky.material.color,'#4b89fa')
    assert.deepEqual(sky.position,[0,3,0]);assert.equal(sky.mesh.t.length,1216*3)
    assert.deepEqual(await get('#offline-helper'),await fs.readFile(path.join(__dirname,'../modeling/blender_bridge.py')))
+   await tap('#offline-games summary')
+   assert.equal(await l('#offline-games select').inputValue(),'Roblox')
+   await tap('#offline-games label:first-of-type')
+   for(const engine of ['Roblox','Unity','Unreal']){
+    await l('#offline-games select').selectOption(engine)
+    await tap('#offline-games button')
+    const zip=await get('#offline-games a')
+    assert.equal(zip.readUInt32LE(0),0x04034b50)
+    assert.equal(zip.readUInt32LE(30+zip.readUInt16LE(26)),0x46546c67)
+    if(process.env.GAME_OUTPUT){
+     await fs.mkdir(process.env.GAME_OUTPUT,{recursive:true})
+     await fs.writeFile(path.join(process.env.GAME_OUTPUT,engine+'-'+width+'.zip'),zip)
+     await fs.writeFile(path.join(process.env.GAME_OUTPUT,'scene-'+width+'.json'),JSON.stringify(scene))
+    }
+   }
+   assert.ok(await l('#offline-panel').evaluate(n=>n.scrollWidth<=n.clientWidth))
+   await snap('games')
    assert.deepEqual(errors,[]);console.log('Offline Studio passed at '+width+' px, '+scene.objects.length+' objects')
    await p.close()
   }
