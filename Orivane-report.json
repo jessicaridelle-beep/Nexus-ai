@@ -1,14 +1,42 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-27T12:46:54.487Z",
-  "commit": "2b589261468b58e7d540fe9e2215ef1ba1025a35",
+  "generatedAt": "2026-12-27T12:49:58.473Z",
+  "commit": "65559a7d6385156eb66e08733286a06599114025",
   "codeChecks": {
-    "passed": 87,
+    "passed": 104,
     "failed": 0,
     "checks": [
       {
         "name": "JavaScript syntax: agent-tools.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/adapters.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/archive.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/exports.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/host.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/studio.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/viewport.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: agent/world.js",
         "status": "pass"
       },
       {
@@ -112,6 +140,18 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: modeling/blender-panel.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: modeling/game-kit.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: modeling/game-panel.js",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: modeling/host.js",
         "status": "pass"
       },
@@ -160,6 +200,26 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: scripts/agent-browser.cjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/agent-studio.test.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/blender-preview-test.cjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/build-agent-studio.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/build-blender-preview.mjs",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: scripts/build-workspace-preview.mjs",
         "status": "pass"
       },
@@ -180,6 +240,10 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: scripts/game-export.test.mjs",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: scripts/guardian.test.mjs",
         "status": "pass"
       },
@@ -197,6 +261,10 @@
       },
       {
         "name": "JavaScript syntax: scripts/orivane-diagnostics.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/reliability.test.mjs",
         "status": "pass"
       },
       {
@@ -359,10 +427,18 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 40,
+    "passed": 46,
     "failed": 0,
     "skipped": 1,
     "checks": [
+      {
+        "name": "Browser: city command and reviewed specialist proposals",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: synthetic Evolution Lab replay controls",
+        "status": "pass"
+      },
       {
         "name": "Browser: public connector on mobile, link navigation and consent",
         "status": "pass"
@@ -473,6 +549,22 @@
       },
       {
         "name": "Browser: Arena compares two modes without adding chat turns",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: phone preview measures its frame and accepts a touch after a one-pass fix",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: Overdrive V2 reserves one Phoenix repair and keeps both project files",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: interrupted developer stream stays inert if the retry drops a file",
+        "status": "pass"
+      },
+      {
+        "name": "Browser: game targets, source checks and one authorized Forge recovery",
         "status": "pass"
       },
       {
