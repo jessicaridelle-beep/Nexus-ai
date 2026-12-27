@@ -535,6 +535,14 @@ async function sendMessage(value){
  const turn=OrivaneChat.interpret(value);
  // Only the original request may enter an editor, change a scene or generate an image.
  const withAttachment=!!(imageAttachment||attachedContext);
+ if(!withAttachment&&window.OrivaneCity&&/^\/agent(?:\s|$)/i.test(value.trim())){
+  const brief=value.trim().slice(6).trim().slice(0,500);
+  const reply="Your city is ready to preview. Tap streets to visit the three delivery stops, or run Test to inspect the route.";
+  conversation.push({role:"assistant",content:reply});saveMemory();
+  finalRow=addMessage("assistant",reply);
+  window.OrivaneCity.card(finalRow.querySelector(".assistant-message-content")||finalRow,brief);
+  chatNote.textContent="Agent Studio · no model request";return reply;
+ }
  // Image content alone must never activate editing. Only a typed review command can.
  const review3D=imageAttachment&&!attachedContext&&/^\/3d\s+review\b/i.test(value.trim());
  const modeling=(withAttachment&&!review3D)||turn.literal||turn.noStudio?null:await window.Orivane3DHost?.prepare(value);

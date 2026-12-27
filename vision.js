@@ -13,7 +13,7 @@ function waitFor(media,event,signal){
 }
 root.OrivaneDesk.tools.register("vision","Vision",(v,u)=>{
  const {el,button,field,group,select,notice}=u;
- let index=null,url="",current=0,cues=[],action=null,raf=0,live=true,frameIndex=0,ready=false,point=null,last=null,trackPath=[],report=null,resizeTimer;
+ let analysis=null,index=null,url="",current=0,cues=[],action=null,raf=0,live=true,frameIndex=0,ready=false,point=null,last=null,trackPath=[],report=null,resizeTimer;
  const file=el("input");file.type="file";file.accept="video/*,.mp4,.mov,.webm";
  const video=el("video");video.preload="auto";video.playsInline=true;video.hidden=true;
  const mode=select(["Smart","Fast","Standard","Detailed","Frame by frame"],"Smart");
@@ -147,7 +147,7 @@ root.OrivaneDesk.tools.register("vision","Vision",(v,u)=>{
  }
  function cancel(tell=false){
   clearTimeout(resizeTimer);pause();
-  action?.abort();action=null;
+  action?.abort();action=null;analysis?.abort();analysis=null;
   lock(false);if(tell)status.textContent="Stopped. No further frames are being processed.";
  }
  function reset(){
@@ -231,10 +231,11 @@ root.OrivaneDesk.tools.register("vision","Vision",(v,u)=>{
   if(exact&&!index){lock(false);return notice("Precise decoding is unavailable for this recording.");}
   events.replaceChildren();report=null;trackPath=[];
   const samples=exact?index.sorted.length:Math.min(600,Math.max(1,Math.ceil(video.duration*({Smart:3,Fast:1,Standard:2,Detailed:6}[mode.value]||2))));
-  const diffs=[],changes=[];let prior=null,count=0,duplicates=0;
+  const watch=F.gameplay(),diffs=[],changes=[];let prior=null,count=0,duplicates=0;
   const initial=point?{...point}:null;last=null;
   const measure=(img,seconds,i)=>{
    const gray=luminance(img),delta=F.difference(prior,gray);
+   watch.push(gray,seconds);
    if(prior&&delta<.002)duplicates++;
    if(prior&&delta>.115)changes.push({seconds,delta,i});
    if(prior&&point)point=F.track(prior,gray,point);
@@ -252,7 +253,8 @@ root.OrivaneDesk.tools.register("vision","Vision",(v,u)=>{
    }
    signal.throwIfAborted();
    const ranked=changes.sort((a,b)=>b.delta-a.delta).slice(0,80).sort((a,b)=>a.seconds-b.seconds);
-   report={mode:mode.value,exact,count,duplicates,changeCount:changes.length,highlights:ranked,trackPath};
+   const findings=watch.finish();
+   report={findings,mode:mode.value,exact,count,duplicates,changeCount:changes.length,highlights:ranked,trackPath};
    status.textContent=count+(exact?" decoded frames":" time samples")+" · "+duplicates+" near repeats · "+changes.length+" sharp changes"+(initial&&!point?" · marker lost":"");
    const bars=el("div","ov-bars"),marks=el("div","od-row");
    for(let j=0;j<120;j++){
@@ -262,6 +264,27 @@ root.OrivaneDesk.tools.register("vision","Vision",(v,u)=>{
     const item=button(F.stamp(hit.seconds),()=>jump(index?F.nearest(index.sorted,hit.seconds*1e6):hit.seconds*1000));marks.append(item);
    }
    events.append(bars,el("p","od-muted","Brightness changes over time. Markers flag possible cuts, UI changes or glitches for you to review."),marks);
+   const inspectList=el("div","od-row");
+   events.append(el("h3","od-label","Gameplay review · "+findings.length+" intervals"),
+    el("p","od-muted","Static views, dark screens and sudden jumps can include pauses or transitions. Scrub each interval before filing a bug."),inspectList);
+   for(const hit of findings.slice(0,20)){
+    const pos=Math.max(0,hit.start-.15);
+    inspectList.append(button(hit.kind+" · "+F.stamp(hit.start)+" – "+F.stamp(hit.end),()=>jump(index?F.nearest(index.sorted,pos*1e6):pos*1000)));
+   }
+   if(findings.length&&root.OrivaneCity?.review){
+    const response=el("p","od-muted");
+    const ask=button("Review measurements with AI",async()=>{
+     if(analysis){analysis.abort();return;}
+     const ctl=analysis=new AbortController();
+     response.textContent="Reviewing the scan…";ask.textContent="Cancel review";
+     try{
+      const answer=await root.OrivaneCity.review({exact,count,duplicates,findings:findings.slice(0,15)},ctl.signal,true);
+      if(!ctl.signal.aborted)response.textContent=answer;
+     }catch(e){response.textContent=ctl.signal.aborted?"":e.message;}
+     finally{if(analysis===ctl)analysis=null;ask.textContent="Review measurements with AI";}
+    });
+    events.append(ask,response);
+   }
    if(mode.value==="Smart"&&ranked.length&&!initial){
     const peak=ranked.reduce((a,b)=>a.delta>b.delta?a:b);
     const saved=status.textContent;

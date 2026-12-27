@@ -343,9 +343,9 @@ class Studio(BaseHTTPRequestHandler):
             name = '/index.html'
         path = self.root / name[1:]
         if (self.headers.get('Host') != '127.0.0.1:8812'
-            or not re.fullmatch(r'/(?:modeling/)?[A-Za-z0-9_-]+\.(?:js|css|svg|json|html|py)', name)
+            or not re.fullmatch(r'/(?:(?:modeling|agent)/)?[A-Za-z0-9_-]+\.(?:js|css|svg|json|html|py)', name)
             or (path.suffix == '.py' and name != '/modeling/blender_bridge.py')
-            or path.resolve().parent not in (self.root, self.root / 'modeling')
+            or path.resolve().parent not in (self.root, self.root / 'modeling', self.root / 'agent')
             or path.is_symlink() or not path.is_file()):
             self.send_error(404)
             return

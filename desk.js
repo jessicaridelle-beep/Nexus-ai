@@ -101,6 +101,7 @@ function launch(id){close();$(id)?.click();}
 tools.register("hub","Workspaces",v=>{
  const sections=[
  ["Quick access",[
+  ["Agent Studio","Build, test and export a city · /agent","agent","city"],
   ["Connect","GitHub, Blender, MCP and plugin workflows","globe","connect"],
   ["Observatory","Response times, service health and tests","grid","observatory"],
   ["Forge Projects","Edit files, inspect dependencies and run web previews","folder","builder"],

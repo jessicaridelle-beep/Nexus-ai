@@ -1,6 +1,27 @@
 # ORIVANE
 Your personal AI platform.
 
+## Agent Studio
+
+Open **Workspaces → Agent Studio** or try `/agent a dense night city with 25 residents and three bridges`. **Play city here** embeds the local preview. The standalone editor in [agent/index.html](agent/index.html) also runs without an account. Generation uses seeded rules, three city styles, 3–5 blocks per side, up to three crossings and up to 40 residents. The brief parser recognizes common size, style and population phrases. Use the controls for exact choices.
+
+- **Play** starts the delivery run. Tap streets or numbered stops, use the arrows or WASD, and drag to pan. **People** shows a resident’s schedule and route. Each person follows a computed path and switches to a local walk when cut off.
+- **Test lab** checks connected streets, resident schedules, deliveries and legal movement. Close the bridges, replay the failed run and try **Repair route**. A repair adds one crossing only if a fresh test passes. **Undo** restores the previous map. The background suite checks 24 variations, including six closed crossings.
+- **Memory** saves up to 24 local projects with settings, notes, 20 history entries and the last walk. Export a project JSON file as a backup. A browser may isolate storage between local files. Project files include the brief and notes. Game and engine exports exclude both.
+- **Export** offers a playable offline HTML game, GLB geometry, a test report, a project file and an editor ZIP. Extract the ZIP and review its README before running the Roblox Studio local plugin, Unity Editor menu script or Unreal Editor Python tool on a test scene. The native tools import static geometry. The Unreal Python version creates an uncolored blockout. Use GLB for color. Nothing publishes automatically.
+
+### Model and replay controls
+
+In the embedded editor, Overdrive V3 asks the selected model for architecture, transport and population settings. The scheduler allows up to two concurrent cloud requests. Local models and Gaming mode run serially. You review all five validated settings before building. Canceling, an invalid proposal or a timeout leaves your current build intact. Both the brief and the optional playtest review require separate confirmation. The standalone HTML keeps the local generator and omits the model buttons.
+
+In **AI backend**, detect installed Ollama models first. Optionally select a lighter model for short Fast replies and another for Thinking or Pro. The main and coding model settings remain available. No models are installed automatically. The local stream displays its first token immediately and groups subsequent bursts for up to 16 ms.
+
+**Evolution Lab → Replay routing tests** lets you step through synthetic inputs, find failures and rerun checks. **Vision → Scan recording** marks static views, dark screens and short visual jumps for review. A pause can look like a freeze. Only the optional, confirmed measurement review sends timestamps and counts to the selected model.
+
+### Portable build and checks
+
+Run `node scripts/build-agent-studio.mjs`, then `node scripts/agent-browser.cjs ORIVANE-Agent-Studio.html` with Playwright and Chromium available. Run `node --test scripts/*.test.mjs voice/tests/*.test.mjs` for model, routing and export tests. Native editors are separate integration checks.
+
 [Open ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/) · [50-feature guide and PC setup](CONNECT.md) · [Latest diagnostic report](Orivane-report.json)
 
 Use **Workspaces → Chat speed** to set routing, Gaming mode and local model preferences. **Observatory** separates time to first text from total time and shows the latest diagnostics. **Connect** groups public GitHub access, local plugins, model servers, Blender export and permission controls.

@@ -90,6 +90,35 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ await check("Browser: city command and reviewed specialist proposals",()=>withPage(local,(_,payload)=>{
+  const question=payload.messages.at(-1).content;
+  return json(question.includes("Architecture")?'{"look":"autumn","density":41}':
+   question.includes("Population")?'{"people":23}':question.includes("Transport")?'{"blocks":3,"bridges":2}':"Check the blocked attempts.");
+ },async(page,count)=>{
+  const row=await send(page,"/agent a dense night city with 15 residents");
+  await row.getByText("Play city here").click();
+  const inline=row.frameLocator("iframe");
+  await inline.locator("#models").waitFor();
+  assert.equal(await inline.locator("#people").inputValue(),"15");
+  await row.getByText("Close preview").click();await row.getByText("Open Agent Studio").click();
+  const studio=page.frameLocator("#odPanel iframe");
+  await studio.locator("#models").waitFor();
+  assert.equal(await studio.locator("#look").inputValue(),"midnight");assert.equal(count(),0);
+  page.once("dialog",d=>d.accept());await studio.locator("#models").click();
+  stage="city_model_proposal";await studio.locator("#accept").waitFor();
+  assert.equal(await studio.locator("#people").inputValue(),"15");
+  await studio.locator("#accept").click();assert.equal(await studio.locator("#people").inputValue(),"23");
+  assert.equal(count(),3);
+  await studio.locator("#run").click();page.once("dialog",d=>d.accept());await studio.locator("#analyze").click();
+  await studio.getByText(/Model review · Check/).waitFor();assert.equal(count(),4);
+ }));
+ await check("Browser: synthetic Evolution Lab replay controls",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  await page.evaluate(()=>OrivaneDesk.tools.open("lab"));
+  const view=page.locator("#odPanel .ev-replay");await view.locator("summary").click();
+  await view.getByText("Play",{exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector(".ev-replay input").value)>0);
+  await view.getByText("Run again").click();assert.equal(await view.locator("input").inputValue(),"0");assert.equal(count(),0);
+ }));
  await check("Browser: public connector on mobile, link navigation and consent",()=>withPage(local,()=>json("Unexpected remote answer"),async page=>{
   const endpoint="https://orivane-mcp.jessicaridelle.workers.dev/mcp";
   const panel=page.locator("#odPanel");

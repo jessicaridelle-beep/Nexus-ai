@@ -101,3 +101,21 @@ test("Auto switches once on quota and keeps rate limits, offline and images sepa
  const r=await client.request(msg),next=await client.takeFallback(r,"model_quota");
  assert.match(await next.text(),/OK/);assert.equal(client.takeFallback(r,"model_quota"),null);assert.equal(localCalls,1);
 });
+
+test("Opt-in Ollama routes use the short and deep presets, preserving the first token and full order",async()=>{
+ const seen=[];
+ const context=vm.createContext({document:{readyState:"loading",addEventListener(){}},Response,AbortController,setTimeout,clearTimeout,
+  TextEncoder,TextDecoder,ReadableStream,fetch:async(url,args)=>{
+   assert.equal(url,"http://127.0.0.1:11434/api/chat");
+   seen.push(JSON.parse(args.body).model);
+   return new Response(["A","B","C","D"].map(content=>JSON.stringify({message:{content}})).join("\n")+'\n{"done":true}\n');
+  },localStorage:{getItem:()=>JSON.stringify({mode:"ollama",ollamaModel:"general",quickModel:"light",reasonModel:"reason"})}});
+ vm.runInContext(readFileSync("local-ai.js","utf8"),context);
+ for(const extra of [{mode:"fast"},{mode:"pro"},{mode:"thinking"},{mode:"fast",developerMode:true}]){
+  const res=await context.OrivaneLocal.request({...msg,...extra});
+  const events=(await res.text()).trim().split("\n\n").map(row=>JSON.parse(row.slice(6)));
+  assert.equal(events[1].response,"A");assert.equal(events.map(x=>x.response||"").join(""),"ABCD");
+  assert.equal(events.at(-1).orivaneEvent,"done");assert.ok(events.length<6);
+ }
+ assert.deepEqual(seen,["light","reason","reason","general"]);
+});

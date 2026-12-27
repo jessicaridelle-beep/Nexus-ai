@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ORIVANE · Agent Studio</title>
+<link rel="stylesheet" href="studio.css?v=1">
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="32" height="32" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3"><circle cx="18" cy="18" r="13"/><ellipse cx="18" cy="18" rx="18" ry="6" transform="rotate(-38 18 18)"/></svg><b>ORIVANE</b><span>Agent Studio</span></div>
+ <div class="actions"><button id="projects">Projects</button><button id="save">Save</button><button id="export" class="sun">Export ↗</button></div>
+</header>
+<main>
+ <section class="work">
+  <div id="stage">
+   <div id="map"></div>
+   <div class="floating"><span id="mode">LIVE</span><strong id="title"></strong></div>
+   <div class="tools">
+    <button data-camera="closer" aria-label="Zoom in">＋</button><button data-camera="farther" aria-label="Zoom out">−</button>
+    <button data-camera="turn" aria-label="Rotate map">↻</button><button data-camera="reset" aria-label="Reset view">⛶</button>
+   </div>
+   <div id="mission"></div>
+   <div id="arrows" hidden><button data-move="up">↑</button><button data-move="left">←</button><button data-move="down">↓</button><button data-move="right">→</button></div>
+  </div>
+  <div class="transport">
+   <button id="play" class="sun">Play</button><button id="run">▶ Test</button>
+   <button id="pause" aria-label="Pause or resume replay">Ⅱ</button>
+   <input type="range" min="0" max="1" value="0" id="scrub" aria-label="Replay frame">
+   <output id="frame"></output>
+  </div>
+  <div class="stats" id="stats"></div>
+ </section>
+ <aside>
+  <nav><button data-tab="create" aria-pressed="true">Build</button><button data-tab="citizens">People</button><button data-tab="test">Test lab</button><button data-tab="memo">Memory</button></nav>
+  <section id="create" class="tab">
+   <form id="form">
+    <label for="brief">Describe a city</label>
+    <textarea id="brief" rows="3" maxlength="500" required></textarea>
+    <div class="examples"><button type="button" data-preset="harbor">Canal</button><button type="button" data-preset="midnight">Night city</button><button type="button" data-preset="autumn">Woodland</button></div>
+    <button id="build" class="sun wide">Build from brief</button>
+    <button id="models" type="button" class="wide" hidden>Overdrive V3 · Ask 3 specialists</button>
+    <small id="processing" role="status">Local generation · no model request</small>
+   </form>
+   <section id="proposed" hidden><h3>Proposed settings</h3><p></p><button id="accept">Build proposal</button> <button id="reject">Dismiss</button></section>
+   <div class="line"><h2>World settings</h2><button id="shuffle" class="text">New seed ↻</button></div>
+   <div id="settings">
+    <label>District<select id="look"><option value="harbor">Canal</option><option value="midnight">Night</option><option value="autumn">Autumn</option></select></label>
+    <label>Size<select id="blocks"><option value="3">Small</option><option value="4">Medium</option><option value="5">Large</option></select></label>
+    <label>Residents<input type="number" id="people" min="0" max="40"></label>
+    <label>Bridges<input type="number" id="bridges" min="0" max="3"></label>
+    <label class="full">Buildings <output id="amount"></output><input type="range" id="density" min="15" max="95"></label>
+   </div>
+   <div class="line"><button id="apply">Apply settings</button><button class="text" id="undo">Undo</button></div>
+   <p class="tip">Tap a street to walk there. Drag the map to pan. Reach all three stops in order.</p>
+  </section>
+  <section id="citizens" class="tab" hidden>
+   <h2>Resident schedules</h2>
+   <label>Follow a resident<select id="person"></select></label>
+   <p id="activity"></p>
+   <p class="tip" id="journey"></p>
+   <label>Simulation speed<select id="tempo"><option value="0">Paused</option><option value="0.5">Half speed</option><option value="1" selected>Normal</option><option value="2">Double speed</option><option value="5">5× speed</option></select></label>
+   <p class="tip">The dotted line shows the full trip. Residents switch to a local walk if a bridge closure cuts off their destination. Replay uses its own clock.</p>
+  </section>
+  <section id="test" class="tab" hidden>
+   <h2>Route inspector</h2>
+   <p id="result"></p><div id="checks"></div>
+   <div class="line"><button id="break">Close bridges</button><button id="repair" class="sun">Repair route</button></div>
+   <h3>Playtest observations</h3><p class="tip" id="observations"></p>
+   <button id="analyze" class="wide" hidden>Ask the model about this run</button><p class="tip" role="status" id="feedback"></p>
+   <button id="sweep" class="wide">Test 24 city variations</button><p class="tip" role="status" id="coverage"></p>
+   <h3>Recorded steps</h3><div id="events"></div>
+   <div class="line"><button id="watch">Replay last walk</button><button id="reset">Restart</button></div>
+   <p class="tip">Tests use this map’s actual streets. Closing bridges creates a reproducible failure. Repair tries one crossing and reruns the checks.</p>
+  </section>
+  <section id="memo" class="tab" hidden>
+   <h2>Project memory</h2>
+   <label>Project name<input id="name" maxlength="52"></label>
+   <label>Decisions and next steps<textarea id="notes" rows="5" maxlength="1600"></textarea></label>
+   <button id="duplicate" class="wide">Save as a new project</button>
+   <h3>Build history</h3><div id="history"></div>
+   <p class="tip">Save to keep the notes, settings, last walk and recent checks on this device. Download a project file to move your work to another device.</p>
+  </section>
+ </aside>
+</main>
+<footer><span id="notice" role="status"></span><span id="technical"></span></footer>
+<dialog id="library"><div class="line"><h2>Local projects</h2><button data-close>Close</button></div>
+<div id="items"></div><button id="import">Open project file</button><input id="upload" type="file" accept=".json" hidden></dialog>
+<dialog id="files"><div class="line"><h2>Export project</h2><button data-close>Close</button></div>
+ <button id="game">Playable game · HTML<span>Keyboard and touch controls, runs offline</span></button>
+ <button id="project">Editable project · JSON<span>Includes your notes, brief and last recording</span></button>
+ <button id="glb">3D scene · GLB<span>Static buildings, trees, water and streets</span></button>
+ <button id="native">Studio importers · ZIP<span>Roblox Studio, Unity 6 and Unreal Engine 5</span></button>
+ <button id="report">Playtest report · JSON<span>Route, checks and saved steps</span></button>
+ <p class="tip" id="fileStatus">The game and engine files exclude your brief and notes. Native importers build static geometry. Open the HTML for the playable simulation.</p>
+</dialog>
+<script src="../modeling/game-kit.js?v=1"></script><script src="archive.js?v=1"></script><script src="world.js?v=1"></script><script src="viewport.js?v=1"></script><script src="adapters.js?v=1"></script><script src="exports.js?v=1"></script><script src="studio.js?v=1"></script>
+</body></html>
