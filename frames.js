@@ -167,6 +167,38 @@ function difference(a,b){
  let total=0;for(let i=0;i<a.length;i++)total+=Math.abs(a[i]-b[i]);
  return total/(a.length*255);
 }
+// Mark intervals to inspect. A paused game and a frozen game can look identical.
+function gameplay(){
+ let last=null,lastTime=0,still=null,black=null,prev=null,previousDelta=0;
+ const findings=[];
+ function add(kind,start,end){
+  if(findings.length<120)findings.push({kind,start:+start.toFixed(3),end:+end.toFixed(3)});
+ }
+ function closeStill(){
+  if(still!==null&&lastTime-still>=1.2)add("Static view",still,lastTime);
+  still=null;
+ }
+ function closeBlack(){
+  if(black!==null&&lastTime-black>=.35)add("Dark screen",black,lastTime);
+  black=null;
+ }
+ function push(gray,seconds){
+  const delta=difference(last,gray);
+  let dark=0;
+  for(const sample of gray)if(sample<14)dark++;
+  if(dark>=gray.length*.985){
+   closeStill();if(black===null)black=seconds;
+  }else{
+   if(black===null&&last&&delta<.002){if(still===null)still=lastTime;}
+   else closeStill();
+   closeBlack();
+  }
+  if(prev&&previousDelta>.28&&delta>.28&&seconds-lastTime<.25&&difference(prev,gray)<.034)add("Brief visual jump",lastTime,seconds);
+  prev=last;last=gray;lastTime=seconds;previousDelta=delta;
+ }
+ function finish(){closeStill();closeBlack();return findings.slice();}
+ return {push,finish};
+}
 // Match a selected 7x7 luminance patch in a small search window.
 function track(previous,current,point,w=64,h=36){
  const x=Math.min(w-4,Math.max(3,point.x)),y=Math.min(h-4,Math.max(3,point.y));
@@ -180,5 +212,5 @@ function track(previous,current,point,w=64,h=36){
  }
  return best/49>48?null:result;
 }
-root.OrivaneFrames=Object.freeze({indexMP4,decode,nearest,stamp,captions,transcript,mono,webVTT,difference,track});
+root.OrivaneFrames=Object.freeze({indexMP4,decode,nearest,stamp,captions,transcript,mono,webVTT,difference,track,gameplay});
 })(globalThis);

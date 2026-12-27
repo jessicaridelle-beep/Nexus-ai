@@ -30,7 +30,10 @@ async function team({kind,text,signal,targets,update=()=>{},call=ask}){
   signal.throwIfAborted();results[i]={role,...result};update(i,results[i]);return results[i];
  };
  const n=kind==="arena"?roles.length:roles.length-1;
- if(parallel&&!(root.OrivaneLocal.mode()!=="cloud"&&targets.includes("selected"))){
+ // Development stages depend on the actual proposal. Keep independent reviews parallel.
+ if(kind==="code"){
+  for(let i=0;i<n;i++)await execute(i,results.slice());
+ }else if(parallel&&!(root.OrivaneLocal.mode()!=="cloud"&&targets.includes("selected"))){
   await Promise.all(roles.slice(0,n).map((_,i)=>execute(i)));
  }else for(let i=0;i<n;i++)await execute(i);
  if(kind!=="arena")await execute(n,results.slice());

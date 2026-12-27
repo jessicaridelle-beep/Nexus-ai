@@ -53,7 +53,36 @@ function mount(parent){
  for(const name of ["All","Failures",...groups]){
   const b=make("button","od-btn",name);b.type="button";b.onclick=()=>draw(name);filters.append(b);
  }
- parent.append(top,footer,filters,table);draw("All");
+ const replay=make("details","ev-replay"),question=make("p"),verdict=make("strong");
+ const scrub=make("input"),play=make("button","od-btn","Play"),again=make("button","od-btn","Run again"),jump=make("button","od-btn","Next failure");
+ scrub.type="range";scrub.min=0;scrub.max=result.total-1;scrub.value=0;scrub.setAttribute("aria-label","Test number");
+ let index=0,timer;
+ const pause=()=>{clearInterval(timer);timer=null;play.textContent="Play";};
+ function show(i){
+  index=i;scrub.value=i;const r=result.rows[i];
+  question.textContent=(i+1)+" / "+result.total+" · "+r.group+" — "+r.prompt;
+  verdict.className=r.passed?"ev-good":"ev-bad";
+  verdict.textContent="Expected "+r.expected+" · Routed to "+r.actual+" · "+r.ms.toFixed(2)+" ms";
+  jump.disabled=result.passed===result.total;
+ }
+ scrub.oninput=()=>{pause();show(Number(scrub.value));};
+ play.onclick=()=>{
+  if(timer)return pause();
+  if(index===result.total-1)show(0);
+  play.textContent="Pause";timer=setInterval(()=>{
+   if(!parent.isConnected||!replay.open||index>=result.total-1)return pause();
+   show(index+1);
+  },900);
+ };
+ replay.ontoggle=()=>{if(!replay.open)pause();};
+ again.onclick=()=>{pause();Object.assign(result,run());show(0);draw("All");
+  const score=Math.round(100*result.passed/result.total)+"%";
+  meter.firstChild.textContent=score;meter.style.setProperty("--score",score);
+  desc.querySelector("h3").textContent=result.passed+" of "+result.total+" checks passed";
+  desc.querySelector("p").textContent=result.ms.toFixed(2)+" ms of local routing time · No model calls";};
+ jump.onclick=()=>{pause();for(let i=1;i<=result.total;i++){const next=(index+i)%result.total;if(!result.rows[next].passed)return show(next);}};
+ replay.append(make("summary","","Replay routing tests"),question,verdict,scrub,play,jump,again);
+ parent.append(top,footer,replay,filters,table);show(0);draw("All");
 }
 root.OrivaneLab=Object.freeze({world,evaluate,run,mount});
 if(!root.document)return;

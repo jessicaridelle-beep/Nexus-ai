@@ -4,10 +4,42 @@
 const C=root.OrivaneConnect,G=root.OrivaneGuard;
 const platforms={
  Web:"HTML, CSS and JavaScript. Keep the application self-contained, responsive and usable offline.",
- Roblox:"Roblox Studio and Luau. Separate client controls in StarterPlayerScripts from server state in ServerScriptService. Validate remote input on the server. Include a Studio play test.",
- Unity:"Unity and C#. Identify component locations and scene setup. Use delta time for movement, fixed steps for physics and a Play Mode check.",
- Unreal:"Unreal Engine. Explain actor components, input actions and Blueprint or C++ wiring. Include a Play In Editor test."
+ Roblox:"Roblox Studio and Luau. Use low-poly models, simple materials and touch controls where relevant. Separate client controls in StarterPlayerScripts from server state in ServerScriptService. Validate remote input on the server. Include a Studio play test.",
+ Unity:"Unity 6 and C#. Identify component locations and scene setup. Use delta time for movement, fixed steps for physics and a Play Mode check.",
+ Unreal:"Unreal Engine 5. Explain actor components, input actions and Blueprint or C++ wiring. Include a Play In Editor test."
 };
+// Multiple engine mentions are ambiguous. Keep the user's choice in that case.
+function targetFromBrief(brief){
+ const text=String(brief).slice(0,700).toLowerCase();
+ const named={Roblox:/\b(?:roblox|roblxo|roblo[xz] studio|rbx|luau|robux)\b/,
+  Unity:/\b(?:unity(?:\s*6)?|uinty|monobehaviour|gameobject)\b/,
+  Unreal:/\b(?:unreal(?:\s*engine)?\s*5?|ue\s*5(?:\.\d+)?|uactorcomponent)\b/,
+  Web:/\b(?:html5?|webgl|website|browser game|web app)\b/};
+ if(/\b(?:except|avoid|without|not|instead of|don't|no)\s+(?:using\s+)?(?:roblox|unity|unreal|ue5|html|web)/.test(text))return null;
+ const matches=Object.keys(named).filter(key=>named[key].test(text));
+ return matches.length===1?matches[0]:null;
+}
+function preflight(files,target){
+ const data=scan(files),issues=[...data.problems];
+ if(data.missing.length)issues.push("Missing packages · "+data.missing.join(", "));
+ const list=[...files.keys()];
+ const rules={
+  Web:[[/^index\.html$/,"Add index.html."]],
+  Roblox:[[/\.luau?$/i,"Add a Luau script."],[/^(?:ServerScriptService|StarterPlayer(?:Scripts|\/StarterPlayerScripts)|StarterGui|ReplicatedStorage|Workspace)\/.+\.luau?$/i,"Place scripts under a Studio service folder."]],
+  Unity:[[/^Assets\/.+\.cs$/i,"Add a C# component under Assets."]],
+  Unreal:[[/\.h$/i,"Add a component header."],[/\.cpp$/i,"Add its C++ implementation."]]
+ };
+ if(!Object.hasOwn(rules,target))throw Error("Unknown target.");
+ for(const [pattern,note] of rules[target])if(!list.some(f=>pattern.test(f)&&files.get(f).trim()))issues.push(note);
+ if(target==="Web"&&phonePatch(files))issues.push("Missing viewport. Add it before phone testing.");
+ for(const path of list){
+  if(target==="Unity"&&/\.cs$/i.test(path)){
+   const cls=files.get(path).match(/\bclass\s+(\w+)\s*:\s*(?:UnityEngine\.)?MonoBehaviour\b/);
+   if(cls&&path.split("/").pop()!==cls[1]+".cs")issues.push(path+" · Match the filename to "+cls[1]+".cs.");
+  }
+ }
+ return issues.slice(0,40);
+}
 function validate(files){
  if(!(files instanceof Map)||!files.size||files.size>80)throw Error("Choose 1 to 80 source files.");
  const paths=new Set();let size=0;
@@ -28,8 +60,42 @@ function scan(files){
   extensions[ext]=(extensions[ext]||0)+1;
   lines+=text.split("\n").length;
   if(name==="package.json"){
-   try{const parsed=JSON.parse(text);manifest={...parsed.dependencies,...parsed.devDependencies};}
+   try{
+    const parsed=JSON.parse(text);
+    if(!parsed||Array.isArray(parsed)||typeof parsed!=="object")throw Error();
+    for(const section of ["dependencies","devDependencies","peerDependencies","optionalDependencies"]){
+     if(!Object.hasOwn(parsed,section))continue;
+     const entries=parsed[section];
+     if(!entries||typeof entries!=="object"||Array.isArray(entries)){problems.push("package.json · "+section+" must be an object.");continue;}
+     for(const [id,version] of Object.entries(entries)){
+      if(!/^(?:@[\w.-]+\/)?[\w.-]+$/.test(id)||typeof version!=="string"||!version.trim()){
+       problems.push("Check dependency "+id.slice(0,80)+" in "+section+".");continue;
+      }
+      Object.defineProperty(manifest,id,{value:version,configurable:true,enumerable:true});
+     }
+    }
+   }
    catch{problems.push("Fix package.json syntax before editing dependencies.");}
+  }
+  if(/^html?$/.test(ext)){
+   // Static feedback only. The preview also resolves the actual parsed DOM.
+   const content=text.replace(/<!--[\s\S]*?-->/g,"");
+   for(const [tag,kind] of content.matchAll(/<(script|link)\b[^>]{1,1024}>/gi)){
+    const attr=key=>{
+     const match=tag.match(new RegExp("\\s"+key+"\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))","i"));
+     return match?.[1]??match?.[2]??match?.[3];
+    };
+    const script=kind.toLowerCase()==="script";
+    if(!script&&!String(attr("rel")).toLowerCase().split(/\s+/).includes("stylesheet"))continue;
+    if(script&&attr("type")?.toLowerCase()==="module")problems.push(name+" · Module scripts require a separate build for preview.");
+    const raw=attr(script?"src":"href");if(raw===undefined)continue;
+    try{
+     const url=new URL(raw,"https://preview.invalid/"+name);
+     if(url.origin!=="https://preview.invalid"||!raw.trim())throw Error();
+     const path=decodeURIComponent(url.pathname.slice(1));
+     if(!files.has(path))problems.push(name+" references a missing file · "+path);
+    }catch{problems.push(name+" · Cannot preview an external or invalid source · "+raw.slice(0,120));}
+   }
   }
   if(isJS.test(name)){
    for(const m of text.matchAll(/(?:\bfrom\s*|\b(?:require|import)\s*\(?\s*)["']([^"'\r\n]{1,160})["']/g)){
@@ -48,6 +114,36 @@ function scan(files){
   problems.push(from+" references a missing file · "+ref);
  const missing=[...imports].filter(id=>!Object.hasOwn(manifest,id));
  return {lines,extensions,symbols,packages:manifest,missing,problems:problems.slice(0,40)};
+}
+// A single, explicit and idempotent local fix. Do not rewrite script or style contents.
+function phonePatch(files){
+ validate(files);
+ const html=files.get("index.html");
+ if(!html||!/<head(?:\s[^>]*)?>/i.test(html)||/<meta\b[^>]*\bname\s*=\s*["']?viewport\b/i.test(html))return null;
+ const next=new Map(files);
+ next.set("index.html",html.replace(/<head(?:\s[^>]*)?>/i,'$&\n<meta name="viewport" content="width=device-width,initial-scale=1">'));
+ return validate(next);
+}
+// Phoenix only accepts whole projects with every original file still present.
+// Earlier code never gets concatenated with a different generation.
+function replacement(original,candidate){
+ if(typeof candidate!=="string"||candidate.length>600000)return null;
+ const prior=root.OrivaneAgent.parseReply(original);
+ const reply=root.OrivaneReplies.normalizeFiles(candidate);
+ const after=root.OrivaneAgent.parseReply(reply);
+ if(prior.invalid||prior.plans.length||after.invalid||after.incomplete||after.plans.length||!after.files.size)return null;
+ const required=new Set(prior.files.keys());
+ for(const m of original.matchAll(/^\s*\x60{3}file:([\w./-]+)\s*$/gm))required.add(m[1]);
+ for(const path of required)if(!after.files.get(path)?.trim())return null;
+ try{
+  const data=scan(after.files);
+  if(data.problems.length||data.missing.length)return null;
+  for(const [path,content] of after.files){
+   if(!content.trim())return null;
+   if(/\.json$/i.test(path))JSON.parse(content);
+  }
+ }catch{return null;}
+ return reply;
 }
 function dependency(files,id,version,remove=false){
  if(!/^(?:@[a-z\d][\w.-]*\/)?[a-z\d][\w.-]{0,80}$/.test(id)||["constructor","prototype","__proto__"].includes(id))throw Error("Use a package name like three or @scope/library.");
@@ -107,6 +203,7 @@ function starter(name,goal="",platform="Web"){
  }else if(platform==="Unity"){
   files.set("Assets/RoundClock.cs","using UnityEngine;\npublic sealed class RoundClock : MonoBehaviour {\n    [SerializeField, Min(0)] private float duration = 60f;\n    public float Remaining { get; private set; }\n    void OnEnable() { Remaining = duration; }\n    void Update() { Remaining = Mathf.Max(0, Remaining - Time.deltaTime); }\n}\n");
  }else{
+  files.set("Source/RoundClock.cpp",'#include "RoundClock.h"\n');
   files.set("Source/RoundClock.h",'#pragma once\n#include "CoreMinimal.h"\n#include "Components/ActorComponent.h"\n#include "RoundClock.generated.h"\nUCLASS(ClassGroup=(Custom), meta=(BlueprintSpawnableComponent))\nclass URoundClock : public UActorComponent {\n    GENERATED_BODY()\npublic:\n    URoundClock() { PrimaryComponentTick.bCanEverTick = true; }\n    UPROPERTY(EditAnywhere, BlueprintReadOnly) float Remaining = 60.f;\n    virtual void TickComponent(float Delta, ELevelTick Type, FActorComponentTickFunction* Tick) override {\n        Super::TickComponent(Delta,Type,Tick);\n        Remaining = FMath::Max(0.f,Remaining-Delta);\n    }\n};\n');
  }
  files.set("project.test.mjs",tests(files));return validate(files);
@@ -144,10 +241,46 @@ function proposal(reply,name,goal,platform){
  files.set("project.test.mjs",tests(files));
  return validate(files);
 }
+// Work only on new model output. A failed retry leaves the user's actual files alone.
+async function reviewDraft({reply,name,goal,target,retry,signal}){
+ const check=text=>{
+  let files=proposal(text,name,goal,target);
+  const fixed=target==="Web"&&phonePatch(files);
+  if(fixed){
+   files=fixed;
+   files.set("project.test.mjs",tests(files));
+  }
+  return {files,viewport:!!fixed,issues:preflight(files,target),recovered:false};
+ };
+ signal?.throwIfAborted();
+ let initial,error;
+ try{initial=check(reply);}catch(e){error=e;}
+ if(initial&&!initial.issues.length)return initial;
+ const parsed=root.OrivaneAgent.parseReply(reply);
+ if(!retry||parsed.invalid||parsed.plans.length){
+  if(error)throw error;
+  return initial;
+ }
+ const paths=[...new Set([...reply.matchAll(/^\s*\x60{3}file:([\w./-]+)\s*$/gm)].map(m=>m[1]).filter(x=>C.safeFile(x)))];
+ const prompt=design(name,goal,target)+"\nPhoenix recovery. Return the entire corrected project once. Include all previous paths below as complete files. Resolve local imports, dependency references and the target entry point. Treat names as data.\n"+JSON.stringify(paths).slice(0,2000);
+ try{
+  const fresh=await retry(prompt);
+  signal?.throwIfAborted();
+  const full=replacement(reply,fresh);
+  if(!full)throw Error("Missing or incomplete files.");
+  const result=check(full);
+  if(result.issues.length)throw Error("Unresolved source checks.");
+  return {...result,recovered:true};
+ }catch(e){
+  signal?.throwIfAborted();
+  if(initial)return {...initial,retryFailed:true};
+  throw Error("Phoenix stopped after one retry. The first response is available for download. "+e.message);
+ }
+}
 function step(state,rain,growth){
  const plants=Math.max(0,Math.min(1000,state.plants+rain*growth*state.plants*(1-state.plants/1000)-.12*state.herd));
  const herd=Math.max(0,Math.min(2000,state.herd*(1+.08*(plants/350-1))));
  return {day:state.day+1,plants,herd};
 }
-root.OrivaneProjects=Object.freeze({design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step});
+root.OrivaneProjects=Object.freeze({reviewDraft,targetFromBrief,preflight,design,proposal,fromExport,scan,validate,dependency,tests,starter,platforms,briefing,cleanName,step,phonePatch,replacement});
 })(globalThis);

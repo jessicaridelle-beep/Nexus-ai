@@ -2,6 +2,7 @@
 (function(root){
 "use strict";
 const deskViews=[
+ ["city","Agent Studio","Describe a city, play the route, run checks and export the project."],
  ["connect","Connect","Choose a connection and review the permission before sharing any data."],
  ["observatory","Observatory","Measure response time, inspect service status and check the latest deployment report."],
  ["council","Council","Choose independent reviewers and check their conclusions."],

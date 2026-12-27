@@ -15,10 +15,10 @@ const card=(type,question,options)=>"[ORIVANE_CARD]"+JSON.stringify({type,questi
 const sse=(reply)=>({status:200,contentType:"text/event-stream",body:[{orivaneEvent:"answer-started"},{response:reply.slice(0,5)},{response:reply.slice(5)},{orivaneEvent:"done"}].map(x=>"data: "+JSON.stringify(x)+"\n\n").join("")});
 const json=reply=>({status:200,contentType:"application/json",body:JSON.stringify({reply})});
 const submitSelector="#chatForm button[type=submit]";
-async function withPage(url,fixture,fn){
+async function withPage(url,fixture,fn,hasTouch=false){
  // Local fixtures run over HTTP, where install.js skips registration. Playwright's
  // block shim reads navigator.serviceWorker even inside Forge's opaque iframe.
- const context=await browser.newContext({locale:"en-US",serviceWorkers:fixture?"allow":"block"});
+ const context=await browser.newContext({locale:"en-US",hasTouch,serviceWorkers:fixture?"allow":"block"});
  try{
   const page=await context.newPage();page.setDefaultTimeout(15000);
   const errors=[];
@@ -90,6 +90,35 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ await check("Browser: city command and reviewed specialist proposals",()=>withPage(local,(_,payload)=>{
+  const question=payload.messages.at(-1).content;
+  return json(question.includes("Architecture")?'{"look":"autumn","density":41}':
+   question.includes("Population")?'{"people":23}':question.includes("Transport")?'{"blocks":3,"bridges":2}':"Check the blocked attempts.");
+ },async(page,count)=>{
+  const row=await send(page,"/agent a dense night city with 15 residents");
+  await row.getByText("Play city here").click();
+  const inline=row.frameLocator("iframe");
+  await inline.locator("#models").waitFor();
+  assert.equal(await inline.locator("#people").inputValue(),"15");
+  await row.getByText("Close preview").click();await row.getByText("Open Agent Studio").click();
+  const studio=page.frameLocator("#odPanel iframe");
+  await studio.locator("#models").waitFor();
+  assert.equal(await studio.locator("#look").inputValue(),"midnight");assert.equal(count(),0);
+  page.once("dialog",d=>d.accept());await studio.locator("#models").click();
+  stage="city_model_proposal";await studio.locator("#accept").waitFor();
+  assert.equal(await studio.locator("#people").inputValue(),"15");
+  await studio.locator("#accept").click();assert.equal(await studio.locator("#people").inputValue(),"23");
+  assert.equal(count(),3);
+  await studio.locator("#run").click();page.once("dialog",d=>d.accept());await studio.locator("#analyze").click();
+  await studio.getByText(/Model review · Check/).waitFor();assert.equal(count(),4);
+ }));
+ await check("Browser: synthetic Evolution Lab replay controls",()=>withPage(local,()=>json("Unexpected remote answer"),async(page,count)=>{
+  await page.evaluate(()=>OrivaneDesk.tools.open("lab"));
+  const view=page.locator("#odPanel .ev-replay");await view.locator("summary").click();
+  await view.getByText("Play",{exact:true}).click();
+  await page.waitForFunction(()=>Number(document.querySelector(".ev-replay input").value)>0);
+  await view.getByText("Run again").click();assert.equal(await view.locator("input").inputValue(),"0");assert.equal(count(),0);
+ }));
  await check("Browser: public connector on mobile, link navigation and consent",()=>withPage(local,()=>json("Unexpected remote answer"),async page=>{
   const endpoint="https://orivane-mcp.jessicaridelle.workers.dev/mcp";
   const panel=page.locator("#odPanel");
@@ -680,6 +709,84 @@ try{
   assert.equal(await page.evaluate(()=>conversation.length),0);
  }));
  const webFixture=["\x60\x60\x60file:index.html",'<html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><button id="ready">Toggle button</button><script src="main.js"><\/script></body></html>',"\x60\x60\x60","\x60\x60\x60file:main.js",'document.querySelector("#ready").onclick=e=>e.target.textContent="Changed";',"\x60\x60\x60"].join("\n");
+ await check("Browser: phone preview measures its frame and accepts a touch after a one-pass fix",()=>withPage(local,()=>json("Unexpected model request"),async(page,count)=>{
+  const panel=page.locator("#odPanel");
+  await page.setViewportSize({width:430,height:880});
+  await page.evaluate(()=>{
+   const files=new Map([["index.html",'<html><head></head><body><button style="height:26px" id="try">Try it</button><script src="main.js?v=4"></script></body></html>'],
+    ["main.js",'document.getElementById("try").onclick=e=>e.target.textContent="Tapped"']]);
+   window.OrivaneDesk.open("builder",{files,name:"Phone check"});
+  });
+  const phone=panel.getByRole("button",{name:"Test phone layout"});
+  const output=panel.locator(".od-console");
+  stage="phone_preview";await phone.click();
+  await output.getByText(/Missing viewport/).waitFor();
+  assert.match(await output.innerText(),/390 × 740 px.*1 under 40 px/);
+  assert.equal(await panel.locator("iframe").getAttribute("sandbox"),"allow-scripts");
+  page.once("dialog",d=>d.accept());
+  stage="viewport_fix";await panel.getByRole("button",{name:"Add viewport"}).click();
+  await panel.locator("iframe").waitFor({state:"detached"});
+  assert.match(await panel.getByLabel("File source").inputValue(),/width=device-width/);
+  await phone.click();
+  await output.getByText(/390 × 740 px/).waitFor();
+  assert.doesNotMatch(await output.innerText(),/Missing viewport/);
+  stage="tap_control";
+  const preview=panel.frameLocator('iframe[title="Phone preview"]');
+  await preview.getByRole("button",{name:"Try it"}).tap();
+  await preview.getByRole("button",{name:"Tapped"}).waitFor();
+  await output.getByText(/touch reached BUTTON/).waitFor();
+  await panel.getByRole("button",{name:"Stop preview"}).click();
+  assert.equal(await panel.locator("iframe").count(),0);assert.equal(count(),0);
+ },true));
+ await check("Browser: Overdrive V2 reserves one Phoenix repair and keeps both project files",()=>withPage(local,(n,b)=>{
+  if(n===1&&b.reviewOnly)return json("Use a small page.");
+  if(n===2&&b.developerMode)return json(webFixture.slice(0,-12));
+  if(n===3&&!b.stream)return json(webFixture);
+  return json("Unexpected response.");
+ },async(page,count)=>{
+  stage="arm_code";await page.getByRole("button",{name:"Overdrive",exact:true}).click();
+  await page.getByRole("button",{name:"Arm next text reply"}).click();
+  const reply=await send(page,"Write JavaScript code for a web app with index.html and main.js.");
+  stage="checked_replacement";assert.equal(count(),3);
+  assert.match(await body(reply),/2 complete files/);
+  assert.equal(await reply.locator("iframe[src],iframe[srcdoc],iframe:visible").count(),0);
+  assert.match(await reply.locator(".od-time").textContent(),/All file blocks recovered/);
+ }));
+ await check("Browser: interrupted developer stream stays inert if the retry drops a file",()=>withPage(local,n=>{
+  if(n>1)return json("Here is something else.");
+  const draft=sse(webFixture.slice(0,-12));
+  draft.body=draft.body.split('data: {"orivaneEvent":"done"}')[0];
+  return draft;
+ },async(page,count)=>{
+  stage="partial_stream";
+  await page.locator("#promptInput").fill("Write JavaScript code for a web app with index.html and main.js.");
+  await page.locator(submitSelector).click();
+  const notice=page.locator(".orivane-send-error");
+  await notice.getByText(/View unfinished code/).click();
+  assert.match(await notice.locator("pre").innerText(),/file:main.js/);
+  assert.equal(await notice.locator("iframe,script").count(),0);
+  assert.equal(count(),2);
+  await notice.getByRole("button",{name:"Dismiss"}).click();
+  assert.equal(await notice.count(),0);
+ }));
+ await check("Browser: game targets, source checks and one authorized Forge recovery",()=>withPage(local,n=>json(n===1?webFixture.slice(0,-12):webFixture),async(page,count)=>{
+  await page.getByRole("button",{name:"Workspaces",exact:true}).click();
+  const panel=page.locator("#odPanel");
+  await panel.getByRole("button",{name:/^Forge Projects/i}).click();
+  const brief=panel.getByLabel("Brief",{exact:true}),target=panel.getByLabel("Target",{exact:true});
+  stage="target";await brief.fill("Make a Roblox game");assert.equal(await target.inputValue(),"Roblox");
+  stage="manual_target";await target.selectOption("Unity");await brief.fill("Build a web app");assert.equal(await target.inputValue(),"Unity");
+  stage="detect_target";await panel.getByText("Auto-detect target",{exact:true}).click();assert.equal(await target.inputValue(),"Web");
+  stage="preflight";await panel.getByText("Check project",{exact:true}).click();await panel.getByText(/Web source checks passed/).waitFor();
+  stage="recovery";await panel.getByRole("checkbox",{name:/Allow one Phoenix/}).check();
+  page.once("dialog",d=>d.accept());await panel.getByRole("button",{name:"Build with AI",exact:true}).click();
+  await panel.getByText(/Phoenix recovered a complete replacement/).waitFor();
+  assert.equal(count(),2);assert.equal(await panel.locator("iframe").count(),0);
+  assert.match(await panel.getByLabel("File source").inputValue(),/Launch plan/);
+  stage="zip";const zip=page.waitForEvent("download");
+  await panel.getByRole("button",{name:"Source ZIP"}).click();
+  assert.match((await zip).suggestedFilename(),/\.zip$/);
+ }));
  await check("Browser: build from a brief, inspect files, then explicitly preview",()=>withPage(local,()=>json(webFixture),async(page,count)=>{
   stage="new_project";await page.getByRole("button",{name:"Workspaces",exact:true}).click();
   const panel=page.locator("#odPanel");

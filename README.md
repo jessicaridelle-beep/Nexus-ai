@@ -1,6 +1,27 @@
 # ORIVANE
 Your personal AI platform.
 
+## Agent Studio
+
+Open **Workspaces → Agent Studio** or try `/agent a dense night city with 25 residents and three bridges`. **Play city here** embeds the local preview. The standalone editor in [agent/index.html](agent/index.html) also runs without an account. Generation uses seeded rules, three city styles, 3–5 blocks per side, up to three crossings and up to 40 residents. The brief parser recognizes common size, style and population phrases. Use the controls for exact choices.
+
+- **Play** starts the delivery run. Tap streets or numbered stops, use the arrows or WASD, and drag to pan. **People** shows a resident’s schedule and route. Each person follows a computed path and switches to a local walk when cut off.
+- **Test lab** checks connected streets, resident schedules, deliveries and legal movement. Close the bridges, replay the failed run and try **Repair route**. A repair adds one crossing only if a fresh test passes. **Undo** restores the previous map. The background suite checks 24 variations, including six closed crossings.
+- **Memory** saves up to 24 local projects with settings, notes, 20 history entries and the last walk. Export a project JSON file as a backup. A browser may isolate storage between local files. Project files include the brief and notes. Game and engine exports exclude both.
+- **Export** offers a playable offline HTML game, GLB geometry, a test report, a project file and an editor ZIP. Extract the ZIP and review its README before running the Roblox Studio local plugin, Unity Editor menu script or Unreal Editor Python tool on a test scene. The native tools import static geometry. The Unreal Python version creates an uncolored blockout. Use GLB for color. Nothing publishes automatically.
+
+### Model and replay controls
+
+In the embedded editor, Overdrive V3 asks the selected model for architecture, transport and population settings. The scheduler allows up to two concurrent cloud requests. Local models and Gaming mode run serially. You review all five validated settings before building. Canceling, an invalid proposal or a timeout leaves your current build intact. Both the brief and the optional playtest review require separate confirmation. The standalone HTML keeps the local generator and omits the model buttons.
+
+In **AI backend**, detect installed Ollama models first. Optionally select a lighter model for short Fast replies and another for Thinking or Pro. The main and coding model settings remain available. No models are installed automatically. The local stream displays its first token immediately and groups subsequent bursts for up to 16 ms.
+
+**Evolution Lab → Replay routing tests** lets you step through synthetic inputs, find failures and rerun checks. **Vision → Scan recording** marks static views, dark screens and short visual jumps for review. A pause can look like a freeze. Only the optional, confirmed measurement review sends timestamps and counts to the selected model.
+
+### Portable build and checks
+
+Run `node scripts/build-agent-studio.mjs`, then `node scripts/agent-browser.cjs ORIVANE-Agent-Studio.html` with Playwright and Chromium available. Run `node --test scripts/*.test.mjs voice/tests/*.test.mjs` for model, routing and export tests. Native editors are separate integration checks.
+
 [Open ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/) · [50-feature guide and PC setup](CONNECT.md) · [Latest diagnostic report](Orivane-report.json)
 
 Use **Workspaces → Chat speed** to set routing, Gaming mode and local model preferences. **Observatory** separates time to first text from total time and shows the latest diagnostics. **Connect** groups public GitHub access, local plugins, model servers, Blender export and permission controls.
@@ -94,3 +115,56 @@ Open **KIO Voice** from the dashboard or visit [the public voice studio](https:/
 The standalone native KIO project remains private and separate. The public browser edition includes original procedural effects, recording, 28 English neural voices using the Apache-2.0 Kokoro ONNX model (about 100 MB first launch plus runtime), and a device voice playback mode. Neural model files come from Hugging Face and the pinned JS runtime from jsDelivr; text/audio inference is local. The WAV library is session-only. Browser support and first-use download times vary. The optional ORIVANE Live preference is saved on this device.
 
 Use the [browser SDK](https://jessicaridelle-beep.github.io/Nexus-ai/voice/api.html) for local text-to-speech and sound synthesis in other applications. It is not a cloud API, nor a live neural voice changer. Native Android/Windows models and RVC conversion remain separate. Run `node --test voice/tests/*.test.mjs` for audio and protocol regression checks.
+
+## Blender, Forge and code recovery
+
+### Try the 3D Studio bridge
+
+Install Blender 4.3+ and Python 3.10+ on the same computer. Extract the project first. On Windows open **Start-ORIVANE.cmd** or run the following command from the repository root.
+
+```sh
+python modeling/blender_bridge.py --studio
+```
+
+Keep the terminal open. If the browser does not open automatically, visit [local 3D Studio](http://127.0.0.1:8812/?studio=3d). Select **Blender**, enter the pairing code printed in that terminal and select **Render on PC**. Stop both local services with Ctrl+C. Pass `--blender` with the executable path if discovery fails. The paired process listens on loopback port 8769 and accepts scene data from this local site. Running the helper without `--studio` instead pairs it with the hosted ORIVANE origin.
+
+**Tablet or offline handoff.** Choose **Save scene JSON**, move the file to the PC and run the following from the repository root. The output directory must be new.
+
+```sh
+python modeling/blender_bridge.py scene.json --out MyModel
+```
+
+The converter snapshots visible geometry at frame zero, with evaluated mesh edits, transforms, vertex UVs, supported material settings and embedded PNG textures. It converts Y-up to Z-up. The GLB contains the meshes. The Blender file adds a fitted camera and three lights. The preview uses a CPU render. The helper also writes review.json with counts and warnings. Check transparent materials and texture tint visually. Animation tracks, the editor’s lighting and the original camera are outside this export. The helper runs a fixed bundled script. It accepts up to 100 objects, 120,000 vertices, 200,000 triangles and 10 MB of JSON.
+
+**Review image in chat** attaches the PNG to an unsent draft. Sending it to a vision-capable model is optional. Request corrections in chat with a separate command such as `3D: Move Core to 0, 3, 0`, approve the edits and render again. Model access depends on the chosen backend. No model is needed to edit, render or export a scene.
+
+### Verify a generated web project
+
+In **Forge Projects**, rescan to find undeclared packages, malformed dependency entries, missing references and incompatible preview sources. **Test phone layout** starts a sandboxed 390 × 740 preview. Look under **Visual debugger** for overflow, missing viewport, controls below 40 pixels and pointer feedback. Tap a control and check its effect. This is a smoke test. A canvas game may need its own control tests. **Add viewport** suggests a single local change for an index.html with a head and no viewport. It asks before applying and stops the preview.
+
+For developer replies, **Overdrive V2** uses sequential review roles. With at least three requests it reserves one within the selected limit for **Phoenix** recovery. Phoenix checks the file list, closed blocks, JSON and supported dependencies before accepting a whole replacement. A failed stream can leave a temporary, inert text download in the chat error. A failed repair of a cut-off block keeps the original incomplete draft. Check recovered files before previewing. No tests are inferred from reviewer text.
+
+Run the checks from the project root with `node --test scripts/*.test.mjs voice/tests/*.test.mjs` and `python scripts/blender_bridge_test.py`. With Playwright and Chromium installed, run `node scripts/modeling-browser-test.cjs` and `node scripts/orivane-browser-tests.mjs` for local browser checks. The model and service responses in those local tests are fixtures.
+
+### Single-file 3D Studio
+
+Use `node scripts/build-blender-preview.mjs` to make **ORIVANE-Studio.html**. Open the generated file in a WebGL 2 browser, then choose **File → Quick commands** to preview local edits or **Export → Blender** to get the scene and PC helper. This offline edition works without a chat service. It supports preset commands, and the paired rendering form stays in the full workspace. Run `node scripts/blender-preview-test.cjs` to check the offline build. The builder checks specific integration points in the bundled editor and will need updating if the editor build renames them.
+
+## Game export and review
+
+Use **Export → Blender & games → Game export** in the standalone editor, or **Blender → Game export** in the full workspace. Select the destination and check the front, side and top silhouettes. Optional corrections affect the exported copy only. A ZIP contains a frame-zero GLB, checks.json and import instructions. Use the existing animated GLB export for keyframes. The Blender helper now also writes an FBX and a transparent preview. It measures the visible pixels and can adjust the camera and render once more.
+
+- Roblox Studio defaults to flat shading and solid colors. Disable that option to retain textures and material values.
+- Unity 6 uses a model under Assets/ORIVANE and needs a GLB importer such as Unity glTFast.
+- Unreal Engine 5 gets a static mesh file for the Content Browser. Check scale and collisions after importing.
+
+In the full workspace, **Review image in chat** prepares an unsent image and a `/3d review` request. Scene names and transforms are included only if you enable scene summary sharing. Review and apply a proposed change, then render again to check it. Any correction requires your approval. The standalone **File → Quick commands** supports commands such as `Texture Sky with pinstripes`, `Rotate Sky to 0, 90, 0` and `Set Sky roughness to 40%`.
+
+In **Forge Projects**, name one engine in the brief or override the target manually. **Check project** checks source paths and dependencies. **Source ZIP** exports reviewed text files and a static check report. When building from a brief, a missing mobile viewport can be added to the proposal. An optional Phoenix retry can use the brief and generated paths once. The existing editor contents stay local. Review the files before running a preview. No engine is launched by these controls.
+
+### Branch verification
+
+- 143 Node regression tests and 94 code checks passed. The local browser diagnostic suite passed 43 checks with the deployment check skipped. Model replies were fixtures. The 3D browser test also checked the image proposal, permission, and rollback paths at desktop and phone sizes.
+- Four Blender bridge tests, seven local connector tests and three remote connector fixture tests passed. Blender 4.3.2 reopened all six game packs from the two offline touch viewports, plus the helper GLB and FBX. Each test asset had five meshes and 3,572 faces. A deliberately off-center visible subject grew from 38% to 81% of frame span after one automatic reframe.
+- To repeat the asset tests, set `GAME_OUTPUT` to an empty folder while running `node scripts/blender-preview-test.cjs`. Convert its scene-1120.json with the helper. Run `blender -b --factory-startup --python-exit-code 1 --python scripts/check-game-packs.py -- GAME_OUTPUT_DIRECTORY HELPER_OUTPUT_DIRECTORY`.
+- Roblox Studio, Unity, Unreal, physical phone performance, live inference and deployed site behavior require separate testing.

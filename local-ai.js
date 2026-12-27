@@ -7,8 +7,8 @@ const models=[
 {id:"SmolLM2-360M-Instruct-q4f32_1-MLC",label:"Tiny · SmolLM2 360M (FP32, ~580 MB GPU memory)",f16:false},
 {id:"Qwen2.5-0.5B-Instruct-q4f16_1-MLC",label:"Small · Qwen 0.5B (FP16, ~945 MB GPU memory)",f16:true},
 {id:"SmolLM2-1.7B-Instruct-q4f16_1-MLC",label:"Larger · SmolLM2 1.7B (FP16, ~1.7 GB GPU memory)",f16:true}];
-let cfg={mode:"cloud",keepAlive:"15m",model:models[0].id,ollamaModel:"",fallback:false};
-try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["cloud","webgpu","ollama","auto"].includes(s.mode))cfg.mode=s.mode;if(models.some(m=>m.id===s.model))cfg.model=s.model;if(typeof s.ollamaModel==="string"&&s.ollamaModel.length<200)cfg.ollamaModel=s.ollamaModel;cfg.fallback=s.fallback===true;if(["0","5m","15m","30m"].includes(s.keepAlive))cfg.keepAlive=s.keepAlive;}catch{}
+let cfg={mode:"cloud",keepAlive:"15m",model:models[0].id,ollamaModel:"",quickModel:"",reasonModel:"",fallback:false};
+try{const s=JSON.parse(localStorage.getItem(KEY)||"{}");if(["cloud","webgpu","ollama","auto"].includes(s.mode))cfg.mode=s.mode;if(models.some(m=>m.id===s.model))cfg.model=s.model;if(typeof s.ollamaModel==="string"&&s.ollamaModel.length<200)cfg.ollamaModel=s.ollamaModel;for(const key of ["quickModel","reasonModel"])if(typeof s[key]==="string"&&s[key].length<200)cfg[key]=s[key];cfg.fallback=s.fallback===true;if(["0","5m","15m","30m"].includes(s.keepAlive))cfg.keepAlive=s.keepAlive;}catch{}
 let worker=null,readyModel="",seq=0,pending=new Map(),busy=false,ollamaReady=false,quota=false,dialog=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch{}};
 const status=(s)=>{const n=document.getElementById("orivaneLocalStatus");if(n)n.textContent=s;};
@@ -104,7 +104,11 @@ async function localReply(body,backend,onStatus=()=>{},signal,onToken){if(busy)t
  }else{
   if(!cfg.ollamaModel)throw Error("Discover and select an installed Ollama model first.");
   const preferences=globalThis.OrivaneSpeed?.preferences()||{};
-  model=body.developerMode&&preferences.ollamaCode||cfg.ollamaModel;onStatus("Generating with Ollama on this PC…");
+  const last=body.messages?.at(-1)?.content||"";
+  const detailed=["pro","thinking"].includes(body.mode)||body.overdrive;
+  const quick=!detailed&&last.length<340&&!body.attachments&&!body.developerMode;
+  model=(body.developerMode&&preferences.ollamaCode)||(quick&&cfg.quickModel)||(detailed&&cfg.reasonModel)||cfg.ollamaModel;
+  onStatus("Ollama · "+model+" · generating locally…");
   const payload={model,messages:messagesFor(body,false),stream:!!onToken,keep_alive:preferences.gaming||cfg.keepAlive==="0"?0:cfg.keepAlive,
    options:{num_predict:body.developerMode?4096:preferences.gaming?384:1024,temperature:.3,...(preferences.gaming?{num_ctx:4096,num_thread:4}:{})}};
   const data=await localFetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},300000,signal,onToken);
@@ -126,13 +130,20 @@ function localStream(body,backend,onStatus,signal){
    const abort=()=>{try{out.error(controller.signal.reason);}catch{}};
    controller.signal.addEventListener("abort",abort,{once:true});
    emit({orivaneEvent:"answer-started",backend});
-   let sent=false;
+   // Show the first token immediately, batch subsequent bursts into one UI update per frame.
+   let sent=false,tail="",timer;
+   function flush(){clearTimeout(timer);timer=null;if(tail)emit({response:tail});tail="";}
+
    localReply(body,backend,onStatus,controller.signal,text=>{
-    if(text){sent=true;emit({response:text});}
+    if(!text)return;
+    if(!sent){sent=true;emit({response:text});return;}
+    tail+=text;
+    if(tail.length>=256)flush();
+    else if(!timer)timer=setTimeout(flush,16);
    }).then(result=>{
-    if(!sent)emit({response:result.reply});
+    flush();if(!sent)emit({response:result.reply});
     emit({orivaneEvent:"done",backend,model:result.model,rate:result.rate});
-   }).catch(e=>emit({orivaneEvent:"error",code:"local_failure",message:e.message||"Local inference failed."}))
+   }).catch(e=>{flush();emit({orivaneEvent:"error",code:"local_failure",message:e.message||"Local inference failed."});})
    .finally(()=>{
     signal?.removeEventListener("abort",stop);controller.signal.removeEventListener("abort",abort);
     if(!controller.signal.aborted)out.close();
@@ -191,7 +202,26 @@ const model=make("select",null,group);model.setAttribute("aria-label","Browser m
 const load=make("button","Load / download browser model",group);load.type="button";load.onclick=async()=>{if(!confirm("Download the selected model and runtime? This can use hundreds of MB or more of storage, memory and bandwidth. Use Wi-Fi if possible."))return;load.disabled=true;try{await loadModel();}catch(e){status(e.message);closeWorker();}finally{load.disabled=false;}};
 const unload=make("button","Unload browser model",group);unload.type="button";unload.onclick=()=>{closeWorker();status("Model unloaded from memory. Browser cache may retain downloaded files.");};
 make("p","Ollama: this connection is restricted to localhost on the device running ORIVANE. It does not expose your PC to the internet.",group);
-const scan=make("button","Detect installed Ollama models",group);scan.type="button";const installed=make("select",null,group);installed.setAttribute("aria-label","Installed Ollama model");let op=make("option",cfg.ollamaModel||"No detected model",installed);op.value=cfg.ollamaModel;installed.onchange=()=>{cfg.ollamaModel=installed.value;save();};scan.onclick=async()=>{scan.disabled=true;try{const list=await discover();installed.replaceChildren();for(const id of list){const n=make("option",id,installed);n.value=id;}cfg.ollamaModel=list.includes(cfg.ollamaModel)?cfg.ollamaModel:list[0]||"";installed.value=cfg.ollamaModel;ollamaReady=!!cfg.ollamaModel;save();status(list.length?list.length+" installed models found. Choose one and select Ollama or Auto.":"Ollama is running, but no model is installed.");}catch(e){ollamaReady=false;status(e.message);}finally{scan.disabled=false;}};
+const scan=make("button","Detect installed Ollama models",group);scan.type="button";const installed=make("select",null,group);installed.setAttribute("aria-label","Installed Ollama model");let op=make("option",cfg.ollamaModel||"No detected model",installed);op.value=cfg.ollamaModel;installed.onchange=()=>{cfg.ollamaModel=installed.value;save();};scan.onclick=async()=>{scan.disabled=true;try{const list=await discover();installed.replaceChildren();for(const id of list){const n=make("option",id,installed);n.value=id;}cfg.ollamaModel=list.includes(cfg.ollamaModel)?cfg.ollamaModel:list[0]||"";installed.value=cfg.ollamaModel;refreshRoutes(list);ollamaReady=!!cfg.ollamaModel;save();status(list.length?list.length+" installed models found. Choose one and select Ollama or Auto.":"Ollama is running, but no model is installed.");}catch(e){ollamaReady=false;status(e.message);}finally{scan.disabled=false;}};
+make("p","Optional routing · Detect models, then choose which installed model handles each kind of request. Switching can reload a model.",group);
+const routes=["quickModel","reasonModel"].map((key,i)=>{
+ const text=i?"Thinking and Pro":"Short Fast replies";
+ const node=make("select",null,make("label",text,group));
+ node.setAttribute("aria-label",text+" model");
+ node.onchange=()=>{cfg[key]=node.value;save();};
+ return {node,key};
+});
+function refreshRoutes(names){
+ for(const {node,key} of routes){
+  const list=names??(cfg[key]?[cfg[key]]:[]);
+  node.replaceChildren();
+  make("option","Use main Ollama model",node).value="";
+  for(const name of list)make("option",name,node).value=name;
+  if(!list.includes(cfg[key]))cfg[key]="";
+  node.value=cfg[key];
+ }
+}
+refreshRoutes();
 const retention=make("label","Keep the Ollama model in memory after a reply",group);
 const keep=make("select",null,retention);
 for(const [id,title] of [["0","Unload immediately"],["5m","5 minutes"],["15m","15 minutes"],["30m","30 minutes"]]){

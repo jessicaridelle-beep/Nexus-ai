@@ -97,3 +97,16 @@ test("Model output uses bounded, editable captions and round-trips through VTT",
  const vtt=F.webVTT(cues);assert.match(vtt,/01:00:01.003/);
  assert.deepEqual(F.captions(vtt),cues);
 });
+
+test("Gameplay monitor separates sustained stalls, dark screens and transient jumps",()=>{
+ const watch=F.gameplay();
+ for(const [t,v] of [[0,85],[.4,85],[1.3,85],[1.4,120],[1.5,0],[2,0],[2.5,150],[2.6,240],[2.7,150]]){
+  watch.push(new Uint8Array(64*36).fill(v),t);
+ }
+ const flags=watch.finish();
+ assert.deepEqual(flags.map(f=>f.kind),["Static view","Dark screen","Brief visual jump"]);
+ assert.deepEqual(flags[0],{kind:"Static view",start:0,end:1.3});
+ assert.equal(flags[1].end,2);assert.equal(flags[2].start,2.6);
+ const clear=F.gameplay();for(let i=0;i<60;i++)clear.push(new Uint8Array(64*36).fill(60+i),i/30);
+ assert.deepEqual(clear.finish(),[]);
+});
