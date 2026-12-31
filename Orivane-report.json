@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-31T14:26:57.916Z",
-  "commit": "f9a6c0b3f5b327bf5526811a5e63e0d2f30efdbf",
+  "generatedAt": "2026-12-31T18:33:34.784Z",
+  "commit": "86d6e5d26a7dc68bb345fa5285e9a710f8bb1ad3",
   "codeChecks": {
-    "passed": 112,
+    "passed": 119,
     "failed": 0,
     "checks": [
       {
@@ -37,6 +37,22 @@
       },
       {
         "name": "JavaScript syntax: agent/world.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom-core.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom-ink.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom-voice.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom.js",
         "status": "pass"
       },
       {
@@ -236,6 +252,14 @@
         "status": "pass"
       },
       {
+        "name": "JavaScript syntax: scripts/axiom-browser.mjs",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: scripts/axiom.test.mjs",
+        "status": "pass"
+      },
+      {
         "name": "JavaScript syntax: scripts/blender-preview-test.cjs",
         "status": "pass"
       },
@@ -384,6 +408,10 @@
         "status": "pass"
       },
       {
+        "name": "AXIOM voice, commands, replies and offline inventory",
+        "status": "pass"
+      },
+      {
         "name": "Chat intent, memory selection and tool routing",
         "status": "pass"
       },
@@ -459,10 +487,18 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 49,
+    "passed": 50,
     "failed": 0,
-    "skipped": 0,
+    "skipped": 1,
     "checks": [
+      {
+        "name": "AXIOM: tablet chat, pointer, sketch, code review and workspace isolation",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: simulated speech, automatic next turn, interrupt and stale results",
+        "status": "pass"
+      },
       {
         "name": "Browser: city command and reviewed specialist proposals",
         "status": "pass"
@@ -656,8 +692,9 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
-        "status": "pass"
+        "name": "Live: deployed ORIVANE",
+        "status": "skip",
+        "code": "scheduled_or_manual_only"
       }
     ]
   },
