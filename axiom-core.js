@@ -118,7 +118,9 @@
     const messages = drawing ? [] : history.slice(-6).map(m => ({role:m.role, content:m.content.slice(0,1600)}));
     messages.push({ role:"user", content:text + "\n[Current workspace capability: " + guide + "]" });
     return { messages, language:lang, mode:"fast", stream:true, richChat:true, localAssistantName:"AXIOM",
-      developerMode:coding, reviewOnly:!coding, localMaxTokens:drawing ? 650 : 320, research:false };
+      // Use the short, direct Fast path. URL prompts stay in review mode to avoid automatic visits.
+      developerMode:coding, smallTalk:true, reviewOnly:/https?:\/\//i.test(text),
+      localMaxTokens:drawing ? 720 : 512, research:false };
   }
 
   function failure(code, status) {
@@ -166,7 +168,8 @@
         if (pending.length > 262144) throw Error("model");
         if (part.done) { consume(pending); break; }
       }
-      if (!done || !text.trim()) throw Error("model");
+      if (!text.trim()) throw Error("empty_stream");
+      if (!done) throw Error("model");
       return text.trim();
     } finally {
       signal.removeEventListener("abort",cancel);
@@ -185,7 +188,14 @@
       try {
         return await responseText(response, options);
       } catch (error) {
-        if (error.message !== "quota" || signal.aborted) throw error;
+        signal.throwIfAborted();
+        // One non-streaming retry for a silent cloud stream. Never replay a partial answer,
+        // a stopped request, a backend switch, a quota failure or a local model invocation.
+        if (error.message === "empty_stream" && mode === "cloud" && ai.mode() === mode) {
+          const retry = await ai.request({...body, stream:false, richChat:false}, () => {}, signal);
+          return responseText(retry, options);
+        }
+        if (error.message !== "quota") throw error;
         const fallback = ai.takeFallback?.(response, "model_quota");
         if (!fallback) throw error;
         onText("");

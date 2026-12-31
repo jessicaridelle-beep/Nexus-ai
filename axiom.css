@@ -78,6 +78,8 @@ svg { display:block; width:20px; height:20px; fill:none; stroke:currentColor; st
 #sketch { pointer-events:none; position:fixed; top:51%; left:50%; width:min(48vw,35dvh,290px);
   aspect-ratio:1; transform:translate(-50%,-50%); color:#63a8ff; }
 :host([data-theme=light]) #sketch { color:#1e66cf; }
+#sketch:not([data-home])::before { content:""; position:absolute; inset:-12px; z-index:-1;
+  background:var(--glass); opacity:.92; border-radius:28px; box-shadow:0 6px 24px #02061a30; }
 #sketch[data-color=gold] { color:#f6ba32; }
 #sketch[data-color=mint] { color:#12c990; }
 #sketch[data-color=red] { color:#ff5959; }

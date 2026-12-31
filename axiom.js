@@ -99,10 +99,10 @@
     </section>`;
   const $ = id => shadow.getElementById(id);
   const box = $("float"), field = $("question"), reply = $("reply"), mic = $("mic");
-  const ink = OrivaneAxiomInk.create($("sketch"), shadow.querySelector("#sketch svg"), $("ring"));
+  const ink = OrivaneAxiomInk.create($("sketch"), shadow.querySelector("#sketch svg"), $("ring"), box);
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = "./axiom.css?v=1";
+  css.href = "./axiom.css?v=2";
   css.onload = () => { host.style.visibility = "visible"; position(); };
   shadow.prepend(css);
 
@@ -145,7 +145,7 @@
     $("stop").hidden = !expanded || !busy;
     $("send").hidden = !expanded || busy || !field.value.trim();
     $("read").hidden = !voice.canSpeak;
-    $("actions").hidden = !answer || busy;
+    $("actions").hidden = !answer || busy || answer === t("sketch") || answer === t("marked") || answer === t("done");
     $("forge").hidden = !code?.html;
     $("forge").textContent = t("forge");
     if (voice.listening) notice(t("service"));
@@ -191,6 +191,7 @@
     reply.removeAttribute("aria-busy");
     stage = "idle";
     sync();
+    ink.place();
     if (forceRead || voice.active) voice.speak(lastRead);
   }
 
@@ -230,7 +231,7 @@
       case "view": return "ORIVANE · " + workspace() + " · " + (window.OrivaneLocal?.backendLabel() || "—");
       case "read": return lastRead || t("help");
       case "clear": ink.clear(); return t("done");
-      case "draw": ink.draw(command.shape,command.color); return t("sketch");
+      case "draw": field.blur(); ink.draw(command.shape,command.color); return t("sketch");
       case "color": return ink.recolor(command.color) ? t("done") : t("drawing");
       case "point": {
         if (dialog() || overlay()) return t("unavailable");
@@ -313,6 +314,7 @@
         if (drawing) {
           let strokes;
           try { strokes = core.lines(result); } catch { throw Error("drawing"); }
+          field.blur();
           ink.draw(null,command.color,strokes);
           result = t("sketch");
         } else {
@@ -450,6 +452,7 @@
   document.addEventListener("visibilitychange",() => { if (document.hidden) leave(); });
   window.addEventListener("pagehide",leave);
   page("newChat")?.addEventListener("click",leave);
+  page("chatForm")?.addEventListener("submit",() => ink.clear(),true);
   page("voiceInput")?.addEventListener("click",leave,true);
   let frame;
   function refresh() {
@@ -466,7 +469,8 @@
     .observe(document.body,{attributes:true,attributeFilter:["class"]});
   if (window.ResizeObserver) {
     const resize = new ResizeObserver(refresh);
-    for (const element of document.querySelectorAll(".top-right,.topbar,.breadcrumbs")) resize.observe(element);
+    resize.observe(box);
+    for (const element of document.querySelectorAll(".top-right,.topbar,.breadcrumbs,#welcome,#chatForm")) resize.observe(element);
   }
   attach();
   sync();

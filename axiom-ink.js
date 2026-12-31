@@ -29,10 +29,39 @@
     house:["M5 46 L50 10 L95 46 M15 39 V90 H85 V39","M64 21 V9 H76 V30 M31 90 V56 H48 V90 M43 74 H44","M59 55 H76 V72 H59Z M67 55 V72 M59 63 H76"],
     smile:["M50 6 A44 44 0 1 1 49.99 6", "M34 33 V44 M66 33 V44","M28 59 Q50 86 72 59"]
   };
-  function create(box, svg, ring) {
-    let target, timeout;
+  function create(box, svg, ring, bar) {
+    const welcome = document.getElementById("welcome");
+    const composer = document.getElementById("chatForm");
+    let target, timeout, previous;
+    function restoreWelcome() {
+      if (previous !== undefined) welcome.style.visibility = previous;
+      previous = undefined;
+      box.removeAttribute("data-home");
+      box.style.removeProperty("width");
+      box.style.removeProperty("left");
+      box.style.removeProperty("top");
+    }
+    function positionSketch() {
+      if (box.hidden) return;
+      const rect = welcome?.getBoundingClientRect();
+      if (!rect?.width || welcome.hidden || !composer || document.querySelector("dialog[open],.overlay:not([hidden])")) {
+        restoreWelcome();
+        return;
+      }
+      const floor = Math.min(composer.getBoundingClientRect().top - 22, innerHeight - 36);
+      const ceiling = Math.max(70, bar.getBoundingClientRect().bottom + 35);
+      // Temporarily use the welcome artwork's space, without moving the editor or its draft.
+      if (previous === undefined) previous = welcome.style.visibility || "";
+      welcome.style.visibility = "hidden";
+      box.dataset.home = "";
+      const size = Math.max(84, Math.min(290, rect.width - 64, floor - ceiling));
+      box.style.width = size + "px";
+      box.style.left = rect.left + rect.width / 2 + "px";
+      box.style.top = Math.max(ceiling + size / 2, (floor + ceiling) / 2) + "px";
+    }
     function clear() {
       clearTimeout(timeout);
+      restoreWelcome();
       box.hidden = ring.hidden = true;
       svg.replaceChildren();
       target = null;
@@ -49,8 +78,10 @@
         svg.append(path);
       }
       box.hidden = false;
+      positionSketch();
     }
     function place() {
+      positionSketch();
       if (!target) return;
       const rect = target.getBoundingClientRect();
       if (rect.width < 1 || rect.bottom < 0 || rect.top >= innerHeight) return clear();

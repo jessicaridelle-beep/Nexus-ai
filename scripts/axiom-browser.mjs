@@ -25,10 +25,15 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       await send(page,"Draw a blue cat");
       await a.locator("#sketch > svg").waitFor({state:"visible"});
       assert.equal(await a.locator("#sketch > svg path").count(),9);
+      const drawing = await a.locator("#sketch > svg").boundingBox();
+      const composer = await page.locator("#chatForm").boundingBox();
+      assert.ok(drawing.y + drawing.height < composer.y);
+      assert.ok(await page.locator("#welcome").isHidden());
       await send(page,"make it purple");
       assert.equal(await a.locator("#sketch").getAttribute("data-color"),"lilac");
       await send(page,"Clear drawing");
       assert.ok(await a.locator("#sketch").isHidden());
+      assert.ok(await page.locator("#welcome").isVisible());
       await send(page,"Show me the mic");
       await a.locator("#ring").waitFor({state:"visible"});
       assert.equal(count(),0);

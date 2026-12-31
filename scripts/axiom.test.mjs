@@ -69,7 +69,9 @@ test("AXIOM · requests fit the Worker budget and do not attach the main chat or
   assert.ok(body.messages.every(m=>m.content.length<=6000));
   assert.ok(body.messages.reduce((n,m)=>n+m.content.length,0)<30000);
   assert.ok(!body.attachments && !body.image && !body.research);
-  assert.equal(body.reviewOnly,true);
+  assert.equal(body.reviewOnly,false);
+  assert.equal(body.smallTalk,true);
+  assert.equal(payload({...base,text:"https://example.com/"}).reviewOnly,true);
   assert.equal(payload({...base,kind:"illustrate",history}).messages.length,1);
   assert.equal(payload({...base,text:"Write a JavaScript function"}).developerMode,true);
 });
@@ -96,7 +98,7 @@ test("AXIOM · partial UTF-8 reads, multiple tokens, status events and JSON repl
 });
 test("AXIOM · truncated, empty and failed generations never count as completed answers",async()=>{
   await assert.rejects(responseText(stream({response:"Incomplete"}),options()),/model/);
-  await assert.rejects(responseText(stream({orivaneEvent:"done"}),options()),/model/);
+  await assert.rejects(responseText(stream({orivaneEvent:"done"}),options()),/empty_stream/);
   await assert.rejects(responseText(stream({orivaneEvent:"error",code:"local_failure"}),options()),/local/);
   await assert.rejects(responseText(Response.json({error:"slow down"},{status:429}),options()),/quota/);
 });
@@ -122,6 +124,23 @@ test("AXIOM · backend switch while queued prevents sending and configured fallb
   assert.equal(sends,0);
   assert.equal(await ask(base,{...options(),mode:"auto",ai}),"Local reply");
   assert.equal(sends,1);assert.equal(fallback,1);
+});
+
+test("AXIOM · retries one silent cloud stream as JSON without replaying local or partial replies",async()=>{
+  const flags=[];
+  const ai={mode:()=>"cloud",request(body){
+    flags.push(body.stream);
+    return body.stream ? stream({orivaneEvent:"done"}) : Response.json({reply:"Recovered"});
+  }};
+  assert.equal(await ask(base,{...options(),ai}),"Recovered");
+  assert.deepEqual(flags,[true,false]);
+  ai.mode=()=>"ollama";
+  await assert.rejects(ask(base,{...options(),mode:"ollama",ai}),/empty_stream/);
+  assert.equal(flags.length,3);
+  ai.mode=()=>"cloud";
+  ai.request=body=>{flags.push(body.stream);return stream({response:"Partial"});};
+  await assert.rejects(ask(base,{...options(),ai}),/model/);
+  assert.equal(flags.length,4);
 });
 
 function rig() {
