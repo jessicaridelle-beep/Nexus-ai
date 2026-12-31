@@ -1,0 +1,27 @@
+name: AXIOM Windows
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'windows/**'
+      - '.github/workflows/axiom-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile companion and test hotkey ownership
+        shell: cmd
+        run: windows\build.cmd
+      - name: Verify executable
+        shell: pwsh
+        run: Get-FileHash windows\AXIOM-Windows.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AXIOM-Windows
+          path: windows/AXIOM-Windows.exe
+          if-no-files-found: error
