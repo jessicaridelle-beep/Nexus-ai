@@ -1,6 +1,7 @@
 using System;
 using System.Windows.Forms;
 using Axiom;
+using Shortcut = Axiom.Shortcut;
 class Check {
     static int n;
     static void Is(bool ok) { if(!ok)throw new Exception("Test "+(n+1)+" failed"); n++; }
