@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2026-12-31T18:58:06.968Z",
-  "commit": "9d8bdf3bbbed797845f5a8e3c5b583204031bae1",
+  "generatedAt": "2026-12-31T23:32:49.379Z",
+  "commit": "b44b9dab9d21e3c40b51cb97e04beb7608688c24",
   "codeChecks": {
     "passed": 120,
     "failed": 0,
@@ -491,9 +491,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 50,
+    "passed": 51,
     "failed": 0,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "AXIOM: tablet chat, pointer, sketch, code review and workspace isolation",
@@ -696,9 +696,8 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
