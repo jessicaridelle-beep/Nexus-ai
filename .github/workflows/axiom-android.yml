@@ -1,0 +1,39 @@
+name: AXIOM Android
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/axiom/**'
+      - '.github/workflows/axiom-android.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Check commands and build companion
+        working-directory: android
+        run: |
+          mkdir -p "$RUNNER_TEMP/axiom"
+          javac -d "$RUNNER_TEMP/axiom" axiom/src/main/java/com/orivane/axiom/Command.java axiom/tests/CommandTest.java
+          java -cp "$RUNNER_TEMP/axiom" com.orivane.axiom.CommandTest
+          gradle --no-daemon :axiom:assembleDebug
+          cp axiom/build/outputs/apk/debug/axiom-debug.apk AXIOM-Android.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs AXIOM-Android.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging AXIOM-Android.apk
+          sha256sum AXIOM-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AXIOM-Android
+          path: android/AXIOM-Android.apk
+          if-no-files-found: error

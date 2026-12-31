@@ -1,0 +1,318 @@
+package com.orivane.axiom;
+
+import android.app.*;
+import android.app.role.RoleManager;
+import android.content.*;
+import android.content.pm.*;
+import android.graphics.Color;
+import android.graphics.drawable.*;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.*;
+import android.provider.Settings;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
+import android.text.InputFilter;
+import android.view.*;
+import android.view.inputmethod.*;
+import android.webkit.*;
+import android.widget.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public final class AxiomActivity extends Activity {
+    private static final String SITE = "https://jessicaridelle-beep.github.io/Nexus-ai/";
+    private static final int DICTATE = 18, WHITE = 0xfff0f5ff, MUTED = 0xffb5c4db, ACCENT = 0xff89caff;
+    private static final int PANEL = 0xff111827;
+    private EditText input;
+    private TextView answer;
+    private Button submit;
+    private SharedPreferences choices;
+    private TextToSpeech speaker;
+    private boolean ready, fromMic;
+    private AlertDialog setup;
+    private NativeChat chat;
+    private final boolean french = "fr".equals(Locale.getDefault().getLanguage());
+
+    private String tr(String en, String fr) { return french ? fr : en; }
+    private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
+    private GradientDrawable background(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(radius)); d.setColor(color);
+        return d;
+    }
+    private Button button(String text, String label, View.OnClickListener action) {
+        Button b = new Button(this);
+        b.setText(text); b.setTextSize(15); b.setAllCaps(false); b.setTextColor(ACCENT);
+        b.setMinWidth(0); b.setMinimumWidth(0); b.setPadding(dp(6),0,dp(6),0);
+        b.setContentDescription(label); b.setOnClickListener(action);
+        b.setFilterTouchesWhenObscured(true);
+        return b;
+    }
+    private TextView label(String text) {
+        TextView t = new TextView(this);
+        t.setText(text); t.setTextColor(MUTED); t.setTextSize(14);
+        t.setPadding(dp(8),dp(8),dp(8),dp(10)); t.setLineSpacing(dp(2),1);
+        return t;
+    }
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        choices = getSharedPreferences("controls", MODE_PRIVATE);
+        Window w = getWindow();
+        w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        w.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        w.getAttributes().y = dp(12);
+        setFinishOnTouchOutside(true);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = background(PANEL, 22); bg.setStroke(dp(1),0xff43516a);
+        root.setBackground(bg); root.setPadding(dp(6),dp(4),dp(6),dp(4));
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        root.addView(line);
+        ImageButton mark = new ImageButton(this);
+        mark.setImageResource(R.drawable.axiom); mark.setPadding(0,0,0,0);
+        mark.setBackgroundColor(Color.TRANSPARENT);
+        mark.setContentDescription(tr("Open AXIOM on the web","Ouvrir AXIOM sur le Web"));
+        mark.setOnClickListener(v -> launch(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "?axiom=1"))));
+        line.addView(mark,dp(42),dp(48));
+        input = new EditText(this);
+        input.setSingleLine(true); input.setTextColor(WHITE); input.setTextSize(16);
+        input.setHint("AXIOM"); input.setHintTextColor(MUTED); input.setBackgroundColor(Color.TRANSPARENT);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4000)});
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND | EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        input.setOnEditorActionListener((v, id, key) -> {
+            if (id == EditorInfo.IME_ACTION_SEND || key != null && key.getKeyCode()==KeyEvent.KEYCODE_ENTER && key.getAction()==KeyEvent.ACTION_DOWN) {
+                send(); return true;
+            }
+            return false;
+        });
+        line.addView(input,new LinearLayout.LayoutParams(0,dp(48),1));
+        line.addView(button(tr("Mic","Micro"),tr("Dictate","Dicter"),v -> dictate()),dp(56),dp(48));
+        submit = button("↑",tr("Send","Envoyer"),v -> send());
+        submit.setTextSize(21);
+        line.addView(submit,dp(44),dp(48));
+        line.addView(button("⚙",tr("Setup","Configurer"),v -> showSetup()),dp(44),dp(48));
+        line.addView(button("×",tr("Close","Fermer"),v -> finish()),dp(42),dp(48));
+        answer = label(""); answer.setTextIsSelectable(true); answer.setVisibility(View.GONE);
+        answer.setMaxHeight(dp(190)); answer.setVerticalScrollBarEnabled(true);
+        answer.setMovementMethod(android.text.method.ScrollingMovementMethod.getInstance());
+        answer.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        root.addView(answer);
+        setContentView(root);
+        w.setLayout(Math.min(dp(540),getResources().getDisplayMetrics().widthPixels-dp(16)), -2);
+        // No incoming app, assistant context, query string or intent extras become commands.
+        if (wantsSetup(getIntent())) showSetup();
+        else input.requestFocus();
+    }
+    private boolean wantsSetup(Intent i) {
+        return Intent.ACTION_VIEW.equals(i.getAction()) && "axiom://setup".equals(i.getDataString());
+    }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (wantsSetup(i)) showSetup(); else input.requestFocus();
+    }
+    private boolean unlocked() {
+        KeyguardManager km = getSystemService(KeyguardManager.class);
+        return km != null && !km.isDeviceLocked();
+    }
+    private void reply(String text) {
+        answer.setText(text); answer.scrollTo(0,0);
+        answer.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+    private void launch(Intent i) {
+        if (!unlocked()) return;
+        try { startActivity(i); finish(); }
+        catch (ActivityNotFoundException | SecurityException ex) { reply(tr("Unavailable on this device.","Indisponible sur cet appareil.")); }
+    }
+    private void dictate() {
+        if (!unlocked() || chat != null && chat.busy()) return;
+        if (speaker != null) speaker.stop();
+        Intent speech = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        try { startActivityForResult(speech, DICTATE); }
+        catch (ActivityNotFoundException | SecurityException ex) { reply(tr("Speech input is unavailable.","La dictée est indisponible.")); }
+    }
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request,result,data);
+        if (request != DICTATE || result != RESULT_OK || data == null || !unlocked()) return;
+        ArrayList<String> words = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+        if (words != null && !words.isEmpty()) {
+            input.setText(words.get(0)); input.setSelection(input.length()); fromMic = true;
+            reply(tr("Review, then press ↑ to send.","Vérifie la transcription puis appuie sur ↑ pour envoyer."));
+            if (speaker == null) speaker = new TextToSpeech(this, status -> ready = status == TextToSpeech.SUCCESS);
+        }
+    }
+    private void send() {
+        String text = input.getText().toString().trim();
+        if (text.isEmpty() || !unlocked()) return;
+        if (speaker != null) speaker.stop();
+        if (chat != null && chat.busy()) { stopChat(); reply(""); return; }
+        Command c = Command.parse(text);
+        if (c.kind == Command.Kind.SETUP) { showSetup(); return; }
+        if (c.kind == Command.Kind.BLOCKED) { reply(tr("No action taken.","Aucune action effectuée.")); return; }
+        boolean app = c.kind == Command.Kind.APP, question = c.kind == Command.Kind.CHAT;
+        String permission = app ? "apps" : question ? "chat" : "device";
+        if (!choices.getBoolean(permission,false)) {
+            showSetup();
+            return; // Closing setup never automatically runs pending input.
+        }
+        boolean spoken = fromMic; fromMic = false;
+        switch(c.kind) {
+            case APP: openApp(c.name); break;
+            case HOME: launch(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); break;
+            case WIFI: launch(new Intent(Settings.ACTION_WIFI_SETTINGS)); break;
+            case SOUND: launch(new Intent(Settings.ACTION_SOUND_SETTINGS)); break;
+            case DISPLAY: launch(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); break;
+            case BLUETOOTH: launch(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); break;
+            case SETTINGS: launch(new Intent(Settings.ACTION_SETTINGS)); break;
+            case CHAT: ask(text,spoken); break;
+            default: volume(c);
+        }
+    }
+    private void volume(Command c) {
+        AudioManager audio = getSystemService(AudioManager.class);
+        int stream = AudioManager.STREAM_MUSIC;
+        if (audio == null || audio.isVolumeFixed()) { reply(tr("Media volume is fixed.","Le volume multimédia est fixe.")); return; }
+        try {
+            int max = audio.getStreamMaxVolume(stream);
+            if (c.kind == Command.Kind.LEVEL) audio.setStreamVolume(stream, Math.round(max*c.level/100f), AudioManager.FLAG_SHOW_UI);
+            else {
+                int direction;
+                switch(c.kind) {
+                    case UP: direction=AudioManager.ADJUST_RAISE; break;
+                    case DOWN: direction=AudioManager.ADJUST_LOWER; break;
+                    case MUTE: direction=AudioManager.ADJUST_MUTE; break;
+                    case UNMUTE: direction=AudioManager.ADJUST_UNMUTE; break;
+                    default: return;
+                }
+                audio.adjustStreamVolume(stream, direction, AudioManager.FLAG_SHOW_UI);
+            }
+            input.setText("");
+            reply(tr("Media volume ","Volume multimédia ") + Math.round(100f * audio.getStreamVolume(stream) / Math.max(1,max)) + "%");
+        } catch (SecurityException ex) { reply(tr("Volume is managed by Android.","Le volume est géré par Android.")); }
+    }
+    private void openApp(String name) {
+        PackageManager pm = getPackageManager();
+        Intent lookup = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        List<ComponentName> matches = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (ResolveInfo ri : pm.queryIntentActivities(lookup, 0)) {
+            ActivityInfo info = ri.activityInfo;
+            if (info == null || !info.exported || !info.enabled || getPackageName().equals(info.packageName)) continue;
+            String label = ri.loadLabel(pm).toString();
+            if (!Command.clean(label).equals(name)) continue;
+            ComponentName component = new ComponentName(info.packageName, info.name);
+            if (!matches.contains(component)) { matches.add(component); names.add(label+" · "+info.packageName); }
+        }
+        if (matches.isEmpty()) { reply(tr("No installed app has that name.","Aucune appli installée ne porte ce nom.")); return; }
+        if (matches.size() == 1) { launch(Intent.makeMainActivity(matches.get(0)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; }
+        new AlertDialog.Builder(this).setTitle(tr("Choose an app","Choisis une appli"))
+            .setItems(names.toArray(new String[0]),(dialog,index) ->
+                launch(Intent.makeMainActivity(matches.get(index)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))).show();
+    }
+    private void ask(String text, boolean spoken) {
+        if (chat == null) chat = new NativeChat(this);
+        reply(tr("Thinking…","Je réfléchis…"));
+        input.setEnabled(false); submit.setText("■"); submit.setContentDescription(tr("Stop","Arrêter"));
+        chat.ask(text, value -> {
+            if (isFinishing() || isDestroyed()) return;
+            input.setEnabled(true); submit.setText("↑"); submit.setContentDescription(tr("Send","Envoyer"));
+            if (value == null) { stopChat(); reply(tr("Chat unavailable. Your draft is still here.","Chat indisponible. Ton texte a été conservé.")); return; }
+            input.setText(""); reply(value);
+            if (spoken && ready && speaker != null && unlocked() && hasWindowFocus())
+                speaker.speak(value.substring(0, Math.min(value.length(), TextToSpeech.getMaxSpeechInputLength())),
+                    TextToSpeech.QUEUE_FLUSH,null,"answer");
+        });
+    }
+    private void stopChat() {
+        if (chat != null) { chat.destroy(); chat = null; }
+        input.setEnabled(true); submit.setText("↑"); submit.setContentDescription(tr("Send","Envoyer"));
+        if (speaker != null) speaker.stop();
+    }
+    private void toggle(LinearLayout list, String key, String title) {
+        CheckBox option = new CheckBox(this);
+        option.setText(title); option.setMinHeight(dp(50)); option.setTextSize(15);
+        option.setTextColor(WHITE); option.setChecked(choices.getBoolean(key,false));
+        option.setFilterTouchesWhenObscured(true);
+        option.setOnCheckedChangeListener((b,on) -> {
+            choices.edit().putBoolean(key,on).apply();
+            if ("chat".equals(key) && !on) stopChat();
+        });
+        list.addView(option);
+    }
+    private void showSetup() {
+        if (setup != null && setup.isShowing() || !unlocked()) return;
+        stopChat();
+        InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+        if (keyboard != null) keyboard.hideSoftInputFromWindow(input.getWindowToken(),0);
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(16),dp(4),dp(16),dp(6)); scroll.addView(list);
+        list.addView(label(tr("Open AXIOM over another app from Quick Settings. Swipe down to reach the tile.",
+            "Ouvre AXIOM par-dessus une appli depuis les réglages rapides. Balaye l’écran vers le bas pour y accéder.")));
+        TextView status = label(""); status.setVisibility(View.GONE);
+        list.addView(button(tr("Add tile","Ajouter la tuile"),"Quick Settings",v -> addTile(status)));
+        list.addView(status);
+        list.addView(label(tr("For a system shortcut, you can make AXIOM your digital assistant. This replaces the current assistant until you change it back. Use Android’s assistant gesture or key. In physical keyboard settings, assign a combination to Assistant if your device supports editing it.",
+            "Pour un raccourci système, tu peux remplacer ton assistant numérique par AXIOM. Tu peux revenir à l’ancien assistant à tout moment. Utilise le geste ou la touche de l’assistant Android. Dans les réglages du clavier physique, attribue une combinaison à l’assistant si ton appareil le permet.")));
+        String assistant = tr("Choose digital assistant","Choisir l’assistant numérique");
+        String keys = tr("Physical keyboard shortcuts","Raccourcis du clavier physique");
+        list.addView(button(assistant, assistant, v -> assistant(status)));
+        list.addView(button(keys, keys, v -> system(new Intent(Settings.ACTION_HARD_KEYBOARD_SETTINGS),status)));
+        list.addView(label(tr("Choose what AXIOM can do. Commands stay on this device. The mic uses Android dictation. Review the text before sending.",
+                "Choisis ce qu’AXIOM peut faire. Les commandes restent sur cet appareil. Le micro utilise la dictée Android. Vérifie le texte avant l’envoi.")));
+        toggle(list,"apps",tr("Open installed apps by name","Ouvrir les applis installées par leur nom"));
+        toggle(list,"device",tr("Media volume, home screen and settings","Volume multimédia, accueil et paramètres"));
+        toggle(list,"chat",tr("Send other messages and recent replies to ORIVANE for online chat","Envoyer les autres messages et les réponses récentes à ORIVANE pour discuter en ligne"));
+        setup = new AlertDialog.Builder(this).setTitle(tr("AXIOM setup","Configurer AXIOM")).setView(scroll)
+                .setPositiveButton(tr("Done","Terminé"),null).create();
+        setup.show();
+    }
+    private void feedback(TextView status,String message) {
+        status.setVisibility(View.VISIBLE); status.setText(message);
+    }
+    private void addTile(TextView status) {
+        String manual = tr("In Quick Settings, tap Edit and add AXIOM.","Dans les réglages rapides, touche Modifier puis ajoute AXIOM.");
+        if (Build.VERSION.SDK_INT >= 33) {
+            StatusBarManager manager = getSystemService(StatusBarManager.class);
+            if (manager != null) try {
+                manager.requestAddTileService(new ComponentName(this,AxiomTile.class), "AXIOM",
+                    Icon.createWithResource(this,R.drawable.tile),getMainExecutor(),result -> {
+                    boolean added = result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ||
+                        result == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED;
+                    feedback(status, added ? tr("AXIOM is in Quick Settings.","AXIOM est dans les réglages rapides.") : manual);
+                });
+                return;
+            } catch (RuntimeException ignored) { /* Manufacturer may not expose this request. */ }
+        }
+        feedback(status,manual);
+    }
+    private void assistant(TextView status) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            RoleManager m = getSystemService(RoleManager.class);
+            if (m != null && m.isRoleAvailable(RoleManager.ROLE_ASSISTANT) && !m.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                system(m.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),status); return;
+            }
+        }
+        system(new Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),status);
+    }
+    private void system(Intent i,TextView status) {
+        try { startActivityForResult(i,22); }
+        catch (ActivityNotFoundException | SecurityException ex) { feedback(status,tr("This shortcut setting is unavailable.","Ce réglage de raccourci est indisponible.")); }
+    }
+    @Override protected void onPause() {
+        if (speaker != null) speaker.stop();
+        super.onPause();
+    }
+    @Override protected void onDestroy() {
+        if (setup != null) setup.dismiss();
+        stopChat();
+        if (speaker != null) speaker.shutdown();
+        super.onDestroy();
+    }
+}
