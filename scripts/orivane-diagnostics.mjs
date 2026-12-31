@@ -74,6 +74,10 @@ check("Workspace assistant identifies Studio without guessing permissions",()=>{
  assert.equal(a.studioReply("Fix the video editor"),null);
  assert.equal(a.studioReply("Hello"),null);
 });
+check("AXIOM voice, commands, replies and offline inventory",()=>{
+ const suite=spawnSync(process.execPath,["--test","scripts/axiom.test.mjs"],{timeout:30000,encoding:"utf8"});
+ assert.equal(suite.status,0);
+});
 check("Chat intent, memory selection and tool routing",()=>{
  const suite=spawnSync(process.execPath,["--test","scripts/chat-intent.test.mjs"],{timeout:30000,encoding:"utf8"});
  assert.equal(suite.status,0);

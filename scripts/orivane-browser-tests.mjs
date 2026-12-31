@@ -90,6 +90,8 @@ try{
  });
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const local="http://127.0.0.1:"+server.address().port+"/";
+ const {axiomChecks}=await import("./axiom-browser.mjs");
+ await axiomChecks({check,withPage,local,sse,stage:value=>{stage=value;}});
  await check("Browser: city command and reviewed specialist proposals",()=>withPage(local,(_,payload)=>{
   const question=payload.messages.at(-1).content;
   return json(question.includes("Architecture")?'{"look":"autumn","density":41}':

@@ -1,6 +1,25 @@
 # ORIVANE
 Your personal AI platform.
 
+## AXIOM · Belgian iPad preview
+
+[Open AXIOM](https://jessicaridelle-beep.github.io/Nexus-ai/?axiom=1). Tap the small A at the top to type or tap the mic to start a voice conversation. Drag the A left or right to dock the control. Use **Stop** to interrupt a reply. Tap the active microphone to mute, or close the bar to end the conversation. The microphone stays off until you opt in. While voice is active, it listens again after each spoken reply. Leaving the tab ends the session.
+
+| Try saying or typing | What happens |
+| --- | --- |
+| “Show me the mic” | Highlights the voice button in the main composer. |
+| “Draw a cat”, then “Make it purple” | Animates a sketch over the page. Say “Clear drawing” or tap the × on the sketch. |
+| “Open Forge” or “Ouvre Vision” | Opens a workspace. Close the current workspace yourself before switching. |
+| “Type in chat: This is a draft” | Appends text to the main composer for review. You decide when to send it. |
+| “Write a one-file HTML timer” | Asks the selected model for code. Use **Edit in Forge** on a complete HTML block and review it before choosing Preview. |
+| “Open models” | Shows the existing Cloudflare, browser model and local Ollama options. |
+
+The pilot shows the collapsed icon automatically on iPads with Belgian language settings or the Brussels time zone. These are local hints. Anyone with the preview link can try it. Use `?axiom=0` to hide the icon. No location permission is requested.
+
+**Scope and privacy.** AXIOM works inside the ORIVANE page. It has no access to the rest of the device. It uses explicit commands for local actions. Model responses are displayed as text, except for strictly bounded numeric strokes when you request a drawing. The current workspace name and recent AXIOM turns go to your selected model for ordinary questions. Main chat messages, files and screenshots are excluded. Your browser may use an online service to recognize speech. If voice is unavailable, use keyboard dictation or type. AXIOM follows the app language for voice. Closing the bar clears its conversation.
+
+Run `node --test scripts/axiom.test.mjs` for command, voice lifecycle and streaming checks. The main Playwright suite also tests touch controls and simulated speech. Real microphone permissions and audio playback need a supported device.
+
 ## Agent Studio
 
 Open **Workspaces → Agent Studio** or try `/agent a dense night city with 25 residents and three bridges`. **Play city here** embeds the local preview. The standalone editor in [agent/index.html](agent/index.html) also runs without an account. Generation uses seeded rules, three city styles, 3–5 blocks per side, up to three crossings and up to 40 residents. The brief parser recognizes common size, style and population phrases. Use the controls for exact choices.
