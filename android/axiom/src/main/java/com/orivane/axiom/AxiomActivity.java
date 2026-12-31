@@ -216,10 +216,11 @@ public final class AxiomActivity extends Activity {
                 launch(Intent.makeMainActivity(matches.get(index)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))).show();
     }
     private void ask(String text, boolean spoken) {
-        if (chat == null) chat = new NativeChat(this);
+        if (chat == null) try { chat = new NativeChat(this); }
+        catch (RuntimeException ex) { reply(tr("Android WebView is unavailable.","Android WebView est indisponible.")); return; }
         reply(tr("Thinking…","Je réfléchis…"));
         input.setEnabled(false); submit.setText("■"); submit.setContentDescription(tr("Stop","Arrêter"));
-        chat.ask(text, value -> {
+        chat.ask(text,choices.getString("tone","playful"),value -> {
             if (isFinishing() || isDestroyed()) return;
             input.setEnabled(true); submit.setText("↑"); submit.setContentDescription(tr("Send","Envoyer"));
             if (value == null) { stopChat(); reply(tr("Chat unavailable. Your draft is still here.","Chat indisponible. Ton texte a été conservé.")); return; }
@@ -253,6 +254,25 @@ public final class AxiomActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(16),dp(4),dp(16),dp(6)); scroll.addView(list);
+        list.addView(label(tr("Personality · GLM-4.7-Flash","Personnalité · GLM-4.7-Flash")));
+        RadioGroup tones = new RadioGroup(this);
+        tones.setOrientation(RadioGroup.HORIZONTAL);
+        String[] ids = {"playful","calm","direct"};
+        String[] labels = {tr("Playful","Joueur"),tr("Calm","Calme"),"Direct"};
+        for (int n=0;n<ids.length;n++) {
+            RadioButton tone = new RadioButton(this);
+            tone.setId(View.generateViewId()); tone.setTag(ids[n]); tone.setText(labels[n]);
+            tone.setTextColor(WHITE); tone.setMinHeight(dp(48)); tone.setTextSize(14);
+            tone.setChecked(ids[n].equals(choices.getString("tone","playful")));
+            tones.addView(tone,new RadioGroup.LayoutParams(0,-2,1));
+        }
+        tones.setOnCheckedChangeListener((group,id) -> {
+            View button = group.findViewById(id);
+            if (button == null) return;
+            choices.edit().putString("tone",(String)button.getTag()).apply();
+            stopChat();
+        });
+        list.addView(tones);
         list.addView(label(tr("Open AXIOM over another app from Quick Settings. Swipe down to reach the tile.",
             "Ouvre AXIOM par-dessus une appli depuis les réglages rapides. Balaye l’écran vers le bas pour y accéder.")));
         TextView status = label(""); status.setVisibility(View.GONE);

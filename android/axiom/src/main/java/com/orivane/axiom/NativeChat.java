@@ -37,8 +37,9 @@ final class NativeChat {
         });
     }
     boolean busy() { return callback != null; }
-    void ask(String text,Consumer<String> complete) {
-        callback = complete; pending = text;
+    void ask(String text,String tone,Consumer<String> complete) {
+        callback = complete;
+        pending = "AXIOM/1 " + tone + "\n" + text;
         timer.postDelayed(() -> finish(null), 65000);
         if (!ready) view.loadUrl(URL); else deliver();
     }
