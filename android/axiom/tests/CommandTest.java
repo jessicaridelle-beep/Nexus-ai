@@ -7,6 +7,9 @@ public final class CommandTest {
         if (Command.parse(input).kind != expected) throw new AssertionError(input);
         n++;
     }
+    private static void check(boolean ok) {
+        if (!ok) throw new AssertionError("Command check "+n); n++;
+    }
     public static void main(String[] args) {
         is("Setup", SETUP);
         is("AXIOM, can you please open Roblox?", APP);
@@ -31,6 +34,32 @@ public final class CommandTest {
         is("Don't open photos", CHAT);
         is("How do I open an app?", CHAT);
         is("Something unrelated", CHAT);
+        is("Hey AXIOM, open YouTube!", APP);
+        is("OK Axiome, ouvre YouTube.", APP);
+        is("Okay Axiom open You Tube", APP);
+        is("Show the mouse", MOUSE);
+        is("Souris à gauche 20", MOVE);
+        is("Mouse right 400", MOVE);
+        is("Mouse up 0", BLOCKED);
+        is("Mouse left 401", BLOCKED);
+        is("Close mouse", HIDE_MOUSE);
+        is("click", CHAT);
+        is("open YouTube and buy something", BLOCKED);
+        Command youtube=Command.parse("Okay AXIOM open You Tube");
+        check(youtube.name.equals("youtube"));
+        check(youtube.quickVoice(true,true,false));
+        check(!youtube.quickVoice(false,true,true));
+        check(!youtube.quickVoice(true,false,true));
+        check(!Command.parse("hide mouse").quickVoice(true,true,false));
+        check(Command.parse("mouse down 30").quickVoice(true,false,true));
+        check(Command.parse("souris à droite 5").name.equals("right"));
+        check(!Command.parse("Go home").quickVoice(true,true,true));
+        check(!Command.parse("what time is it").quickVoice(true,true,true));
+        check(!Command.parse("volume up").quickVoice(true,true,true));
+        check(Command.bound(-17,300,40)==0);
+        check(Command.bound(999,300,40)==260);
+        check(Command.bound(15,35,60)==0);
+        check(Command.bound(45,300,40)==45);
         System.out.println((n+2) + " native command checks passed");
     }
 }

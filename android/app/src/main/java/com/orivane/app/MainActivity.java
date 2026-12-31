@@ -102,6 +102,16 @@ public final class MainActivity extends Activity {
                 if (!req.isForMainFrame()) return false;
                 String url = req.getUrl().toString();
                 if (trusted(url)) return false;
+                // Only a user tap on the trusted setup page can open the companion.
+                if (req.hasGesture() && trusted(v.getUrl()) && "axiom://setup".equals(url)) {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("axiom://setup"))
+                                .setPackage("com.orivane.axiom"));
+                    } catch (ActivityNotFoundException | SecurityException ex) {
+                        status.setText("Install AXIOM for Android first, then open setup again.");
+                    }
+                    return true;
+                }
                 if ("https".equalsIgnoreCase(req.getUrl().getScheme()) && req.hasGesture()) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, req.getUrl())); }
                     catch (ActivityNotFoundException ignored) { status.setText("No browser found for this link."); }

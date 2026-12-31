@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 // Used only for text entered into the native bar. No URI, extras, web or model inputs.
 final class Command {
     enum Kind { SETUP, APP, UP, DOWN, MUTE, UNMUTE, LEVEL, WIFI, SOUND, DISPLAY, BLUETOOTH,
-                SETTINGS, HOME, BLOCKED, CHAT }
+                SETTINGS, HOME, MOUSE, HIDE_MOUSE, MOVE, BLOCKED, CHAT }
     final Kind kind;
     final String name;
     final int level;
@@ -23,11 +23,34 @@ final class Command {
             .toLowerCase(Locale.ROOT).replaceAll("['’]", " ").replaceAll("\\s+", " ")
             .trim().replaceAll("[?!. ,]+$", "");
     }
+    // Only these local actions may run directly after an explicit mic session.
+    boolean quickVoice(boolean enabled, boolean apps, boolean mouse) {
+        return enabled && ((apps && kind == Kind.APP) ||
+            (mouse && (kind == Kind.MOUSE || kind == Kind.MOVE || kind == Kind.HIDE_MOUSE)));
+    }
+    static int bound(int value,int total,int item) {
+        return Math.max(0,Math.min(value,total-item));
+    }
     static Command parse(String raw) {
-        String q = clean(raw).replaceFirst("^(?:hey |hi |ok )?axiom[, ]+", "")
+        String q = clean(raw).replaceFirst("^(?:hey |hi |ok |okay |salut )?axiom(?:e)?[, ]+", "")
             .replaceFirst("^(?:could you|can you|would you|peux[- ]tu|tu peux|kan je|kun je) ", "")
             .replaceFirst("^(?:please|bitte) ", "").replaceFirst("[, ]+(?:please|s il te plait|svp|alsjeblieft|bitte)$", "");
         if (q.matches("setup|configure axiom|configuration|raccourcis|sneltoetsen|einrichtung")) return new Command(Kind.SETUP);
+        if (q.matches("(?:(?:show|open|start) (?:the )?)?(?:virtual )?(?:mouse|touchpad)|(?:ouvre |affiche )?(?:la )?souris(?: virtuelle)?"))
+            return new Command(Kind.MOUSE);
+        if (q.matches("(?:hide|close|stop) (?:the )?(?:virtual )?mouse|(?:cache|ferme) (?:la )?souris"))
+            return new Command(Kind.HIDE_MOUSE);
+        Matcher move = Pattern.compile("^(?:(?:move (?:the )?)?(?:mouse|cursor)|(?:deplace (?:la )?)?souris) (?:a |vers le )?(left|right|up|down|gauche|droite|haut|bas)(?: ([0-9]{1,3}))?$").matcher(q);
+        if (move.matches()) {
+            int amount = move.group(2)==null ? 48 : Integer.parseInt(move.group(2));
+            if (amount<1 || amount>400) return new Command(Kind.BLOCKED);
+            String d=move.group(1);
+            if (d.equals("gauche")) d="left";
+            if (d.equals("droite")) d="right";
+            if (d.equals("haut")) d="up";
+            if (d.equals("bas")) d="down";
+            return new Command(Kind.MOVE,d,amount);
+        }
         if (q.matches("volume up|turn (?:the )?volume up|turn up (?:the )?volume|(?:monte|augmente) (?:le )?(?:son|volume)|plus fort|volume omhoog|lauter")) return new Command(Kind.UP);
         if (q.matches("volume down|turn (?:the )?volume down|turn down (?:the )?volume|(?:baisse|diminue) (?:le )?(?:son|volume)|moins fort|volume omlaag|leiser")) return new Command(Kind.DOWN);
         if (q.matches("mute(?: media| volume)?|coupe (?:le )?son|dempen|stumm")) return new Command(Kind.MUTE);
@@ -52,7 +75,7 @@ final class Command {
         if (launching) {
             if (name.length() > 90 || !name.matches("[\\p{L}\\p{N}][\\p{L}\\p{N} .&+()_-]*")
                 || name.matches(".* (?:and|then|et|puis|en dan|und dann) .*")) return new Command(Kind.BLOCKED);
-            return new Command(Kind.APP, name, 0);
+            return new Command(Kind.APP, name.equals("you tube") ? "youtube" : name, 0);
         }
         return new Command(Kind.CHAT);
     }

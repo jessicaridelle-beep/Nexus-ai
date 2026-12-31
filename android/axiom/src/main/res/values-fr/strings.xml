@@ -1,0 +1,4 @@
+<resources>
+    <string name="pointer_name">Souris AXIOM</string>
+    <string name="pointer_help">Utilisez le pavé tactile AXIOM pour viser. Seul le bouton Clic envoie un appui unique. AXIOM ne lit pas les autres applications et ne filme pas votre écran. Désactivez ce service ici à tout moment.</string>
+</resources>
