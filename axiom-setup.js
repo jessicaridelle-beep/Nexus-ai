@@ -118,7 +118,7 @@
   }
   function save(value) {
     enabled=value; youtube=value && id("axYoutube").checked;
-    tone=id("axTone").value;
+    tone=id("axTone")?.value || tone;
     try { localStorage.setItem(key,JSON.stringify({enabled,youtube,tone})); } catch {}
     dialog.close();
     sync();
@@ -136,6 +136,6 @@
       else if (launch==="open") controller.open(draft);
       if (launch!=="setup") draft="";
     },
-    show, enabled:()=>enabled, youtube:()=>youtube, style:()=>tone
+    show, disable:()=>save(false), enabled:()=>enabled, youtube:()=>youtube, style:()=>tone
   };
 })();

@@ -1,13 +1,14 @@
-const VERSION = "orivane-shell-v100";
+const VERSION = "orivane-shell-v101";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./axiom-setup.css?v=1", BASE).href,
-  new URL("./axiom-setup.js?v=2", BASE).href,
-  new URL("./axiom-core.js?v=3", BASE).href,
+  new URL("./axiom-setup.js?v=3", BASE).href,
+  new URL("./axiom-tools.js?v=1", BASE).href,
+  new URL("./axiom-core.js?v=4", BASE).href,
   new URL("./axiom-voice.js?v=1", BASE).href,
   new URL("./axiom-ink.js?v=2", BASE).href,
-  new URL("./axiom.js?v=3", BASE).href,
-  new URL("./axiom.css?v=2", BASE).href,
+  new URL("./axiom.js?v=4", BASE).href,
+  new URL("./axiom.css?v=3", BASE).href,
   new URL("./chess.html", BASE).href,
   new URL("./chessy.js?v=2", BASE).href,
   new URL("./chess/arena.css?v=1", BASE).href,
@@ -52,7 +53,7 @@ const SHELL = [
   new URL("./experiments.js?v=1", BASE).href,
   new URL("./chat-intent.js?v=6", BASE).href,
   new URL("./agent-tools.js?v=11", BASE).href,
-  new URL("./local-ai.js?v=8", BASE).href,
+  new URL("./local-ai.js?v=9", BASE).href,
   new URL("./local-ai-worker.js?v=3", BASE).href,
   new URL("./compact-ui.js?v=2", BASE).href,
   new URL("./lab.html", BASE).href,

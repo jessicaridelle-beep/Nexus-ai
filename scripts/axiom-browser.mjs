@@ -192,4 +192,91 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       assert.equal(await a.locator("#reply").textContent(),"63");
       assert.equal(count(),1);
     },true));
+
+  await check("AXIOM: game search needs review, screenshot is single-use, inline power survives reload", () =>
+    withPage(url,(n,body)=>{
+      if (n===1) {
+        assert.ok(body.axiomTools.includes("roblox"));
+        assert.ok(!body.axiomTools.includes("app"));
+        return sse('{"tool":"roblox","value":"DOORS"}');
+      }
+      if (n===2) {
+        assert.equal(body.messages.length,1);
+        assert.equal(body.axiomTask,"vision");
+        assert.deepEqual(body.axiomTools,[]);
+        assert.match(body.image,/^data:image\/jpeg;base64,/);
+        return {status:200,contentType:"application/json",body:JSON.stringify({reply:"A green square."})};
+      }
+      assert.ok(!body.image && !JSON.stringify(body).includes("green square"));
+      return sse("OK");
+    }, async(page,count)=>{
+      await page.setViewportSize({width:360,height:720});
+      await page.locator("#axOK").tap();
+      const a=page.locator("#axiom");
+      stage("suggestion");
+      await send(page,"Could we find DOORS on Roblox?");
+      await a.locator("#confirm").waitFor();
+      assert.equal(await a.locator("#confirm").innerText(),"Search Roblox games");
+      assert.equal(page.url(),url);
+      assert.equal(page.context().pages().length,1);
+      await a.locator("#question").fill("Which color?");
+      assert.equal(await a.locator("#confirm").isVisible(),false);
+      stage("screenshot_preview");
+      const sample=await page.evaluate(()=>{
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=32;
+        const c=canvas.getContext("2d"); c.fillStyle="green"; c.fillRect(0,0,32,32);
+        return canvas.toDataURL().split(",")[1];
+      });
+      const choose=async()=>{
+        await a.locator("#more").tap();
+        const [picker]=await Promise.all([page.waitForEvent("filechooser"),a.locator("#pick").tap()]);
+        await picker.setFiles({name:"sample.png",mimeType:"image/png",buffer:Buffer.from(sample,"base64")});
+        await a.locator("#photo").waitFor();
+      };
+      await choose();
+      assert.equal(count(),1);
+      assert.equal(await a.locator("#mic").isEnabled(),false);
+      await a.locator("#remove").tap();
+      assert.equal(count(),1);
+      await choose();
+      await a.locator("#send").tap();
+      await a.getByText("A green square.",{exact:true}).waitFor();
+      assert.equal(await a.locator("#photo").isVisible(),false);
+      await send(page,"What is a cube?");
+      await a.getByText("OK",{exact:true}).waitFor();
+      assert.equal(count(),3);
+      stage("off_persisted");
+      await page.reload();
+      await a.locator("#more").tap();
+      await a.locator("#off").tap();
+      await page.reload();
+      assert.equal(await a.locator("#logo").isVisible(),false);
+      await page.locator("#axiomSetup[open]").waitFor();
+      await page.locator("#axOK").tap();
+      assert.ok(await a.locator("#question").isVisible());
+    },true));
+  await check("AXIOM: separate image provider receives the reviewed prompt only", () =>
+    withPage(url,()=>sse("Unexpected model request"),async(page,count)=>{
+      await page.locator("#axOK").tap();
+      const a=page.locator("#axiom");
+      const sample=await page.evaluate(()=>document.createElement("canvas").toDataURL());
+      let images=0;
+      await page.route("**/?action=create-image",route=>{
+        const headers={"access-control-allow-origin":new URL(url).origin,"access-control-allow-methods":"POST,OPTIONS","access-control-allow-headers":"content-type"};
+        if (route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
+        assert.deepEqual(route.request().postDataJSON(),{prompt:"A lighthouse in winter"});
+        images++;
+        return route.fulfill({headers,contentType:"application/json",body:JSON.stringify({image_data_url:sample})});
+      });
+      await a.locator("#question").fill("A lighthouse in winter");
+      await a.locator("#more").tap();
+      await a.locator("#art").tap();
+      assert.equal(images,0);
+      await a.locator("#confirm").tap();
+      await a.locator("#reply img").waitFor();
+      assert.equal(await a.locator("#reply a").getAttribute("download"),"AXIOM.png");
+      assert.equal(images,1);
+      assert.equal(count(),0);
+    },true));
 }

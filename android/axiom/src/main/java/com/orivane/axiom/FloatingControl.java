@@ -21,6 +21,18 @@ public final class FloatingControl extends Service {
     private View cross;
     private int width,height;
     private boolean registered;
+    private static boolean suspended;
+    static void suspend(boolean on) {
+        suspended=on;
+        if (running==null) return;
+        if (on) running.hideAll();
+        else if (running.available()) running.showButton();
+    }
+    static void stop(Context context) {
+        context.getSharedPreferences("controls",MODE_PRIVATE).edit().putBoolean("float",false).apply();
+        if (running!=null) running.shutdown();
+        else context.stopService(new Intent(context,FloatingControl.class));
+    }
     private final BroadcastReceiver lock = new BroadcastReceiver() {
         @Override public void onReceive(Context c,Intent i) {
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) hideAll();
@@ -45,7 +57,7 @@ public final class FloatingControl extends Service {
     }
     private SharedPreferences prefs() { return getSharedPreferences("controls",MODE_PRIVATE); }
     private boolean available() {
-        return Settings.canDrawOverlays(this) && prefs().getBoolean("float",false) &&
+        return !suspended && !prefs().getBoolean("disabled",false) && Settings.canDrawOverlays(this) && prefs().getBoolean("float",false) &&
             getSystemService(PowerManager.class).isInteractive() &&
             !getSystemService(KeyguardManager.class).isKeyguardLocked();
     }
@@ -67,7 +79,11 @@ public final class FloatingControl extends Service {
         registered=true;
     }
     @Override public int onStartCommand(Intent intent,int flags,int startId) {
-        if (intent==null || STOP.equals(intent.getAction()) || !available()) {
+        if (intent!=null && STOP.equals(intent.getAction())) {
+            prefs().edit().putBoolean("restoreFloat",true).putBoolean("disabled",true).apply();
+            shutdown(); return START_NOT_STICKY;
+        }
+        if (intent==null || !available()) {
             shutdown(); return START_NOT_STICKY;
         }
         NotificationManager manager=getSystemService(NotificationManager.class);
@@ -90,6 +106,7 @@ public final class FloatingControl extends Service {
     private void shutdown() {
         prefs().edit().putBoolean("float",false).apply();
         hideAll();
+        if (running==this) running=null;
         stopForeground(STOP_FOREGROUND_REMOVE);
         stopSelf();
     }

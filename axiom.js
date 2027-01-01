@@ -77,16 +77,29 @@
           </svg>
           <span id="bars" hidden aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
         </button>
+        <button type="button" id="more" aria-controls="tray" aria-expanded="false" hidden>${icon("M12 5v14M5 12h14")}</button>
         <input id="question" type="text" enterkeyhint="send" maxlength="4000" hidden>
         <button type="button" id="mic" aria-pressed="false" hidden>${icon("M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 10v2a7 7 0 0 0 14 0v-2 M12 19v3 M9 22h6")}</button>
         <button type="submit" id="send" hidden>${icon("M12 19V5 M5 12l7-7 7 7")}</button>
         <button type="button" id="stop" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="3"/></svg></button>
         <button type="button" id="close" hidden>${cross}</button>
       </form>
+      <div id="tray" hidden>
+        <button type="button" id="pick"></button>
+        <button type="button" id="art"></button>
+        <button type="button" id="off"></button>
+      </div>
+      <input id="file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+      <div id="photo" hidden>
+        <img id="thumb" alt="">
+        <span id="consent"></span>
+        <button id="remove" type="button">${cross}</button>
+      </div>
       <div id="answer" hidden>
         <div id="prompt" hidden dir="auto"></div>
         <div id="reply" dir="auto" role="status" aria-live="polite"></div>
         <div id="status" role="status" hidden></div>
+        <button id="confirm" type="button" hidden></button>
         <div id="actions" hidden>
           <button type="button" id="forge" hidden></button>
           <button type="button" id="copy">${icon("M9 9h12v12H9z M15 5V3H3v12h2")}</button>
@@ -99,7 +112,7 @@
   const ink = OrivaneAxiomInk.create($("sketch"), shadow.querySelector("#sketch svg"), $("ring"), box);
   const css = document.createElement("link");
   css.rel = "stylesheet";
-  css.href = "./axiom.css?v=2";
+  css.href = "./axiom.css?v=3";
   css.onload = () => { host.style.visibility = "visible"; position(); };
   shadow.prepend(css);
 
@@ -113,6 +126,153 @@
     partial:text => { field.placeholder = text || t("listening"); },
     problem:key => { notice(t(key),true); if (key === "dictate") field.focus({preventScroll:true}); }
   });
+  // Only short, structured proposals reach the review button. Text is inert.
+  const tools=window.OrivaneAxiomTools;
+  const tr=(en,fr)=>lang()==="fr"?fr:en;
+  const cloud=()=>["cloud","auto"].includes(window.OrivaneLocal.mode());
+  let pendingPhoto="", photoJob=0, choosing=false;
+  function availableTools() {
+    const ids=["roblox","youtube"];
+    if (!dialog() && !overlay()) ids.push("open","point");
+    if (cloud()) ids.push("image");
+    return ids;
+  }
+  function tray(show) {
+    $("tray").hidden=!show;
+    $("more").setAttribute("aria-expanded",String(show));
+  }
+  function clearOffer() {
+    $("confirm").hidden=true;
+    $("confirm").onclick=null;
+    $("confirm").textContent="";
+  }
+  function clearPhoto() {
+    photoJob++;
+    pendingPhoto="";
+    $("photo").hidden=true;
+    $("thumb").removeAttribute("src");
+    mic.disabled=false;
+  }
+  function review(offer) {
+    voice.stop();
+    const names={
+      open:tr("Open workspace","Ouvrir l’espace"),
+      point:tr("Highlight control","Montrer le bouton"),
+      image:tr("Generate with FLUX","Créer avec FLUX"),
+      youtube:tr("Search YouTube","Chercher sur YouTube"),
+      roblox:tr("Search Roblox games","Chercher des jeux Roblox")
+    };
+    const mode=window.OrivaneLocal.mode(), button=$("confirm");
+    finish(offer.value);
+    button.hidden=false;
+    button.textContent=names[offer.tool];
+    button.onclick=()=>{
+      if (!expanded || host.hidden || current || !setup.enabled()) return;
+      clearOffer();
+      if (mode!==window.OrivaneLocal.mode() || !availableTools().includes(offer.tool)) {
+        notice(t("changed"),true); return;
+      }
+      if (offer.tool==="image") return generate(offer.value);
+      if (offer.tool==="open" || offer.tool==="point") {
+        finish(perform({kind:offer.tool,id:offer.value}));
+        return;
+      }
+      const url=tools.search(offer.tool,offer.value);
+      if (url) window.open(url,"_blank","noopener,noreferrer");
+    };
+  }
+  async function generate(prompt) {
+    cancel(false);
+    resetAnswer();
+    const job=current=new AbortController();
+    const timer=setTimeout(()=>job.abort(),90000);
+    sync();
+    notice(tr("Creating with FLUX…","Création avec FLUX…"));
+    try {
+      const url=await tools.generate(prompt,job.signal);
+      const img=document.createElement("img");
+      img.alt=prompt; img.src=url;
+      await img.decode();
+      if (job!==current) return;
+      job.signal.throwIfAborted();
+      if (!cloud()) throw Error("changed");
+      current=null;
+      finish(tr("Image ready","Image prête"));
+      const link=document.createElement("a");
+      link.download="AXIOM."+url.slice(11,url.indexOf(";"));
+      link.href=url; link.textContent=tr("Save image","Enregistrer l’image");
+      reply.replaceChildren(img,link);
+    } catch (e) {
+      if (job!==current) return;
+      current=null; sync();
+      if (!field.value) field.value=prompt;
+      sync();
+      notice(e.message==="quota"?t("quota"):tr("Image unavailable. Your prompt is here to retry.","Image indisponible. Tu peux réessayer."),true);
+    } finally { clearTimeout(timer); }
+  }
+  function requireCloud() {
+    if (cloud()) return true;
+    notice(tr("Choose Cloudflare or Auto in AI backend for images.","Choisis Cloudflare ou Auto pour les images."),true);
+    return false;
+  }
+  async function selectPhoto(file) {
+    choosing=false;
+    if (!file || !expanded || !setup.enabled() || !requireCloud()) return;
+    clearPhoto();
+    const id=photoJob;
+    let bitmap;
+    try {
+      if (file.size>12582912) throw Error();
+      const info=OrivaneGuard.picture(new Uint8Array(await file.arrayBuffer()));
+      if (!["png","jpeg","webp"].includes(info.kind)) throw Error();
+      bitmap=await createImageBitmap(file);
+      if (id!==photoJob || !expanded || !cloud() || !setup.enabled()) return;
+      const canvas=document.createElement("canvas");
+      const ratio=Math.min(1,1440/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
+      canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+      const ctx=canvas.getContext("2d",{alpha:false});
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const jpeg=canvas.toDataURL("image/jpeg",.80);
+      if (!OrivaneGuard.jpeg(jpeg)) throw Error();
+      pendingPhoto=jpeg;
+      $("thumb").src=jpeg;
+      $("photo").hidden=false;
+      mic.disabled=true;
+      sync();
+    } catch {
+      if (id===photoJob) notice(tr("Choose a smaller PNG, JPEG or WebP screenshot.","Choisis une capture PNG, JPEG ou WebP plus petite."),true);
+    } finally { bitmap?.close(); }
+  }
+  $("more").onclick=()=>{ cancel(false); clearOffer(); tray($("tray").hidden); };
+  $("off").onclick=()=>setup.disable();
+  $("art").onclick=()=>{
+    tray(false);
+    if (!requireCloud()) return;
+    const value=field.value.trim();
+    const item=tools.proposal(JSON.stringify({tool:"image",value}),"web",["image"]);
+    if (!item) {
+      field.focus();
+      notice(tr("Describe the image in up to 500 characters, then choose Image.","Décris l’image en 500 caractères maximum puis choisis Image."));
+      return;
+    }
+    clearPhoto(); resetAnswer(); field.value=""; review(item);
+  };
+  $("pick").onclick=()=>{
+    tray(false);
+    if (!requireCloud()) return;
+    clearPhoto(); resetAnswer(); sync();
+    choosing=true;
+    $("file").value="";
+    $("file").click();
+  };
+  $("file").oncancel=()=>{ choosing=false; };
+  $("file").onchange=()=>{
+    const file=$("file").files?.[0];
+    $("file").value="";
+    selectPhoto(file);
+  };
+  $("remove").onclick=()=>{ clearPhoto(); sync(); };
   function label(button, text) {
     button.setAttribute("aria-label",text);
     button.title = text;
@@ -132,7 +292,14 @@
     $("logo").setAttribute("aria-expanded", String(expanded));
     label($("logo"), t(expanded ? "close" : "open"));
     for (const id of ["send","stop","read","copy","close","erase"]) label($(id),t(id));
-    field.hidden = mic.hidden = $("close").hidden = !expanded;
+    field.hidden = mic.hidden = $("more").hidden = $("close").hidden = !expanded;
+    label($("more"),tr("AXIOM tools","Outils AXIOM"));
+    label($("remove"),tr("Remove screenshot","Retirer la capture"));
+    $("pick").textContent=tr("Screenshot","Capture");
+    $("art").textContent="Image";
+    $("off").textContent=tr("Turn off","Désactiver");
+    $("consent").textContent=tr("Send shares this image and your question with cloud vision.","Envoi de cette image et de ta question au modèle en ligne avec la flèche.");
+    $("thumb").alt=tr("Preview","Aperçu");
     $("mark").toggleAttribute("hidden",active);
     $("bars").hidden = !active;
     field.placeholder = t(voice.listening ? "listening" : "ask");
@@ -140,7 +307,7 @@
     mic.setAttribute("aria-pressed", String(voice.listening));
     label(mic,t(voice.listening ? "mute" : busy ? "interrupt" : "mic"));
     $("stop").hidden = !expanded || !busy;
-    $("send").hidden = !expanded || busy || !field.value.trim();
+    $("send").hidden = !expanded || busy || !(field.value.trim() || pendingPhoto);
     $("read").hidden = !voice.canSpeak;
     $("actions").hidden = !answer || busy || answer === t("sketch") || answer === t("marked") || answer === t("done");
     $("forge").hidden = !code?.html;
@@ -150,6 +317,7 @@
     else notice("");
   }
   function resetAnswer() {
+    clearOffer();
     answer = ""; code = null;
     reply.textContent = "";
     reply.removeAttribute("data-code");
@@ -168,6 +336,8 @@
   function expand(value, focus = false) {
     expanded = value;
     if (!expanded) {
+      choosing=false;
+      clearPhoto(); tray(false);
       cancel(false);
       field.blur();
       resetAnswer();
@@ -265,13 +435,18 @@
 
   async function submit(raw, spoken = false) {
     if (!setup.enabled() || host.hidden) return;
-    const text = raw.trim();
+    if (spoken && pendingPhoto) { voice.stop(); return; }
+    const image=pendingPhoto;
+    const text = raw.trim() || (image ? tr("What’s on this screen?","Que vois-tu sur cet écran ?") : "");
     if (!text) return;
+    if (image && !requireCloud()) return;
+    tray(false);
+    clearPhoto();
     if (!spoken) cancel(false);
     if (text.length > 4000) { cancel(false); notice(t("long"),true); return; }
     if (!spoken) field.value = "";
     resetAnswer();
-    const command = core.route(text);
+    const command = image ? {kind:"ask"} : core.route(text);
     if (command.kind==="setup") { setup.show(); return; }
     if (command.kind==="youtube") {
       cancel(false);
@@ -289,6 +464,10 @@
       $("prompt").hidden = false;
     }
     const drawing = command.kind === "illustrate";
+    if (drawing && cloud() && text.length<=500) {
+      review({tool:"image",value:text});
+      return;
+    }
     let timer, job;
     try {
       if (command.kind !== "ask" && !drawing) {
@@ -298,20 +477,20 @@
       const ai = window.OrivaneLocal, speed = window.OrivaneSpeed;
       const mode = ai.mode();
       if (mode !== backend) { history = []; backend = mode; }
-      const quick = !drawing && speed.quick(text,lang(),!history.length);
+      const quick = !image && !drawing && speed.quick(text,lang(),!history.length);
       let result = quick?.answer;
       if (!result) {
         job = current = new AbortController();
         const signal = job.signal;
         timer = setTimeout(() => job.abort(), 95000);
-        const info = {text, lang:lang(), history, workspace:workspace(), kind:command.kind, tone:setup.style()};
+        const info = {text, lang:lang(), history, workspace:workspace(), kind:command.kind, tone:setup.style(), tools:availableTools(), image};
         const skip = drawing || OrivaneGuard.allow(text,core.payload(info).developerMode);
         reply.setAttribute("aria-busy","true");
         sync();
         result = await core.ask(info, {
           ai, speed, mode, signal, token:orivaneStreamToken, guard:OrivaneGuard.loopGuard(skip),
           onText:value => {
-            if (job !== current || signal.aborted || drawing) return;
+            if (job !== current || signal.aborted || drawing || /^\s*(?:\{|`{1,3}(?:json)?\s*\{?)/i.test(value)) return;
             reply.textContent = value;
             if (value) notice("");
           }
@@ -319,6 +498,8 @@
         if (job !== current) return;
         signal.throwIfAborted();
         if (mode !== ai.mode()) throw Error("changed");
+        const offer=!drawing && !image && tools.proposal(result,"web",info.tools);
+        if (offer) { current=null; review(offer); return; }
         result = OrivaneGuard.clean(result,skip);
         if (drawing) {
           let strokes;
@@ -330,7 +511,7 @@
           result = orivaneReadableReply(result) || result;
         }
       }
-      if (!drawing) history = [...history,{role:"user",content:text},{role:"assistant",content:result}].slice(-6);
+      if (!image && !drawing) history = [...history,{role:"user",content:text},{role:"assistant",content:result}].slice(-6);
       current = null;
       finish(result);
     } catch (error) {
@@ -345,6 +526,8 @@
   }
 
   function toggleVoice() {
+    if (pendingPhoto) return;
+    clearOffer(); tray(false);
     const listening = voice.listening;
     cancel(false);
     if (listening) return;
@@ -357,7 +540,7 @@
     event.stopPropagation();
     submit(field.value);
   };
-  field.oninput = () => { if (current || voice.active || voice.speaking) cancel(false); sync(); };
+  field.oninput = () => { clearOffer(); tray(false); if (current || voice.active || voice.speaking) cancel(false); sync(); };
   field.onkeydown = event => {
     if (event.isComposing && event.key === "Enter") event.preventDefault();
   };
@@ -459,7 +642,7 @@
     }
   },true);
   const leave = () => { expand(false); ink.clear(); };
-  document.addEventListener("visibilitychange",() => { if (document.hidden) leave(); });
+  document.addEventListener("visibilitychange",() => { if (document.hidden && !choosing) leave(); });
   window.addEventListener("pagehide",leave);
   page("newChat")?.addEventListener("click",leave);
   page("chatForm")?.addEventListener("submit",() => ink.clear(),true);

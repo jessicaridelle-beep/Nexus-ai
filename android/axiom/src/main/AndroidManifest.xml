@@ -4,6 +4,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
     <queries>
         <intent>
@@ -33,6 +35,8 @@
         </activity>
         <activity android:name=".AxiomActivity$Voice" android:exported="false"
                   android:excludeFromRecents="true" android:windowSoftInputMode="adjustResize"/>
+        <service android:name=".ScreenFrame" android:exported="false"
+                 android:foregroundServiceType="mediaProjection" android:stopWithTask="true"/>
         <service android:name=".FloatingControl" android:exported="false"
                  android:foregroundServiceType="specialUse" android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
