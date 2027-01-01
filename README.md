@@ -15,10 +15,12 @@ The model gets the current AXIOM exchange and workspace name. It cannot issue de
 
 These are development builds. Sign in to GitHub and extract the ZIP for your device. If a link expires, check the workflow for a fresh build.
 
-- [Android ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53058897845/artifacts/18368466788) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Use the AXIOM companion. See the [Android permission and touchpad guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
+- [AXIOM Android 1.2.0 ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53060853497/artifacts/18369821228) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Discard older APKs. Keep Play Protect on. If the install is blocked, stop and use the Web tab. See the [Android permission and pointer guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
 - [Windows ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53059152580/artifacts/18368636801) · [Windows builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-windows.yml). Run the EXE, set a shortcut, choose allowed apps, select the floating button, virtual mouse or instant voice launches, then press OK. Right-click A to speak. Try “Hey AXIOM, open YouTube” with YouTube allowed. Use ◎ or “show mouse”, slide on the pad and press Click. Quit from the tray.
 
-The microphone is user-activated. There is no background wake-word service. Mouse movement uses the pad or a command like “mouse left 40”. Press Click to act. Device controls depend on the OS and can be unavailable on protected screens.
+The SHA-256 for `AXIOM-Android-1.2.0.apk` in [build 53060853497](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53060853497) is `a01300cfa0cd366213c6e5f66136b2902a7f1405bdf024d656c4b6036aa20993`. This identifies the extracted APK for this build only. It does not indicate Play Protect approval.
+
+The microphone is user-activated. There is no background wake-word service. Move the pointer with the pad or a command like “mouse left 40”. Android 1.2.0 removes the Accessibility service. The pointer is a visual guide and you tap the screen yourself. On Windows, press Click on the pad. Device controls depend on the OS and can be unavailable on protected screens.
 
 Run `node --test scripts/axiom.test.mjs` for the web logic. The main Playwright suite exercises first-run consent, narrow headers, both download paths, simulated speech, web navigation and drafts. Use the Android and Windows workflows for native builds. Test voice, pointer alignment, lock, rotation and permission changes on hardware before a release.
 

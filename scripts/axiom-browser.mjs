@@ -29,6 +29,13 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       stage("setup_platforms");
       await page.locator("[data-platform=android]").tap();
       assert.equal(await page.locator("#axAndroidOpen").getAttribute("href"),"axiom://setup");
+      const steps=await page.locator("#axSteps").innerText();
+      assert.match(steps,/AXIOM-Android-1[.]2[.]0[.]apk/);
+      assert.match(steps,/Play Protect/);
+      assert.match(steps,/visual pointer|pointeur visuel/i);
+      assert.doesNotMatch(steps,/accessibilit|press click|touche clic/i);
+      assert.match(await page.locator("#axBuild").innerText(),/Android 1[.]2[.]0/);
+      assert.equal(await page.locator("#axContent").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
       const androidURL=await page.locator("#axBuild").getAttribute("href");
       assert.match(androidURL,/github[.]com.+actions.+artifacts/);
       await page.locator("[data-platform=windows]").tap();

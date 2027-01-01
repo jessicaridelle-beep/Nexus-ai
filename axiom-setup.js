@@ -32,7 +32,7 @@
   const icon=p=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
   const images={ web:"M3 5h18v14H3z M3 9h18 M6 7h.1 M9 7h.1",android:"M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M10 19h4",windows:"M3 4h18v13H3z M12 17v4 M8 21h8" };
   const builds="https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/";
-  const download={android:builds+"53058897845/artifacts/18368466788",windows:builds+"53059152580/artifacts/18368636801"};
+  const download={android:builds+"53060853497/artifacts/18369821228",windows:builds+"53059152580/artifacts/18368636801"};
   const tr=(en,fr)=>document.documentElement.lang.split("-")[0]==="fr"?fr:en;
   let controller;
   const id=name=>dialog.querySelector("#"+name);
@@ -53,9 +53,9 @@
       line(tr("Open the floating A","Ouvre le A flottant"),tr("Tap to type or use the mic. Stop interrupts a reply. Drag A to move the bar.","Touche le bouton pour écrire ou parler. Arrête une réponse à tout moment. Fais glisser le A pour le déplacer.")),
       line(tr("Use tools on this page","Utilise les outils de cette page"),tr("AXIOM can open Forge, highlight a button or sketch on the page. Choose Android or Windows for controls outside ORIVANE.","AXIOM peut ouvrir Forge, montrer un bouton ou dessiner. Choisis Android ou Windows pour agir hors de cette page."))];
     else if(a) info=[
-      line(tr("Install AXIOM for Android","Installe AXIOM pour Android"),tr("Sign in to GitHub, download the test ZIP, extract it and open AXIOM-Android.apk. Already installed? Open setup below.","Connecte-toi à GitHub, télécharge et décompresse le ZIP de test, puis ouvre AXIOM-Android.apk. Si elle est installée, ouvre la configuration.")),
-      line(tr("Show A over other apps","Affiche le A sur les applis"),tr("Select Floating button and allow Display over other apps for AXIOM. Enable app launches and instant voice commands. Hold A, release, then say “Open YouTube”.","Coche Bouton flottant et autorise la superposition pour AXIOM. Active l’ouverture des applis et les commandes vocales directes. Maintiens le A, relâche et dis « Ouvre YouTube ».")),
-      line(tr("Optional virtual mouse","Souris virtuelle en option"),tr("Turn on AXIOM mouse in Accessibility, return and tap OK. Open ◎, slide to aim and press Click for one tap. The mouse never reads your screen.","Active Souris AXIOM dans Accessibilité. Reviens et touche OK. Ouvre ◎, glisse pour viser puis touche Clic pour un appui. La souris ne lit pas ton écran."))];
+      line(tr("AXIOM for Android · 1.2.0","AXIOM pour Android · 1.2.0"),tr("Sign in to GitHub and extract the test ZIP. Use only AXIOM-Android-1.2.0.apk. Keep Play Protect on. If Android blocks the install, stop and choose Web.","Connecte-toi à GitHub et décompresse le ZIP de test. Utilise uniquement AXIOM-Android-1.2.0.apk. Garde Play Protect activé. Si Android bloque l’installation, arrête-toi et choisis Web.")),
+      line(tr("Open apps by voice","Ouvrir des applis à la voix"),tr("Enable app launches and instant voice commands in AXIOM. For a floating A, allow display over other apps and tap OK. Hold A, release, then say “Open YouTube”. Quick Settings works without the overlay.","Active l’ouverture des applis et les commandes vocales directes dans AXIOM. Pour le A flottant, autorise la superposition et touche OK. Maintiens le A, relâche et dis « Ouvre YouTube ». Les réglages rapides fonctionnent sans superposition.")),
+      line(tr("Optional visual pointer","Pointeur visuel en option"),tr("With the floating button on, select Visual pointer and tap OK. Open ◎ and slide on the pad to aim. You tap the screen yourself. AXIOM cannot click inside other apps.","Avec le bouton flottant, coche Pointeur visuel et touche OK. Ouvre ◎ et glisse sur le pavé pour viser. Touche toi-même l’écran. AXIOM ne peut pas cliquer dans les autres applis."))];
     else info=[
       line(tr("Install AXIOM for Windows","Installe AXIOM pour Windows"),tr("Sign in to GitHub, extract the test ZIP and run AXIOM-Windows.exe. Choose a shortcut in Setup.","Connecte-toi à GitHub, décompresse le ZIP de test et lance AXIOM-Windows.exe. Choisis un raccourci dans Setup.")),
       line(tr("Choose your apps","Choisis tes applis"),tr("Enable Floating A, allow YouTube or add a program. Enable instant voice launches and press OK. Right-click A and say “Open YouTube”.","Active Floating A, autorise YouTube ou ajoute un programme. Active le lancement vocal direct et clique sur OK. Fais un clic droit sur A et dis « Ouvre YouTube ».")),
@@ -66,7 +66,7 @@
     const link=id("axBuild");
     if (name!=="web") {
       link.href=download[name];
-      link.textContent=tr("Get ","Télécharger ")+(a?"Android":"Windows")+" ZIP ↗";
+      link.textContent=tr("Get ","Télécharger ")+(a?"Android 1.2.0":"Windows")+" ZIP ↗";
     }
     id("axScope").textContent=name==="web"
       ? tr("The mic starts when you tap it. Your browser may use online speech services.","Le micro démarre quand tu le touches. Le navigateur peut utiliser un service vocal en ligne.")
