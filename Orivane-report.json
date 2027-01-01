@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2027-01-01T06:21:39.241Z",
-  "commit": "5f793bd8230f47b342fee177de9e572b633aad25",
+  "generatedAt": "2027-01-01T06:46:33.687Z",
+  "commit": "195d7090d60853ae81755c67dffb0da64b2bf688",
   "codeChecks": {
     "passed": 122,
     "failed": 0,
@@ -499,9 +499,9 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 56,
+    "passed": 57,
     "failed": 0,
-    "skipped": 1,
+    "skipped": 0,
     "checks": [
       {
         "name": "AXIOM: top button, OS setup, opt-in, YouTube and turn off",
@@ -728,9 +728,8 @@
         "status": "pass"
       },
       {
-        "name": "Live: deployed ORIVANE",
-        "status": "skip",
-        "code": "scheduled_or_manual_only"
+        "name": "Live: deployed ORIVANE receives a typed prompt and renders its reply",
+        "status": "pass"
       }
     ]
   },
