@@ -32,7 +32,7 @@
   const icon=p=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+p+'"/></svg>';
   const images={ web:"M3 5h18v14H3z M3 9h18 M6 7h.1 M9 7h.1",android:"M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2M10 19h4",windows:"M3 4h18v13H3z M12 17v4 M8 21h8" };
   const builds="https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/";
-  const download={android:builds+"53070216412/artifacts/18373961161",windows:builds+"53059152580/artifacts/18368636801"};
+  const download={android:builds+"53092283135/artifacts/18383126382",windows:builds+"53059152580/artifacts/18368636801"};
   const tr=(en,fr)=>document.documentElement.lang.split("-")[0]==="fr"?fr:en;
   let controller;
   const id=name=>dialog.querySelector("#"+name);
@@ -51,11 +51,12 @@
     let info;
     if(name==="web") info=[
       line(tr("Open the floating A","Ouvre le A flottant"),tr("Tap to type or use the mic. Stop interrupts a reply. Drag A to move the bar.","Touche le bouton pour écrire ou parler. Arrête une réponse à tout moment. Fais glisser le A pour le déplacer.")),
-      line(tr("Use tools on this page","Utilise les outils de cette page"),tr("Tap + to attach a screenshot, create an image or turn off AXIOM. Review suggested actions before opening them.","Touche + pour joindre une capture, créer une image ou désactiver AXIOM. Vérifie les actions proposées avant de les lancer."))];
+      line(tr("Use tools on this page","Utilise les outils de cette page"),tr("Tap + to attach a screenshot, create an image or turn off AXIOM. Review each suggestion before AXIOM opens a panel or focuses the message box.","Touche + pour joindre une capture, créer une image ou désactiver AXIOM. Vérifie chaque proposition avant qu’AXIOM ouvre un panneau ou active le champ de saisie."))];
     else if(a) info=[
-      line(tr("AXIOM for Android · 1.3.0","AXIOM pour Android · 1.3.0"),tr("Sign in to GitHub and extract the test ZIP. Use only AXIOM-Android-1.3.0.apk. Keep Play Protect on. If Android blocks the install, stop and choose Web.","Connecte-toi à GitHub et décompresse le ZIP de test. Utilise uniquement AXIOM-Android-1.3.0.apk. Garde Play Protect activé. Si Android bloque l’installation, arrête-toi et choisis Web.")),
-      line(tr("Choose AI actions","Choisir les actions IA"),tr("Enable AI actions and Open installed apps to ask for a Roblox game or YouTube search. Review the suggestion. For voice, hold the floating A, then release.","Active Actions IA et Ouvrir les applis pour rechercher un jeu Roblox ou une vidéo YouTube. Vérifie la proposition. Pour dicter, maintiens le A puis relâche.")),
+      line(tr("AXIOM for Android · 1.4.0","AXIOM pour Android · 1.4.0"),tr("Sign in to GitHub and extract the test ZIP. Use only AXIOM-Android-1.4.0.apk. This test build has a new signing key. It needs a fresh install if you have the previous version. Removing AXIOM clears its settings. Keep Play Protect on. If Android blocks the install, stop and choose Web.","Connecte-toi à GitHub et décompresse le ZIP de test. Utilise uniquement AXIOM-Android-1.4.0.apk. La clé de signature a changé. Il faut une installation neuve si tu as la version précédente. Supprimer AXIOM efface ses réglages. Garde Play Protect activé. Si Android bloque l’installation, arrête-toi et choisis Web.")),
+      line(tr("Choose AI actions","Choisir les actions IA"),tr("Enable AI actions. Allow app searches or playback controls in setup. Confirm the app and search terms or the command for your current player.","Active Actions IA. Autorise les recherches dans les applis ou les commandes de lecture. Vérifie l’appli et la recherche ou la commande du lecteur actuel.")),
       line(tr("Screen, Image and Off","Écran, Image et Arrêt"),tr("Screen previews one capture before sending. Image creates a picture from your text. Off stops AXIOM. Reopen the app and tap Enable to restart.","Écran affiche une capture avant l’envoi. Image crée une illustration à partir de ton texte. Arrêt ferme AXIOM. Rouvre l’appli et touche Activer pour redémarrer.")),
+      line(tr("Live Guide · 90 s","Guide en direct · 90 s"),tr("Enable online chat and display over apps. Tap Live, enter a goal and choose one app if possible. Start sends up to 8 changed screenshots to online vision automatically. Tap Stop before viewing private details.","Active le chat en ligne et la superposition. Touche Direct, saisis ton objectif et choisis une seule appli si possible. Démarrer envoie automatiquement jusqu’à 8 captures différentes au modèle en ligne. Touche Arrêter avant d’afficher des données privées.")),
       line(tr("Optional visual pointer","Pointeur visuel en option"),tr("Enable the floating button and pointer. Slide on ◎ to aim. You tap the screen yourself.","Active le bouton flottant et le pointeur. Glisse sur le pavé ◎ pour viser. Touche toi-même l’écran."))];
     else info=[
       line(tr("Install AXIOM for Windows","Installe AXIOM pour Windows"),tr("Sign in to GitHub, extract the test ZIP and run AXIOM-Windows.exe. Choose a shortcut in Setup.","Connecte-toi à GitHub, décompresse le ZIP de test et lance AXIOM-Windows.exe. Choisis un raccourci dans Setup.")),
@@ -67,7 +68,7 @@
     const link=id("axBuild");
     if (name!=="web") {
       link.href=download[name];
-      link.textContent=tr("Get ","Télécharger ")+(a?"Android 1.3.0":"Windows")+" ZIP ↗";
+      link.textContent=tr("Get ","Télécharger ")+(a?"Android 1.4.0":"Windows")+" ZIP ↗";
     }
     id("axScope").textContent=name==="web"
       ? tr("The mic starts when you tap it. Your browser may use online speech services.","Le micro démarre quand tu le touches. Le navigateur peut utiliser un service vocal en ligne.")
