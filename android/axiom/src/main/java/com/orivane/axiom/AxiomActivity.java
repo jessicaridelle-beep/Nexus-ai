@@ -569,7 +569,7 @@ public class AxiomActivity extends Activity {
         generated=bytes;
         artwork.setTag(info.outMimeType);
         artwork.setImageBitmap(bitmap); artwork.setVisibility(View.VISIBLE);
-        reply(tr("FLUX · Tap the image to save.","FLUX · Touche l’image pour l’enregistrer."));
+        reply(tr("Tap the image to save.","Touche l’image pour l’enregistrer."));
     }
     private void saveImage() {
         if (generated==null || !unlocked() || disabled()) return;
@@ -587,7 +587,7 @@ public class AxiomActivity extends Activity {
         clearArtwork();
         int job=++generation;
         boolean render="image".equals(mode), vision="vision".equals(mode);
-        reply(render?tr("Creating with FLUX…","Création avec FLUX…"):vision?tr("Reading this screenshot…","Analyse de la capture…"):tr("Thinking…","Je réfléchis…"));
+        reply(render?tr("Creating image…","Création de l’image…"):vision?tr("Reading this screenshot…","Analyse de la capture…"):tr("Thinking…","Je réfléchis…"));
         input.setEnabled(false); submit.setText("■"); submit.setContentDescription(tr("Stop","Arrêter"));
         List<String> available=vision||render?new ArrayList<>():tools();
         chat.ask(mode,text,choices.getString("tone","playful"),available,image,packet->{
@@ -646,7 +646,7 @@ public class AxiomActivity extends Activity {
             case "settings": title=tr("Open Android settings","Ouvrir les paramètres Android"); break;
             case "volume": title=tr("Set media volume (%)","Volume multimédia (%)"); break;
             case "screen": title=tr("Select one screen to review","Choisir un écran à vérifier"); break;
-            case "image": title=tr("Generate with FLUX","Créer avec FLUX"); break;
+            case "image": title=tr("Generate image","Créer l’image"); break;
             default: return;
         }
         reply(title);
