@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2027-01-01T00:19:16.476Z",
-  "commit": "700393c0ea1cf1caaa951d05e6aeaee8b47975cc",
+  "generatedAt": "2027-01-01T01:38:26.889Z",
+  "commit": "08e10764e007c9a608a3ee155b3c6af2f88afdad",
   "codeChecks": {
-    "passed": 121,
+    "passed": 122,
     "failed": 0,
     "checks": [
       {
@@ -53,6 +53,10 @@
       },
       {
         "name": "JavaScript syntax: axiom-talk.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom-tools.js",
         "status": "pass"
       },
       {
@@ -495,7 +499,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 53,
+    "passed": 55,
     "failed": 0,
     "skipped": 1,
     "checks": [
@@ -517,6 +521,14 @@
       },
       {
         "name": "AXIOM: simulated speech, automatic next turn, interrupt and stale results",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: game search needs review, screenshot is single-use, inline power survives reload",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: separate image provider receives the reviewed prompt only",
         "status": "pass"
       },
       {
