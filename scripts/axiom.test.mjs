@@ -247,6 +247,8 @@ const offer=(tool,value)=>JSON.stringify({tool,value});
 test("AXIOM · the model sees the current host capability list, never a generic device grant",()=>{
   const text="Could we get into a game on Roblox?";
   const android=payload({...base,text,surface:"android",tools:["roblox","app","open","exec"]});
+  assert.equal(android.developerMode,false);
+  assert.equal(payload({...base,text:"Ouvre un jeu Roblox",surface:"android",tools:["roblox"]}).developerMode,false);
   assert.deepEqual(android.axiomTools,["app","roblox"]);
   assert.match(android.messages.at(-1).content,/game title/);
   const web=payload({...base,text,tools:["open","point","app","screen","volume","image"]});

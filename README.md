@@ -9,18 +9,20 @@ Tap **AXIOM** at the top of [ORIVANE](https://jessicaridelle-beep.github.io/Nexu
 
 Tap the floating A to type, drag it to dock it, or use the mic for a conversation. Stop interrupts a reply. Leaving the tab ends voice. The browser may use an online speech service. “Open Forge”, “Show me the mic” and “Draw a cat” operate on this page. “Open YouTube” offers a link by default. Allow direct navigation in the Web tab to open the official YouTube homepage in the current tab on an explicit voice or text command.
 
-The model gets the current AXIOM exchange and workspace name. It cannot issue device commands. The Android companion handles app launches locally. Browser voice, chat and drafts have no path to a device tap. A Windows draft stays in the AXIOM input until submitted.
+AXIOM sends its recent conversation, the current workspace name and a list of supported actions to the selected chat backend. A model suggestion opens a review button. You decide whether to follow a search, open a workspace or highlight a control. The web bar cannot operate other apps. A Windows draft stays in the AXIOM input until submitted.
+
+Use **+ → Screenshot** to preview a selected image. Sending shares the image and your question with the cloud vision model for that turn. Remove it to cancel. To create artwork, type a description, choose **+ → Image**, review the prompt and choose **Generate with FLUX**. Save the result from the preview. Images require Cloudflare or Auto. **+ → Turn off** hides AXIOM until you enable it again.
 
 ### Device controls
 
 These are development builds. Sign in to GitHub and extract the ZIP for your device. If a link expires, check the workflow for a fresh build.
 
-- [AXIOM Android 1.2.0 ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53060853497/artifacts/18369821228) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Discard older APKs. Keep Play Protect on. If the install is blocked, stop and use the Web tab. See the [Android permission and pointer guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
+- [AXIOM Android 1.3.0 ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53070216412/artifacts/18373961161) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Discard older APKs. Keep Play Protect on. If the install is blocked, stop and use the Web tab. See the [Android permission and pointer guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
 - [Windows ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53059152580/artifacts/18368636801) · [Windows builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-windows.yml). Run the EXE, set a shortcut, choose allowed apps, select the floating button, virtual mouse or instant voice launches, then press OK. Right-click A to speak. Try “Hey AXIOM, open YouTube” with YouTube allowed. Use ◎ or “show mouse”, slide on the pad and press Click. Quit from the tray.
 
-The SHA-256 for `AXIOM-Android-1.2.0.apk` in [build 53060853497](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53060853497) is `a01300cfa0cd366213c6e5f66136b2902a7f1405bdf024d656c4b6036aa20993`. This identifies the extracted APK for this build only. It does not indicate Play Protect approval.
+The SHA-256 for `AXIOM-Android-1.3.0.apk` in [build 53070216412](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53070216412) is `fad651d3ddd9f5e46bb8a09e86f68a000f1ddd1c6a0d36f09e05fcaa0bd58cc2`. This identifies the extracted APK for this build only. It does not indicate Play Protect approval.
 
-The microphone is user-activated. There is no background wake-word service. Move the pointer with the pad or a command like “mouse left 40”. Android 1.2.0 removes the Accessibility service. The pointer is a visual guide and you tap the screen yourself. On Windows, press Click on the pad. Device controls depend on the OS and can be unavailable on protected screens.
+The microphone is user-activated. There is no background wake-word service. Move the pointer with the pad or a command like “mouse left 40”. Android 1.3.0 offers AI suggestions, single screenshots and image generation without an Accessibility service. The pointer is a visual guide and you tap the screen yourself. On Windows, press Click on the pad. Device controls depend on the OS and can be unavailable on protected screens.
 
 Run `node --test scripts/axiom.test.mjs` for the web logic. The main Playwright suite exercises first-run consent, narrow headers, both download paths, simulated speech, web navigation and drafts. Use the Android and Windows workflows for native builds. Test voice, pointer alignment, lock, rotation and permission changes on hardware before a release.
 

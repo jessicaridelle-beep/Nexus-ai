@@ -47,8 +47,8 @@
     blocked:["Close the current workspace first to keep your edits safe.","Ferme d’abord l’espace actuel pour préserver tes modifications.","Sluit eerst je huidige werkruimte.","Schließe zuerst den aktuellen Arbeitsbereich.","Cierra primero el espacio actual."],
     unavailable:["That control isn’t visible here.","Cette commande n’est pas visible ici.","Die knop is hier niet zichtbaar.","Dieses Element ist hier nicht sichtbar.","Ese control no está visible aquí."],
     draft:["Added to chat. Review before sending.","Brouillon ajouté. Vérifie avant l’envoi.","Concept toegevoegd. Controleer het voor je verzendt.","Entwurf hinzugefügt. Vor dem Senden prüfen.","Borrador añadido. Revísalo antes de enviar."],
-    help:["Try “Draw a cat”, “Show me the mic” or “Open Forge”. You can also ask a question or request code.",
-      "Essaie « Dessine un chat », « Montre-moi le micro » ou « Ouvre Forge ». Tu peux aussi poser une question ou demander du code.",
+    help:["I can open Forge, highlight a control, answer questions and suggest Roblox or YouTube searches. Use + for screenshots, image creation or Turn off.",
+      "Je peux ouvrir Forge, montrer un bouton, répondre aux questions et proposer des recherches Roblox ou YouTube. Touche + pour les captures, les images ou la désactivation.",
       "Probeer ‘Teken een kat’, ‘Waar is de microfoon?’ of ‘Open Forge’. Je kunt ook om uitleg of code vragen.",
       "Probier „Zeichne eine Katze“, „Wo ist das Mikrofon?“ oder „Öffne Forge“. Du kannst auch nach Code fragen."]
   };
