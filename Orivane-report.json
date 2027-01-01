@@ -1,10 +1,10 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2027-01-01T00:03:01.154Z",
-  "commit": "aa07327c9e6093ed4e6f75208cf3e830a6a25269",
+  "generatedAt": "2027-01-01T00:07:53.704Z",
+  "commit": "ec27cc8985c54162c1337b17ada723d86ee30426",
   "codeChecks": {
-    "passed": 120,
+    "passed": 121,
     "failed": 0,
     "checks": [
       {
@@ -45,6 +45,10 @@
       },
       {
         "name": "JavaScript syntax: axiom-ink.js",
+        "status": "pass"
+      },
+      {
+        "name": "JavaScript syntax: axiom-setup.js",
         "status": "pass"
       },
       {
@@ -491,10 +495,22 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 50,
+    "passed": 53,
     "failed": 0,
     "skipped": 1,
     "checks": [
+      {
+        "name": "AXIOM: top button, OS setup, opt-in, YouTube and turn off",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: spoken YouTube launch uses a fixed, opted-in destination",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: Windows draft waits for setup and manual submission",
+        "status": "pass"
+      },
       {
         "name": "AXIOM: tablet chat, pointer, sketch, code review and workspace isolation",
         "status": "pass"
