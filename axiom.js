@@ -28,10 +28,10 @@
     quiet:["I didn’t hear anything. Tap the mic to retry.","Je n’ai rien entendu. Touche le micro pour réessayer.","Niets gehoord. Tik opnieuw op de microfoon.","Nichts gehört. Tippe erneut aufs Mikrofon.","No oí nada. Toca el micrófono para reintentar."],
     voiceOffline:["Voice connection lost. Type or try again.","Connexion vocale perdue. Écris ou réessaie.","Spraakverbinding verbroken. Typ of probeer opnieuw.","Sprachverbindung getrennt. Tippe oder versuche es erneut.","Conexión de voz perdida. Escribe o vuelve a intentarlo."],
     silent:["Audio unavailable. Tap Read aloud to retry.","Son indisponible. Relance la lecture.","Geen audio. Probeer opnieuw voor te lezen.","Kein Ton. Versuche es erneut.","Audio no disponible. Intenta leer de nuevo."],
-    model:["No complete reply. Retry or type “Open models”.","Réponse incomplète. Réessaie ou écris « Ouvre les modèles ».","Geen volledig antwoord. Typ ‘Open modellen’.","Keine vollständige Antwort. Tippe „Öffne Modelle“.","Respuesta incompleta. Escribe “Open models”."],
-    local:["Check your local model with “Open models”.","Vérifie ton modèle avec « Ouvre les modèles ».","Controleer je model via ‘Open modellen’.","Prüfe dein Modell mit „Öffne Modelle“.","Revisa tu modelo con “Open models”."],
-    quota:["AI limit reached. Try later or type “Open models”.","Limite atteinte. Réessaie plus tard ou ouvre les modèles.","Limiet bereikt. Probeer het later of typ ‘Open modellen’.","Limit erreicht. Später versuchen oder Modelle öffnen.","Límite alcanzado. Prueba más tarde."],
-    changed:["Model changed. Please resend.","Modèle modifié. Renvoie la demande.","Model gewijzigd. Stuur opnieuw.","Modell geändert. Erneut senden.","Modelo cambiado. Vuelve a enviar."],
+    model:["No complete reply. Please retry.","Réponse incomplète. Réessaie.","Onvolledig antwoord. Probeer opnieuw.","Unvollständige Antwort. Bitte erneut versuchen.","Respuesta incompleta. Inténtalo de nuevo."],
+    local:["AXIOM couldn’t reply on this device.","AXIOM n’a pas pu répondre sur cet appareil.","AXIOM kon niet op dit apparaat antwoorden.","AXIOM konnte auf diesem Gerät nicht antworten.","AXIOM no pudo responder en este dispositivo."],
+    quota:["AXIOM has reached its limit. Try again later.","Limite AXIOM atteinte. Réessaie plus tard.","AXIOM heeft de limiet bereikt. Probeer het later.","AXIOM hat das Limit erreicht. Versuche es später.","AXIOM ha alcanzado su límite. Inténtalo más tarde."],
+    changed:["Settings changed. Please resend.","Réglages modifiés. Renvoie la demande.","Instellingen gewijzigd. Stuur opnieuw.","Einstellungen geändert. Erneut senden.","Configuración cambiada. Vuelve a enviar."],
     long:["Please use up to 4,000 characters.","Maximum 4 000 caractères.","Maximaal 4000 tekens.","Maximal 4000 Zeichen.","Máximo 4000 caracteres."],
     stopped:["Stopped.","Arrêté.","Gestopt.","Gestoppt.","Detenido."],
     done:["Done.","C’est fait.","Klaar.","Erledigt.","Listo."],
@@ -160,11 +160,11 @@
       point:tr("Highlight control","Montrer le bouton"),
       control:{
         menu:tr("Toggle sidebar","Afficher ou masquer la barre latérale"),
-        mode:tr("Toggle model picker","Afficher ou masquer les modèles"),
+        mode:tr("Toggle ORIVANE model picker","Afficher ou masquer les modèles d’ORIVANE"),
         tools:tr("Open chat tools","Ouvrir les outils de chat"),
         prompt:tr("Focus message box","Activer le champ de saisie")
       }[offer.value],
-      image:tr("Generate with FLUX","Créer avec FLUX"),
+      image:tr("Generate image","Créer l’image"),
       youtube:tr("Search YouTube","Chercher sur YouTube"),
       roblox:tr("Search Roblox games","Chercher des jeux Roblox")
     };
@@ -194,7 +194,7 @@
     const job=current=new AbortController();
     const timer=setTimeout(()=>job.abort(),90000);
     sync();
-    notice(tr("Creating with FLUX…","Création avec FLUX…"));
+    notice(tr("Creating image…","Création de l’image…"));
     try {
       const url=await tools.generate(prompt,job.signal);
       const img=document.createElement("img");
@@ -219,7 +219,7 @@
   }
   function requireCloud() {
     if (cloud()) return true;
-    notice(tr("Choose Cloudflare or Auto in AI backend for images.","Choisis Cloudflare ou Auto pour les images."),true);
+    notice(tr("Images need cloud access. Nothing was sent.","Les images nécessitent un accès en ligne. Rien n’a été envoyé."),true);
     return false;
   }
   async function selectPhoto(file) {

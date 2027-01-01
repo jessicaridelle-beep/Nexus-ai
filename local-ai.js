@@ -106,16 +106,16 @@ async function localReply(body,backend,onStatus=()=>{},signal,onToken){if(busy)t
   const preferences=globalThis.OrivaneSpeed?.preferences()||{};
   const last=body.messages?.at(-1)?.content||"";
   const detailed=["pro","thinking"].includes(body.mode)||body.overdrive;
-  const quick=!detailed&&last.length<340&&!body.attachments&&!body.developerMode;
+  const quick=!detailed&&(body.assistant==="axiom"?body.mode==="fast":last.length<340)&&!body.attachments&&!body.developerMode;
   model=(body.developerMode&&preferences.ollamaCode)||(quick&&cfg.quickModel)||(detailed&&cfg.reasonModel)||cfg.ollamaModel;
-  onStatus("Ollama · "+model+" · generating locally…");
+  onStatus(body.assistant==="axiom"?"AXIOM · generating locally…":"Ollama · "+model+" · generating locally…");
   const payload={model,messages:messagesFor(body,false),stream:!!onToken,keep_alive:preferences.gaming||cfg.keepAlive==="0"?0:cfg.keepAlive,
    options:{num_predict:body.developerMode?4096:preferences.gaming?384:1024,temperature:.3,...(preferences.gaming?{num_ctx:4096,num_thread:4}:{})}};
   const data=await localFetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)},300000,signal,onToken);
   reply=data.message?.content;rate=data.rate;
  }
  if(typeof reply!=="string"||!reply.trim())throw Error("Local model returned no text.");
- return {reply,backend,model,rate,webSearchStatus:"not-needed",websiteVisitStatus:"not-requested",webSources:[]};
+ return {reply,backend,model:body.assistant==="axiom"?"AXIOM":model,rate,webSearchStatus:"not-needed",websiteVisitStatus:"not-requested",webSources:[]};
  }finally{busy=false;}
 }
 const json=(obj,code=200)=>new Response(JSON.stringify(obj),{status:code,headers:{"Content-Type":"application/json"}});
@@ -186,7 +186,7 @@ async function request(body,onStatus=()=>{},signal){
  const fallback=()=>{
   signal?.throwIfAborted();
   if(cfg.mode!=="auto"||!cfg.fallback||localReady()!==available)return null;
-  quota=true;onStatus("Cloud daily quota reached. Switching to your enabled local model.");return run(available);
+  quota=true;onStatus(body.assistant==="axiom"?"AXIOM · continuing locally…":"Cloud daily quota reached. Switching to your enabled local model.");return run(available);
  };
  if(!response.ok){
   let data;try{data=await response.clone().json();}catch{}

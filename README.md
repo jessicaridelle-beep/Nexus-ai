@@ -9,20 +9,22 @@ Tap **AXIOM** at the top of [ORIVANE](https://jessicaridelle-beep.github.io/Nexu
 
 Tap the floating A to type, drag it to dock it, or use the mic for a conversation. Stop interrupts a reply. Leaving the tab ends voice. The browser may use an online speech service. “Open Forge”, “Show me the mic” and “Draw a cat” operate on this page. “Open YouTube” offers a link by default. Allow direct navigation in the Web tab to open the official YouTube homepage in the current tab on an explicit voice or text command.
 
+AXIOM picks a model automatically for each task. Chat, coding, detailed explanations, screenshots and image generation share the AXIOM name. A short follow-up can continue the previous task. ORIVANE’s main model picker controls its separate chat.
+
 AXIOM sends its recent conversation, the current workspace name and a list of supported actions to the selected chat backend. A model suggestion opens a review button. You can approve a search, open a workspace, highlight a control, toggle the sidebar or model picker, open chat tools or focus the composer. The web bar cannot operate other apps. A Windows draft stays in the AXIOM input until submitted.
 
-Use **+ → Screenshot** to preview a selected image. Sending shares the image and your question with the cloud vision model for that turn. Remove it to cancel. To create artwork, type a description, choose **+ → Image**, review the prompt and choose **Generate with FLUX**. Save the result from the preview. Images require Cloudflare or Auto. **+ → Turn off** hides AXIOM until you enable it again.
+Use **+ → Screenshot** to preview a selected image. Sending shares the image and your question with the cloud vision model for that turn. Remove it to cancel. To create artwork, type a description, choose **+ → Image**, review the prompt and choose **Generate image**. Save the result from the preview. Images require Cloudflare or Auto. **+ → Turn off** hides AXIOM until you enable it again.
 
 ### Device controls
 
 These are development builds. Sign in to GitHub and extract the ZIP for your device. If a link expires, check the workflow for a fresh build.
 
-- [AXIOM Android 1.4.0 ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53092283135/artifacts/18383126382) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Discard older APKs. Keep Play Protect on. If the install is blocked, stop and use the Web tab. See the [Android permission and pointer guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
+- [AXIOM Android 1.4.1 ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53171799683/artifacts/18414164736) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Keep Play Protect on. If the install is blocked, stop and use the Web tab. See the [Android permission and pointer guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
 - [Windows ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53059152580/artifacts/18368636801) · [Windows builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-windows.yml). Run the EXE, set a shortcut, choose allowed apps, select the floating button, virtual mouse or instant voice launches, then press OK. Right-click A to speak. Try “Hey AXIOM, open YouTube” with YouTube allowed. Use ◎ or “show mouse”, slide on the pad and press Click. Quit from the tray.
 
-**Android test builds use separate signing keys.** Version 1.4.0 requires a fresh install if 1.3.0 is present. Removing the old AXIOM app clears its local settings.
+**Android test builds use separate signing keys.** Version 1.4.1 requires a fresh install over earlier test builds. You can keep version 1.4.0 for automatic chat routing. Removing the old AXIOM app clears its local settings.
 
-The SHA-256 for `AXIOM-Android-1.4.0.apk` in [build 53092283135](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53092283135) is `5ae0dcdb0b7b6622b5d84d5034141aed18285c6d30caef91f331916633637380`. This identifies the extracted APK for this build only. It does not indicate Play Protect approval.
+The SHA-256 for `AXIOM-Android-1.4.1.apk` in [build 53171799683](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53171799683) is `f7832f21a14dc319515290aa5a7652c31f4e28075c974a26b7c87aa8a95d70b7`. This identifies the extracted APK for this build only. It does not indicate Play Protect approval.
 
 The microphone is user-activated. There is no background wake-word service. Move the pointer with the pad or a command like “mouse left 40”. Android 1.4.0 adds approved searches in compatible apps and playback controls. **Screen** previews one image. **Live** requests a fresh sharing grant. After you tap **Start**, up to eight changed screenshots and your goal go to online vision over 90 seconds. Choose a single app if available and stop before opening private content. AXIOM uses no Accessibility service. The pointer is a visual guide and you tap the screen yourself. On Windows, press Click on the pad. Device controls depend on the OS and can be unavailable on protected screens.
 

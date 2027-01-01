@@ -346,7 +346,7 @@ test("AXIOM · FLUX receives only the reviewed prompt and rejects invalid model 
       calls++;
       assert.match(url,/\?action=create-image$/);
       assert.equal(req.credentials,"omit");
-      assert.deepEqual(JSON.parse(req.body),{prompt:"Red planet"});
+      assert.deepEqual(JSON.parse(req.body),{prompt:"Red planet",assistant:"axiom"});
       return Response.json({image_data_url:calls===1?jpeg:"data:image/svg+xml;base64,AAAA"});
     };
     const signal=new AbortController().signal;
@@ -486,4 +486,128 @@ test("AXIOM · the Android bridge renders status as speech and actions only as r
     ["Open YouTube","app","YouTube"],["Pause","media","pause"],["Search cats in Photos","search","Photos|cats"]])
     assert.equal(await send(question,offer(tool,value)),"offer\n"+tool+"\n"+value);
   assert.match(await send("Open Roblox",offer("app","Roblox"),[]),/^say\nLes actions IA sont désactivées/);
+});
+
+test("AXIOM · routing changes the task budget, never the name or device permissions",()=>{
+  const tasks=[
+    ["Hello", "fast", false],
+    ["Open Visual Studio Code","fast",false],
+    ["Search YouTube for a Python function tutorial","fast",false],
+    ["Play DOORS on Roblox","fast",false],
+    ["Find a JavaScript game on Roblox","fast",false],
+    ["What is a verification code?","fast",false],
+    ["Write a script for a video about the ocean","fast",false],
+    ["Compare the two options step by step","thinking",false],
+    ["Explique comment fonctionne une éclipse","thinking",false],
+    ["Vergelijk deze twee voorstellen","thinking",false],
+    ["Solve 2x + 4 = 10","thinking",false],
+    ["Prove this by induction","pro",false],
+    ["Démontre le théorème de Pythagore","pro",false],
+    ["Write a Python function to draw a triangle","pro",true],
+    ["Corrige ce script Luau","pro",true],
+    ["Maak een app in JavaScript","pro",true],
+    ["Implement this REST API","pro",true],
+    ["TypeError: Cannot read property length","pro",true],
+    ["Code it GO","pro",true],
+    ["Cod eit GO","pro",true]
+  ];
+  for (const surface of ["android","web"]) for (const [text,mode,coding] of tasks) {
+    const body=payload({...base,text,surface,mode:"pro",localModel:"fast",tools:["app","open","invalid"]});
+    assert.equal(body.mode,mode,text);
+    assert.equal(body.developerMode,coding,text);
+    assert.equal(body.assistant,"axiom");
+    assert.equal(body.localAssistantName,"AXIOM");
+    assert.deepEqual(body.axiomTools,surface==="android"?["app"]:["open"]);
+    assert.ok(!body.localModel && !body.attachments && !body.image);
+    assert.match(body.messages.at(-1).content,/Never ask the user to pick a model/);
+  }
+});
+
+test("AXIOM · only short continuations reuse the previous user task",()=>{
+  const u=content=>({role:"user",content});
+  const a=content=>({role:"assistant",content});
+  const past=[u("Build a website"),a("OK"),u("make it faster"),a("Here's how")];
+  const check=(text,history)=>payload({...base,text,history});
+  assert.equal(check("Fix it",past).developerMode,true);
+  assert.equal(check("Continue",past).mode,"pro");
+  assert.equal(check("search Roblox for DOORS",past).mode,"fast");
+  assert.equal(check("what is a star?",past).developerMode,false);
+  assert.equal(check("Continue",[...past,u("What is a star?"),a("Debug a program")]).mode,"fast");
+  assert.equal(check("Continue",[u("Prove this by induction")]).developerMode,false);
+  assert.equal(check("Explain the proof",past).developerMode,false);
+  assert.equal(check("Continue",[u("hi"),a("Write an HTML app")]).mode,"fast");
+  assert.equal(check("Continue",[u("hi\n[Current workspace capability: Write an HTML app]")]).mode,"fast");
+  assert.equal(check("Continue",[]).developerMode,false);
+  assert.equal(payload({...base,text:"debug Python",history:past,image:jpeg}).mode,"fast");
+  assert.equal(payload({...base,text:"Draw a Java class",history:past,kind:"illustrate"}).mode,"fast");
+});
+
+async function dispatchAxiom(body, overrides={}, suffix="") {
+  const calls=[];
+  const env={AI:{async run(model,input){
+    calls.push({model,input});
+    if (suffix) return {image:jpeg.split(",")[1]};
+    if (!input.stream) return {response:"Complete"};
+    const packets=[{model:"provider",type:"response.reasoning_text.delta",delta:"private"},
+      {model:"provider",choices:[{delta:{content:"Part one "}}]},
+      {type:"response.output_text.delta",delta:"and two"}];
+    const encoder=new TextEncoder();
+    return new ReadableStream({start(controller){
+      for(const p of packets)controller.enqueue(encoder.encode("data: "+JSON.stringify(p)+"\n\n"));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    }});
+  }},...overrides};
+  const r=await worker.fetch(new Request("https://example.test/"+suffix,{
+    method:"POST",headers:{Origin:"https://jessicaridelle-beep.github.io","Content-Type":"application/json"},
+    body:JSON.stringify(body)
+  }),env);
+  assert.equal(r.status,200);
+  return {r,calls};
+}
+test("AXIOM · backend routes cached clients automatically, ignoring manual overrides",async()=>{
+  for (const [text,expected,tokens] of [["Hey","quick",512],["Compare the options","detail",1536],
+    ["Prove a theorem","deep",2000],["Write a Python script","deep",4096]]) {
+    const profile={ORIVANE_MODEL_FAST:"quick",ORIVANE_MODEL_THINKING:"detail",ORIVANE_MODEL_PRO:"deep"};
+    const req={...payload({...base,text,surface:"android",workspace:"Android",tools:["app"]}),
+      stream:false,localModel:"thinking",mode:"fast",developerMode:true,localMaxTokens:99999};
+    const {r,calls}=await dispatchAxiom(req,profile);
+    const data=await r.json();
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].model,expected);
+    assert.equal(calls[0].input.max_tokens,tokens);
+    assert.match(calls[0].input.messages[0].content,/Use AXIOM as your only assistant name/);
+    assert.equal(data.mode,"auto");
+    assert.equal(data.model,"AXIOM");
+    assert.equal(data.reply,"Complete");
+  }
+  const ordinary=await dispatchAxiom({messages:[{role:"user",content:"Hello"}],mode:"pro"},{ORIVANE_MODEL_PRO:"chosen"});
+  assert.equal(ordinary.calls[0].model,"chosen");
+  assert.equal((await ordinary.r.json()).model,"chosen");
+});
+test("AXIOM · vision and artwork have separate private inputs and a single public name",async()=>{
+  const req=payload({...base,image:jpeg,text:"Debug this Python",history:[{role:"user",content:"private history"}]});
+  const v=await dispatchAxiom(req);
+  assert.equal(v.calls.length,1);
+  assert.equal((await v.r.json()).model,"AXIOM");
+  assert.match(v.calls[0].model,/gemma/);
+  assert.doesNotMatch(JSON.stringify(v.calls[0]),/private history/);
+  const a=await dispatchAxiom({prompt:"An ocean sunset",assistant:"axiom"},{},"?action=create-image");
+  assert.equal(a.calls.length,1);
+  assert.deepEqual(a.calls[0].input,{prompt:"An ocean sunset",steps:4});
+  assert.match(a.calls[0].model,/flux/);
+  assert.equal((await a.r.json()).model,"AXIOM");
+  const regular=await dispatchAxiom({prompt:"An ocean sunset"},{},"?action=create-image");
+  assert.match((await regular.r.json()).model,/flux/);
+});
+test("AXIOM · chat and code streams keep only visible text with the AXIOM identity",async()=>{
+  for(const text of ["Hey there","Write a JavaScript function"]) {
+    const {r,calls}=await dispatchAxiom(payload({...base,text}));
+    const raw=await r.text();
+    assert.equal(calls.length,1);
+    assert.doesNotMatch(raw,/private|provider|reasoning_text/);
+    assert.match(raw,/"model":"AXIOM"/);
+    const answer=await responseText(new Response(raw,{headers:{"Content-Type":"text/event-stream"}}),options());
+    assert.equal(answer,"Part one and two");
+  }
 });

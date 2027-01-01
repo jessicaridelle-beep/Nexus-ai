@@ -13,9 +13,9 @@ APK is a development build, not a Play Store release. WebView has separate stora
 
 ## AXIOM for Android
 
-AXIOM is a separate companion. Build it with `gradle :axiom:assembleDebug` or get **AXIOM-Android-1.4.0** from the AXIOM Android workflow. It is a test build. The **ORIVANE Android APK** is the web app wrapper. Its setup link opens the installed companion after a tap. It never passes a command.
+AXIOM is a separate companion. Build it with `gradle :axiom:assembleDebug` or get **AXIOM-Android-1.4.1** from the AXIOM Android workflow. It is a test build. The **ORIVANE Android APK** is the web app wrapper. Its setup link opens the installed companion after a tap. It never passes a command.
 
-The 1.4.0 test build has a different signing key from 1.3.0, so it requires a fresh install. Removing AXIOM clears local preferences. Save any settings you want to recreate.
+The 1.4.1 test build has a different signing key from 1.4.0, so it requires a fresh install. Removing AXIOM clears local preferences. Save any settings you want to recreate.
 
 Version 1.4.0 has an **Off** button in the bar. **×** closes the current dialog. **Off** ends the floating service, speech and active requests. It keeps your feature choices. Open AXIOM and tap **Enable** to restart. Keep Play Protect on. If Android blocks the installation, use the [web version](https://jessicaridelle-beep.github.io/Nexus-ai/?axiom=1).
 
@@ -24,7 +24,7 @@ Version 1.4.0 has an **Off** button in the bar. **×** closes the current dialog
 3. **Screen** requests fresh Android sharing permission for one frame. Select a single app if available. Capture stops before review. Check for private details, edit the question and tap **Send** to share with cloud vision. Cancel discards the frame. Screenshots and vision answers stay out of subsequent model requests. Android can block capture of protected content. AXIOM has no Accessibility service or automatic taps.
 4. For step-by-step help, enable online chat and allow display over other apps. Tap **Live**, enter a goal such as “Help me find the subtitles button”, and choose one app in Android’s sharing dialog if available. Full-screen sharing can include notifications and private details. Open the chosen app and tap **Start** on the floating guide. Drag its heading to move it. Without Start the prompt expires after 30 seconds.
 5. After **Start**, the guide sends your goal and up to eight changed images to ORIVANE’s online vision model automatically in 90 seconds. No microphone audio is captured by the guide. There is no individual preview. Use **Screen** if you prefer to check every image. Stop before opening sensitive content. Tap **Stop** on the panel or notification, stop sharing in Android, lock the device or reopen AXIOM to end the guide. Stopping prevents further uploads. It cannot recall requests already sent.
-6. Type an image description of up to 500 characters, tap **Image**, then confirm the prompt. FLUX receives only that prompt. Tap the result to choose where to save it. Image creation and screen analysis need online chat.
+6. Type an image description of up to 500 characters, tap **Image**, then confirm the prompt. AXIOM sends only that prompt for image generation. Tap the result to choose where to save it. Image creation and screen analysis need online chat.
 7. Without AI actions or when offline, use direct local shortcuts such as “Open YouTube”, “Ouvre YouTube” and “volume up”. Instant local voice commands are a separate preference. For a visual guide, enable **Visual pointer** with the floating button. Tap **◎** to aim and tap the screen yourself. AXIOM hides on lock.
 
 ### Physical device checklist

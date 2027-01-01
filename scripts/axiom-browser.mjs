@@ -30,7 +30,7 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       await page.locator("[data-platform=android]").tap();
       assert.equal(await page.locator("#axAndroidOpen").getAttribute("href"),"axiom://setup");
       const steps=await page.locator("#axSteps").innerText();
-      assert.match(steps,/AXIOM-Android-1[.]4[.]0[.]apk/);
+      assert.match(steps,/AXIOM-Android-1[.]4[.]1[.]apk/);
       assert.match(steps,/AI actions|Actions IA/i);
       assert.match(steps,/one capture|une capture/i);
       assert.match(steps,/Live Guide|Guide en direct/i);
@@ -40,10 +40,10 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       assert.match(steps,/Play Protect/);
       assert.match(steps,/visual pointer|pointeur visuel/i);
       assert.doesNotMatch(steps,/accessibilit|press click|touche clic/i);
-      assert.match(await page.locator("#axBuild").innerText(),/Android 1[.]4[.]0/);
+      assert.match(await page.locator("#axBuild").innerText(),/Android 1[.]4[.]1/);
       assert.equal(await page.locator("#axContent").evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
       const androidURL=await page.locator("#axBuild").getAttribute("href");
-      assert.equal(androidURL,"https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53092283135/artifacts/18383126382");
+      assert.equal(androidURL,"https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53171799683/artifacts/18414164736");
       await page.locator("[data-platform=windows]").tap();
       assert.notEqual(await page.locator("#axBuild").getAttribute("href"),androidURL);
       assert.equal(await page.locator("#axAndroidOpen").isVisible(),false);
@@ -93,6 +93,30 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       assert.ok(!page.url().includes("axiom-draft"));
       assert.equal(await page.locator("#odPanel").isVisible(),false);
       assert.equal(count(),0);
+    },true));
+  await check("AXIOM: a Windows draft and follow-up use automatic routing in a single chat", () =>
+    withPage(url+"#axiom-draft=Write%20a%20Python%20function", (n,body)=>{
+      assert.equal(body.assistant,"axiom");
+      assert.equal(body.localAssistantName,"AXIOM");
+      assert.equal(body.mode,n<3?"pro":"fast");
+      assert.equal(body.developerMode,n<3);
+      if (n===2) assert.equal(body.messages[0].content,"Write a Python function");
+      return sse("Reply "+n);
+    }, async(page,count)=>{
+      await page.locator("#axOK").tap();
+      const a=page.locator("#axiom");
+      assert.equal(count(),0);
+      assert.equal(await a.locator("#question").inputValue(),"Write a Python function");
+      for (const [i,text] of ["","Make it faster","What is the capital of Belgium?"].entries()) {
+        stage("auto_task_"+i);
+        if (text) await a.locator("#question").fill(text);
+        await a.locator("#send").tap();
+        await a.getByText("Reply "+(i+1),{exact:true}).waitFor();
+        await a.locator("#copy").waitFor();
+        assert.equal(await page.locator("#modeMenu").isVisible(),false);
+        assert.equal(await a.locator("select").count(),0);
+      }
+      assert.equal(count(),3);
     },true));
   await check("AXIOM: tablet chat, pointer, sketch, code review and workspace isolation", () =>
     withPage(url, (n,body) => {
@@ -211,7 +235,7 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       const button=page.locator("#axiom #confirm"), picker=page.locator("#modeMenu");
       await send(page,"Could you get the model selector ready for me?");
       await button.waitFor();
-      assert.equal(await button.innerText(),"Toggle model picker");
+      assert.equal(await button.innerText(),"Toggle ORIVANE model picker");
       assert.equal(await picker.isVisible(),false);
       await button.tap();
       await picker.waitFor({state:"visible",timeout:2500});
@@ -291,7 +315,7 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       await page.route("**/?action=create-image",route=>{
         const headers={"access-control-allow-origin":new URL(url).origin,"access-control-allow-methods":"POST,OPTIONS","access-control-allow-headers":"content-type"};
         if (route.request().method()==="OPTIONS") return route.fulfill({status:204,headers});
-        assert.deepEqual(route.request().postDataJSON(),{prompt:"A lighthouse in winter"});
+        assert.deepEqual(route.request().postDataJSON(),{prompt:"A lighthouse in winter",assistant:"axiom"});
         images++;
         return route.fulfill({headers,contentType:"application/json",body:JSON.stringify({image_data_url:sample})});
       });
@@ -299,6 +323,7 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       await a.locator("#more").tap();
       await a.locator("#art").tap();
       assert.equal(images,0);
+      assert.equal(await a.locator("#confirm").innerText(),"Generate image");
       await a.locator("#confirm").tap();
       await a.locator("#reply img").waitFor();
       assert.equal(await a.locator("#reply a").getAttribute("download"),"AXIOM.png");

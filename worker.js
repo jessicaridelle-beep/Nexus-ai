@@ -116,7 +116,8 @@ function axiomInstruction(body, model) {
       : "Be quick, curious and playful. Pick up on jokes and match the user's energy naturally. A little dry humor or an occasional emoji is fine. Never force it.";
   return [
     "You are AXIOM, an AI assistant. Your name is AXIOM. ORIVANE is the host app with its own separate chat. You have your own conversation and personality. Never speak as ORIVANE or Ori. You are not a nickname or a renamed chat. Mention the host or model only when relevant.",
-    "Your underlying model is " + model + ". Be honest about it if asked. Never claim to be a human or to have been trained from scratch.",
+    "Use AXIOM as your only assistant name across every task. You handle tasks automatically. Never ask the user to select a model or change modes. The ORIVANE model picker is separate from AXIOM.",
+    "If specifically asked about the technology, explain that AXIOM can use several models. The engine for this request is " + model + ". Be accurate about it. Never claim to be a human or to have been trained from scratch.",
     tone,
     "Answer the latest message in the user's language. Understand shorthand, typos and topic changes. Use this conversation for follow-ups. Keep casual answers short. Respect explicit formats. No unsolicited prompt suggestions, menus, canned introductions or follow-up questions. If something fails, identify the specific obstacle and only ask for missing details when necessary.",
     body.image
@@ -271,8 +272,8 @@ function orivaneDiagnosticToken(packet) {
 /* Stop repeated model output without another inference request. */
 function orivaneAllowRepetition(...args){return OrivaneGuard.allow(...args);}
 function orivaneGuardReply(...args){return OrivaneGuard.clean(...args);}
-function orivaneGuardStream(source, allowRepetition) {
-  if (allowRepetition) return source;
+function orivaneGuardStream(source, allowRepetition, axiom=false) {
+  if (allowRepetition && !axiom) return source;
   const reader = source.getReader(), decoder = new TextDecoder(), encoder = new TextEncoder();
   const guard=OrivaneGuard.loopGuard();
   let buffer = "", stopped = false, delivered=0;
@@ -284,6 +285,13 @@ function orivaneGuardStream(source, allowRepetition) {
         buffer += part.done ? decoder.decode() : decoder.decode(part.value, {stream:true});
       } while (!part.done && !buffer.includes("\n") && buffer.length < 262144);
       if (!part.done && !buffer.includes("\n")) {
+        if (axiom) {
+          stopped = true;
+          controller.error(Error("Invalid AXIOM stream"));
+          await reader.cancel().catch(() => {});
+          reader.releaseLock();
+          return;
+        }
         controller.enqueue(encoder.encode(buffer));
         buffer = "";
         return;
@@ -296,7 +304,7 @@ function orivaneGuardStream(source, allowRepetition) {
         if (raw && raw !== "[DONE]") {
           let token = "";
           try { token = orivaneDiagnosticToken(JSON.parse(raw)); } catch {}
-          if (token) {
+          if (token && !allowRepetition) {
             const hit=guard.push(token);
             if (hit) {
               stopped = true;
@@ -310,9 +318,12 @@ function orivaneGuardStream(source, allowRepetition) {
             }
             delivered+=token.length;
           }
-        }
-        output += line + "\n";
+          // Forward visible text only. Keep engine metadata and reasoning out of AXIOM.
+          if (axiom && token) output += "data: " + JSON.stringify({response:token,model:"AXIOM"}) + "\n\n";
+        } else if (axiom && raw==="[DONE]") output += "data: [DONE]\n\n";
+        if (!axiom) output += line + "\n";
       }
+      if (axiom && !output && !part.done) output = ": pending\n\n";
       if (output) controller.enqueue(encoder.encode(output));
       if (part.done) { reader.releaseLock(); controller.close(); }
     },
@@ -1340,7 +1351,7 @@ export default {
         const generated = await env.AI.run(GIF_MODEL, { prompt, steps: 4 });
         const payload=orivaneImagePayload(generated);
         if (!payload) {await orivaneReportRecord(env,["image_failure","image_invalid_output"]);return json({error:"The provider returned an invalid image. Please try again later.",code:"image_invalid_output"},502);}
-        return json(payload);
+        return json(imageBody.assistant==="axiom" ? {...payload,model:"AXIOM"} : payload);
       } catch (error) {
         const failure=orivaneImageError(error);
         await orivaneReportRecord(env,["image_failure",failure.code]);
@@ -1431,6 +1442,15 @@ export default {
       )) return json({error:"Attach a valid JPEG image through the chat composer.",code:"invalid_chat_image"},400);
 
       const attachmentContext=typeof body.attachments==="string"?body.attachments.slice(0,12000):"";
+      // Recompute on the server for older clients and ignore stale host model preferences.
+      const axiomChat = body.assistant === "axiom" && body.smallTalk === true &&
+        (!chatImage || (body.axiomProtocol===2 && body.axiomTask==="vision"));
+      if (axiomChat) {
+        const last=messages.map(m=>m.role).lastIndexOf("user");
+        const task=chatImage?"vision":body.axiomTask==="drawing"?"drawing":"chat";
+        const profile=OrivaneAxiomTools.inference(messages[last]?.content, messages.slice(0,Math.max(0,last)), task);
+        body={...body,...profile,localModel:"auto",overdrive:false};
+      }
       // Diagnostics can finish after the answer. Preserve inline completion
       // for runtimes without a Worker execution context.
       const diagnosticMode = ORIVANE_REPORT_MODES.has(body.mode)?body.mode:"unknown";
@@ -1446,7 +1466,7 @@ export default {
       const verifiedEmoji = !chatImage && !attachmentContext && orivaneVerifiedEmojiAnswer(latestQuestion, body.language);
       if (verifiedEmoji) {
         emit("answer-started", {});
-        return json({reply:verifiedEmoji,webSearchStatus:"not-needed",webSources:[],websiteVisitStatus:"not-requested",mode:body.mode||"fast",model:"verified-emoji-lookup"});
+        return json({reply:verifiedEmoji,webSearchStatus:"not-needed",webSources:[],websiteVisitStatus:"not-requested",mode:axiomChat?"auto":body.mode||"fast",model:axiomChat?"AXIOM":"verified-emoji-lookup"});
       }
       const allowRepetition = orivaneAllowRepetition(latestQuestion, body.developerMode);
       // Start independent reads together. A successful page visit still prevents
@@ -1532,7 +1552,7 @@ export default {
       const localTemperature = Number.isFinite(Number(body.localTemperature)) ? Math.max(0,Math.min(1.2,Number(body.localTemperature))) : 0.6;
       const developerMode = body.developerMode === true || (body.developerMode == null && /\b(code|coding|program|script|game|app|application|website|modeling|modelling|3d model|keyframe|animation|debug|developer|python|java|lua|unity|blender)\b/i.test(latestQuestion));
       // Keep ordinary chat economical; grant longer budgets only for development. Existing rate limits and provider quotas still apply.
-      const developerBudget = responseMode==="pro" ? 8192 : responseMode==="thinking" ? 6144 : 4096;
+      const developerBudget = axiomChat ? 4096 : responseMode==="pro" ? 8192 : responseMode==="thinking" ? 6144 : 4096;
       const defaultChatTokens = responseMode==="fast" ? 768 : responseMode==="thinking" ? 1200 : 1600;
       const localMaxTokens = developerMode ? developerBudget : Number.isFinite(Number(body.localMaxTokens)) && body.localMaxTokens != null ? Math.max(256,Math.min(2000,Math.round(Number(body.localMaxTokens)))) : defaultChatTokens;
       const localAdminInstruction = [
@@ -1571,7 +1591,6 @@ export default {
           ...(projectContext && localWebsiteChanges ? [{ role: "system", content: "LOCAL WEBSITE / ADMIN CHANGES on this visitor's current browser (recent local settings changes; not global):\\n" + localWebsiteChanges }] : []),
         ];
         // AXIOM has a separate identity. Only choose from fixed server-side styles.
-        const axiomChat = body.assistant === "axiom" && body.smallTalk === true && (!chatImage || (body.axiomProtocol===2 && body.axiomTask==="vision"));
         const instructions = axiomChat ? [
           ...shared,
           {role:"system",content:axiomInstruction(body,activeModel === "@cf/zai-org/glm-4.7-flash" ? "Z.ai GLM-4.7-Flash" : activeModel)}
@@ -1661,12 +1680,12 @@ export default {
       }
 
       if (body.stream === true && typeof ReadableStream !== "undefined" && result instanceof ReadableStream) {
-        return new Response(orivaneGuardStream(result, allowRepetition), { status: 200, headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Access-Control-Expose-Headers": "X-Orivane-Search-Status, X-Orivane-Visit-Status", "X-Orivane-Search-Status": webSearchStatus, "X-Orivane-Visit-Status": websiteVisit.status } });
+        return new Response(orivaneGuardStream(result, allowRepetition, axiomChat), { status: 200, headers: { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no", "Access-Control-Expose-Headers": "X-Orivane-Search-Status, X-Orivane-Visit-Status", "X-Orivane-Search-Status": webSearchStatus, "X-Orivane-Visit-Status": websiteVisit.status } });
       }
       const reply = orivaneGuardReply(axiomAndroidAnswer(body,extractModelText(result)), allowRepetition);
       await reportChat(["reply_checked",...orivaneReplyIssues(reply)]);
       if (!reply.trim()) return json({ error: "The AI model did not return a response." }, 502);
-      return json({ reply, webSearchStatus, webSources:webSources.map(({title,url})=>({title,url})), websiteVisitStatus: websiteVisit.status, canvasGenerated: wantsCanvas && reply.includes("```orivane-ui"), mode: responseMode, model: activeModel });
+      return json({ reply, webSearchStatus, webSources:webSources.map(({title,url})=>({title,url})), websiteVisitStatus: websiteVisit.status, canvasGenerated: wantsCanvas && reply.includes("```orivane-ui"), mode: axiomChat?"auto":responseMode, model: axiomChat?"AXIOM":activeModel });
       };
       if (body.richChat !== true || body.stream !== true) return await runChat();
       const encoder=new TextEncoder();let cancelled=false,upstream=null;
