@@ -195,6 +195,26 @@ export async function axiomChecks({check,withPage,local,sse,stage}) {
       assert.equal(count(),1);
     },true));
 
+  await check("AXIOM: review before touching an ORIVANE control", () =>
+    withPage(url,(n,body)=>{
+      assert.ok(body.axiomTools.includes("control"));
+      assert.ok(!body.axiomTools.includes("media"));
+      return sse('{"tool":"control","value":"mode"}');
+    },async(page,count)=>{
+      await page.setViewportSize({width:390,height:720});
+      await page.locator("#axOK").tap();
+      stage("control_confirmation");
+      const button=page.locator("#axiom #confirm"), picker=page.locator("#modeMenu");
+      await send(page,"Could you get the model selector ready for me?");
+      await button.waitFor();
+      assert.equal(await button.innerText(),"Toggle model picker");
+      assert.equal(await picker.isVisible(),false);
+      await button.tap();
+      await picker.waitFor({state:"visible",timeout:2500});
+      assert.equal(await button.isVisible(),false);
+      assert.equal(count(),1);
+    },true));
+
   await check("AXIOM: game search needs review, screenshot is single-use, inline power survives reload", () =>
     withPage(url,(n,body)=>{
       if (n===1) {

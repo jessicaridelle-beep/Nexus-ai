@@ -81,6 +81,7 @@ public final class FloatingControl extends Service {
     @Override public int onStartCommand(Intent intent,int flags,int startId) {
         if (intent!=null && STOP.equals(intent.getAction())) {
             prefs().edit().putBoolean("restoreFloat",true).putBoolean("disabled",true).apply();
+            ScreenFrame.stopLive();
             shutdown(); return START_NOT_STICKY;
         }
         if (intent==null || !available()) {

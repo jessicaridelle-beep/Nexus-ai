@@ -1,6 +1,6 @@
 package com.orivane.axiom;
 
-import android.app.Activity;
+import android.content.Context;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,7 +14,7 @@ import org.json.JSONObject;
 // No JS interface, file access or incoming navigation. Responses go only to review UI.
 final class NativeChat {
     private static final String ORIGIN = "https://jessicaridelle-beep.github.io";
-    private static final String URL = ORIGIN + "/Nexus-ai/axiom-talk.html?v=3";
+    private static final String URL = ORIGIN + "/Nexus-ai/axiom-talk.html?v=4";
     private final WebView view;
     private final Handler timer = new Handler(Looper.getMainLooper());
     private Consumer<String> callback;
@@ -23,8 +23,8 @@ final class NativeChat {
     private StringBuilder pixels;
     private WebMessagePort port;
 
-    NativeChat(Activity activity) {
-        view = new WebView(activity);
+    NativeChat(Context context) {
+        view = new WebView(context);
         WebSettings settings = view.getSettings();
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false);
         settings.setJavaScriptEnabled(true);

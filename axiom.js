@@ -133,7 +133,7 @@
   let pendingPhoto="", photoJob=0, choosing=false;
   function availableTools() {
     const ids=["roblox","youtube"];
-    if (!dialog() && !overlay()) ids.push("open","point");
+    if (!dialog() && !overlay()) ids.push("open","point","control");
     if (cloud()) ids.push("image");
     return ids;
   }
@@ -158,6 +158,12 @@
     const names={
       open:tr("Open workspace","Ouvrir l’espace"),
       point:tr("Highlight control","Montrer le bouton"),
+      control:{
+        menu:tr("Toggle sidebar","Afficher ou masquer la barre latérale"),
+        mode:tr("Toggle model picker","Afficher ou masquer les modèles"),
+        tools:tr("Open chat tools","Ouvrir les outils de chat"),
+        prompt:tr("Focus message box","Activer le champ de saisie")
+      }[offer.value],
       image:tr("Generate with FLUX","Créer avec FLUX"),
       youtube:tr("Search YouTube","Chercher sur YouTube"),
       roblox:tr("Search Roblox games","Chercher des jeux Roblox")
@@ -166,14 +172,15 @@
     finish(offer.value);
     button.hidden=false;
     button.textContent=names[offer.tool];
-    button.onclick=()=>{
+    button.onclick=event=>{
+      event.stopPropagation();
       if (!expanded || host.hidden || current || !setup.enabled()) return;
       clearOffer();
       if (mode!==window.OrivaneLocal.mode() || !availableTools().includes(offer.tool)) {
         notice(t("changed"),true); return;
       }
       if (offer.tool==="image") return generate(offer.value);
-      if (offer.tool==="open" || offer.tool==="point") {
+      if (["open","point","control"].includes(offer.tool)) {
         finish(perform({kind:offer.tool,id:offer.value}));
         return;
       }
@@ -400,6 +407,14 @@
       case "clear": ink.clear(); return t("done");
       case "draw": field.blur(); ink.draw(command.shape,command.color); return t("sketch");
       case "color": return ink.recolor(command.color) ? t("done") : t("drawing");
+      case "control": {
+        if (dialog() || overlay() || !["menu","mode","tools","prompt"].includes(command.id)) return t("unavailable");
+        const el=document.querySelector(targets[command.id]);
+        if (!el || el.disabled || !el.getClientRects().length || el.closest("[inert]")) return t("unavailable");
+        if (command.id==="prompt") el.focus();
+        else el.click();
+        return t("done");
+      }
       case "point": {
         if (dialog() || overlay()) return t("unavailable");
         const el = document.querySelector(targets[command.id]);

@@ -31,6 +31,7 @@ public class AxiomActivity extends Activity {
     // Only the non-exported, user-launched shortcut can start dictation on entry.
     public static final class Voice extends AxiomActivity {}
     private boolean voicePending, capturing;
+    private String liveGoal;
     private static final int CAPTURE=46, SAVE_IMAGE=47;
     private AlertDialog review;
     private ImageView artwork;
@@ -76,6 +77,7 @@ public class AxiomActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        ScreenFrame.stopLive();
         choices = getSharedPreferences("controls", MODE_PRIVATE);
         changes=(prefs,key)-> {
             if ("disabled".equals(key) && disabled() && !isFinishing()) stopAndClose();
@@ -123,13 +125,24 @@ public class AxiomActivity extends Activity {
         String screen=tr("Screen","Écran"), image=tr("Image","Image");
         tools.addView(button(screen,tr("Review one screenshot","Vérifier une capture"),v->capture()),
             new LinearLayout.LayoutParams(0,dp(46),1));
+        Button live=button(tr("Live","Direct"),tr("Start Live Guide","Guide en direct"),v->livePrompt());
+        live.setTextColor(0xff83e6cf);
+        tools.addView(live,new LinearLayout.LayoutParams(0,dp(46),1));
         tools.addView(button(image,tr("Create an image","Créer une image"),v->imagePrompt()),
             new LinearLayout.LayoutParams(0,dp(46),1));
         tools.addView(button("◎",tr("Visual pointer","Pointeur visuel"),v -> mouse(Command.parse("pointer"))),dp(44),dp(46));
         tools.addView(button("⚙",tr("Setup","Configurer"),v -> showSetup()),dp(44),dp(46));
         Button power=button(tr("Off","Arrêt"),tr("Turn off AXIOM","Désactiver AXIOM"),v->turnOff());
         power.setTextColor(0xffffb9ad);
-        tools.addView(power,new LinearLayout.LayoutParams(0,dp(46),1));
+        tools.addView(power,dp(52),dp(46));
+        for (int i=0;i<tools.getChildCount();i++) {
+            Button control=(Button)tools.getChildAt(i);
+            control.setPadding(dp(2),0,dp(2),0);
+            control.setTextSize(14);
+            control.setSingleLine(true);
+            if (Build.VERSION.SDK_INT>=26) control.setAutoSizeTextTypeUniformWithConfiguration(11,14,1,
+                android.util.TypedValue.COMPLEX_UNIT_SP);
+        }
         artwork=new ImageView(this);
         artwork.setVisibility(View.GONE);
         artwork.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -153,6 +166,7 @@ public class AxiomActivity extends Activity {
     }
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
+        ScreenFrame.stopLive();
         if (disabled() || wantsSetup(i) || !choices.getBoolean("configured",false)) showSetup();
         else if (this instanceof Voice) voicePending=true;
         else input.requestFocus();
@@ -196,6 +210,18 @@ public class AxiomActivity extends Activity {
             if (result!=RESULT_OK || data==null || !unlocked() || !chatEnabled()) {
                 endCapture();
                 reply(tr("No screenshot shared.","Aucune capture partagée.")); return;
+            }
+            if (liveGoal!=null) {
+                if (online() && Settings.canDrawOverlays(this) && ScreenFrame.live(this,data,liveGoal)) {
+                    capturing=false;
+                    liveGoal=null;
+                    finish();
+                } else {
+                    endCapture();
+                    reply(tr("Live Guide unavailable. Check your connection and display permission.",
+                             "Guide indisponible. Vérifie la connexion et la superposition."));
+                }
+                return;
             }
             ScreenFrame.start(this,data,frame->{
                 endCapture();
@@ -330,11 +356,53 @@ public class AxiomActivity extends Activity {
             .setItems(names.toArray(new String[0]),(dialog,index) ->
                 launch(Intent.makeMainActivity(matches.get(index)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))).show();
     }
+    // Resolve only exact launcher labels and only exported SEARCH activities within that app.
+    // The model never learns the installed app list or supplies a package, URL or intent.
+    private ComponentName searchTarget(String label) {
+        PackageManager pm=getPackageManager();
+        Intent lookup=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        ComponentName match=null;
+        String wanted=Command.clean(label);
+        for (ResolveInfo launcher:pm.queryIntentActivities(lookup,0)) {
+            ActivityInfo info=launcher.activityInfo;
+            if (info==null || !info.exported || !info.enabled || getPackageName().equals(info.packageName)
+                || !wanted.equals(Command.clean(launcher.loadLabel(pm).toString()))) continue;
+            Intent find=new Intent(Intent.ACTION_SEARCH).setPackage(info.packageName);
+            for (ResolveInfo candidate:pm.queryIntentActivities(find,0)) {
+                ActivityInfo target=candidate.activityInfo;
+                if (target==null || !target.enabled || !target.exported || target.permission!=null ||
+                        !info.packageName.equals(target.packageName)) continue;
+                ComponentName item=new ComponentName(target.packageName,target.name);
+                if (match!=null && !match.equals(item)) return null;
+                match=item;
+            }
+        }
+        return match;
+    }
+    private void playback(String action) {
+        int key;
+        switch (action) {
+            case "play": key=KeyEvent.KEYCODE_MEDIA_PLAY; break;
+            case "pause": key=KeyEvent.KEYCODE_MEDIA_PAUSE; break;
+            case "next": key=KeyEvent.KEYCODE_MEDIA_NEXT; break;
+            case "previous": key=KeyEvent.KEYCODE_MEDIA_PREVIOUS; break;
+            default: return;
+        }
+        try {
+            AudioManager audio=getSystemService(AudioManager.class);
+            long now=SystemClock.uptimeMillis();
+            audio.dispatchMediaKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,key,0));
+            audio.dispatchMediaKeyEvent(new KeyEvent(now,SystemClock.uptimeMillis(),KeyEvent.ACTION_UP,key,0));
+            reply(tr("Sent to Android. The player decides whether to respond.",
+                     "Commande transmise à Android. Le lecteur décide s’il peut la traiter."));
+        } catch (RuntimeException ex) { reply(tr("Playback control unavailable.","Commande de lecture indisponible.")); }
+    }
     private boolean disabled() { return choices.getBoolean("disabled",false); }
     private boolean chatEnabled() { return !disabled() && choices.getBoolean("chat",false); }
     private boolean smart() { return chatEnabled() && choices.getBoolean("brain",false); }
-    private boolean online() {
-        ConnectivityManager manager=getSystemService(ConnectivityManager.class);
+    private boolean online() { return online(this); }
+    static boolean online(Context context) {
+        ConnectivityManager manager=context.getSystemService(ConnectivityManager.class);
         NetworkCapabilities caps=manager==null?null:manager.getNetworkCapabilities(manager.getActiveNetwork());
         return caps!=null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
@@ -350,15 +418,64 @@ public class AxiomActivity extends Activity {
     private void stopAndClose() {
         voicePending=false; fromMic=false;
         ScreenFrame.cancel(this);
+        ScreenFrame.stopLive();
         FloatingControl.stop(this);
         stopChat(); clearArtwork(); input.setText(""); reply("");
         finish();
     }
-    private void capture() {
+    private void livePrompt() { livePrompt(input.getText().toString().trim()); }
+    private void livePrompt(String initial) {
+        if (!unlocked() || capturing || chat!=null && chat.busy()) return;
+        if (!chatEnabled()) { showSetup(); return; }
+        if (!online()) { reply(tr("Live Guide needs an internet connection.","Le guide en direct nécessite Internet.")); return; }
+        if (!Settings.canDrawOverlays(this)) {
+            new AlertDialog.Builder(this).setTitle(tr("Live Guide","Guide en direct"))
+                .setMessage(tr("Allow display over apps to see the guide and Stop button. Return and tap Live again.",
+                    "Autorise la superposition pour afficher le guide et le bouton Arrêter. Reviens et touche Direct."))
+                .setNegativeButton(android.R.string.cancel,null)
+                .setPositiveButton(tr("Display settings","Superposition"),(d,w)->displayAccess()).show();
+            return;
+        }
+        if (speaker!=null) speaker.stop();
+        EditText goal=new EditText(this);
+        goal.setMaxLines(3);
+        goal.setHint(tr("What do you want to do?","Que veux-tu faire ?"));
+        goal.setFilters(new InputFilter[]{new InputFilter.LengthFilter(400)});
+        goal.setText(initial);
+        goal.setSelection(goal.length());
+        goal.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout form=new LinearLayout(this);
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding(dp(18),0,dp(18),0);
+        form.addView(goal);
+        form.addView(label(tr("Choose one app if Android offers it. After you tap Start, AXIOM automatically sends your goal and up to 8 changed screenshots to ORIVANE’s online vision model over 90 seconds. No individual previews or audio. A full screen can include notifications and private details. Stop before opening anything sensitive.",
+            "Choisis une seule appli si possible. Après Démarrer, AXIOM envoie automatiquement ton objectif et jusqu’à 8 captures différentes au modèle de vision en ligne d’ORIVANE pendant 90 secondes, sans aperçu ni son. L’écran entier peut inclure des notifications et des données privées. Arrête le guide avant d’ouvrir du contenu sensible.")));
+        scroll.addView(form);
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle(tr("Live Guide","Guide en direct"))
+            .setView(scroll).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton(tr("Choose screen","Choisir un écran"),null).create();
+        review=confirm;
+        confirm.setOnDismissListener(d->{ if (review==confirm) review=null; });
+        confirm.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        confirm.show();
+        Button yes=confirm.getButton(AlertDialog.BUTTON_POSITIVE);
+        yes.setFilterTouchesWhenObscured(true);
+        yes.setOnClickListener(v->{
+            if (confirm!=review || !unlocked() || !chatEnabled() || !online() || !Settings.canDrawOverlays(this)) return;
+            String value=goal.getText().toString().trim();
+            if (value.isEmpty()) { goal.setError(goal.getHint()); return; }
+            confirm.dismiss();
+            capture(value);
+        });
+    }
+    private void capture() { capture(null); }
+    private void capture(String goal) {
         if (!unlocked() || capturing || chat!=null && chat.busy()) return;
         if (!chatEnabled()) { showSetup(); return; }
         if (speaker!=null) speaker.stop();
         clearArtwork();
+        liveGoal=goal;
         capturing=true;
         FloatingControl.suspend(true);
         InputMethodManager keyboard=getSystemService(InputMethodManager.class);
@@ -371,7 +488,7 @@ public class AxiomActivity extends Activity {
         }
     }
     private void endCapture() {
-        capturing=false;
+        liveGoal=null; capturing=false;
         setVisible(true);
         FloatingControl.suspend(false);
     }
@@ -415,7 +532,7 @@ public class AxiomActivity extends Activity {
             request("vision",text,false,encoded);
         });
     }
-    private String encode(Bitmap frame) {
+    static String encode(Bitmap frame) {
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         for (int quality:new int[]{86,65,45}) {
             out.reset();
@@ -506,8 +623,23 @@ public class AxiomActivity extends Activity {
         Suggestion offer=allowedOffer(packet,imageButton);
         if (offer==null) { reply(tr("No action available.","Aucune action disponible.")); return; }
         if (speaker!=null) speaker.stop();
-        String title;
+        String title, detail=offer.value;
+        final ComponentName target="search".equals(offer.tool)?searchTarget(offer.value.substring(0,offer.value.indexOf('|'))):null;
         switch (offer.tool) {
+            case "search":
+                if (target==null) {
+                    reply(tr("No unique search action for this app. No query was sent to an app.",
+                        "Aucune recherche compatible unique pour cette appli. Rien ne lui a été envoyé.")); return;
+                }
+                title=tr("Search inside ","Rechercher dans ")+offer.value.substring(0,offer.value.indexOf('|'));
+                detail=offer.value.substring(offer.value.indexOf('|')+1)+"\n\n"+target.getPackageName();
+                break;
+            case "media":
+                title=tr("Control the current media player","Contrôler le lecteur actuel");
+                if (french) detail=offer.value.equals("previous")?"Précédent":offer.value.equals("next")?"Suivant":
+                    offer.value.equals("pause")?"Pause":"Lecture";
+                break;
+            case "live": title=tr("Set up Live Guide","Configurer le guide en direct"); break;
             case "app": title=tr("Open installed app","Ouvrir l’appli installée"); break;
             case "roblox": title=tr("Search Roblox games","Chercher des jeux Roblox"); break;
             case "youtube": title=tr("Search YouTube","Chercher sur YouTube"); break;
@@ -518,7 +650,7 @@ public class AxiomActivity extends Activity {
             default: return;
         }
         reply(title);
-        AlertDialog confirm=new AlertDialog.Builder(this).setTitle(title).setMessage(offer.value)
+        AlertDialog confirm=new AlertDialog.Builder(this).setTitle(title).setMessage(detail)
             .setNegativeButton(android.R.string.cancel,null)
             .setPositiveButton(tr("Continue","Continuer"),null).create();
         review=confirm;
@@ -531,6 +663,15 @@ public class AxiomActivity extends Activity {
             confirm.dismiss();
             String value=offer.value;
             switch (offer.tool) {
+                case "media": playback(value); break;
+                case "search":
+                    int bar=value.indexOf('|');
+                    if (target==null || !target.equals(searchTarget(value.substring(0,bar)))) {
+                        reply(tr("The target changed. Search cancelled.","La cible a changé. Recherche annulée.")); return;
+                    }
+                    launch(new Intent(Intent.ACTION_SEARCH).setComponent(target)
+                        .putExtra(SearchManager.QUERY,value.substring(bar+1))); break;
+                case "live": livePrompt(value); break;
                 case "screen": capture(); break;
                 case "image": request("image",value,false,null); break;
                 case "app": openApp(Command.clean(value)); break;
@@ -618,8 +759,8 @@ public class AxiomActivity extends Activity {
         options.clear();
         if (disabled()) list.addView(label(tr("AXIOM is off. Check your choices and tap Enable to restart.",
             "AXIOM est arrêté. Vérifie tes choix et touche Activer pour redémarrer.")));
-        list.addView(label(tr("Choose your features and tap OK. Only the floating button and pointer need display access. You can use AXIOM here or from Quick Settings without it.",
-                "Choisis tes options et touche OK. Seuls le bouton flottant et le pointeur nécessitent la superposition. Tu peux utiliser AXIOM ici ou via les réglages rapides sans cette autorisation.")));
+        list.addView(label(tr("Choose your features and tap OK. The floating button, pointer and Live Guide need display access. You can use AXIOM here or from Quick Settings without it.",
+                "Choisis tes options et touche OK. Le bouton flottant, le pointeur et le guide en direct nécessitent la superposition. Tu peux utiliser AXIOM ici ou via les réglages rapides sans cette autorisation.")));
         toggle(list,"float",tr("Floating button on Home and in apps","Bouton flottant sur l’accueil et les applis"));
         if (disabled()) options.get("float").setChecked(choices.getBoolean("restoreFloat",false));
         list.addView(label(tr("Allow display over other apps for AXIOM. Drag A to move, tap to type, hold to speak. Stop it here or from its notification.",
@@ -627,7 +768,7 @@ public class AxiomActivity extends Activity {
         accessInfo=label(""); refreshAccess(); list.addView(accessInfo);
         String display=tr("Display over other apps","Superposition aux autres applis");
         list.addView(button(display,display,v->displayAccess()));
-        toggle(list,"apps",tr("Open installed apps and review Roblox or YouTube searches","Ouvrir les applis et vérifier les recherches Roblox ou YouTube"));
+        toggle(list,"apps",tr("Open installed apps and review searches in supported apps","Ouvrir les applis et vérifier les recherches compatibles"));
         toggle(list,"quick",tr("Run spoken app and pointer commands immediately","Exécuter directement les commandes vocales d’applis et de pointeur"));
         list.addView(label(tr("Say “Hey AXIOM, open YouTube” after starting the mic. Android dictation may use an online service. Other requests stay drafts.",
                 "Active le micro et dis « Ouvre YouTube ». La dictée Android peut utiliser Internet. Les autres demandes restent en brouillon.")));
@@ -637,11 +778,13 @@ public class AxiomActivity extends Activity {
         options.get("float").setOnCheckedChangeListener((b,on)->{ if (!on) options.get("mouse").setChecked(false); });
         list.addView(label(tr("Tap ◎ and slide on the pad to point. Center resets the pointer. Close hides it. Tap the screen yourself. AXIOM cannot click inside other apps.",
                 "Touche ◎ et glisse sur le pavé pour viser. Centrer replace le pointeur et Fermer le masque. Touche toi-même l’écran. AXIOM ne peut pas cliquer dans les autres applis.")));
-        toggle(list,"device",tr("Media volume, home screen and settings","Volume multimédia, accueil et paramètres"));
+        toggle(list,"device",tr("Playback, media volume, home and settings","Lecture, volume multimédia, accueil et paramètres"));
         toggle(list,"chat",tr("Send questions and recent replies for online chat","Envoyer les questions et réponses récentes pour discuter en ligne"));
         toggle(list,"brain",tr("AI actions · review before opening","Actions IA · vérifier avant d’ouvrir"));
-        list.addView(label(tr("Online, AXIOM sends your requests and enabled tool names to ORIVANE. It can suggest apps, searches, settings, images or one screenshot. Your app list stays on this device. Approve each suggestion. Screen always shows a preview before sending.",
-                "En ligne, AXIOM envoie tes demandes et les noms des outils activés à ORIVANE. Il peut proposer applis, recherches, réglages, images ou une capture. Ta liste d’applis reste ici. Confirme chaque proposition et vérifie la capture avant l’envoi.")));
+        list.addView(label(tr("Online, AXIOM sends your requests and enabled tool names to ORIVANE. It can suggest apps, searches, playback, settings, images or screen guidance. Your app list stays on this device. Approve each suggestion. Screen always shows a preview before sending.",
+                "En ligne, AXIOM envoie tes demandes et les noms des outils activés à ORIVANE. Il peut proposer des applis, des recherches, la lecture, les réglages, des images ou un guide à l’écran. Ta liste d’applis reste ici. Confirme chaque proposition et vérifie la capture avant l’envoi.")));
+        list.addView(label(tr("Live is separate. Enter a goal, choose a screen and tap Start to share up to 8 changed images automatically in 90 seconds. Stop from the panel or notification.",
+            "Pour le guide en direct, saisis un objectif, choisis un écran et touche Démarrer. Jusqu’à 8 images différentes sont partagées automatiquement en 90 secondes. Arrête le guide via le panneau ou la notification.")));
         toggle(list,"voiceAI",tr("Send dictation to the AI after I use the mic","Envoyer ma dictée à l’IA après utilisation du micro"));
         options.get("brain").setOnCheckedChangeListener((b,on)->{
             if (on) options.get("chat").setChecked(true);
@@ -686,6 +829,7 @@ public class AxiomActivity extends Activity {
         approve.setOnClickListener(v -> saveSetup(setup,tones));
     }
     private void feedback(TextView status,String message) {
+        if (status==null) { reply(message); return; }
         status.setVisibility(View.VISIBLE); status.setText(message);
     }
     private void addTile(TextView status) {

@@ -8,18 +8,23 @@
     app:"exact app label only, resolved on device",
     settings:"Android settings page ("+panels.join("|")+")",
     volume:"media volume percent, 0 to 100",
+    media:"current media player (play|pause|next|previous)",
+    search:"search inside a compatible Android app, value App label|search terms. Prefer roblox or youtube for those apps",
+    live:"set up opt-in Live Guide for step-by-step screen help, value is the user’s goal. Sharing requires separate consent",
     screen:"ask to share one screenshot, value must be empty",
     roblox:"search Roblox experiences by game title, never start or join",
     youtube:"search YouTube by title or topic",
     image:"new illustration through FLUX, value is a short image prompt",
     open:"open ORIVANE workspace ("+workspace.join("|")+")",
+    control:"activate one ORIVANE control (menu toggles sidebar, mode toggles model picker, tools opens chat tools, prompt focuses composer). Value menu|mode|tools|prompt",
     point:"highlight an ORIVANE control ("+controls.join("|")+")"
   });
   const clean = s => typeof s === "string" && s === s.trim() && !/[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]/u.test(s);
+  const appLabel = value => value.length<=90 && clean(value) && /^[\p{L}\p{N}][\p{L}\p{N}\p{M} .&+()'’_-]*$/u.test(value);
   function capabilities(surface,requested) {
     if (!Array.isArray(requested)) return [];
-    const names = surface==="android" ? ["app","settings","volume","screen","roblox","youtube","image"] :
-      surface==="web" ? ["open","point","roblox","youtube","image"] : [];
+    const names = surface==="android" ? ["app","settings","volume","screen","roblox","youtube","image","media","search","live"] :
+      surface==="web" ? ["open","point","roblox","youtube","image","control"] : [];
     return names.filter(k=>requested.includes(k));
   }
   function guide(surface,requested) {
@@ -45,7 +50,16 @@
       case "settings": if (!panels.includes(value)) return null; break;
       case "screen": if (value) return null; break;
       case "volume": if (!/^(?:100|[1-9]?\d)$/.test(value)) return null; break;
-      case "app": if (value.length>90 || !/^[\p{L}\p{N}][\p{L}\p{N}\p{M} .&+()'’_-]*$/u.test(value)) return null; break;
+      case "app": if (!appLabel(value)) return null; break;
+      case "media": if (!["play","pause","next","previous"].includes(value)) return null; break;
+      case "live": if (value.length>400) return null; break;
+      case "control": if (!["menu","mode","tools","prompt"].includes(value)) return null; break;
+      case "search": {
+        const parts=value.split("|");
+        if (parts.length!==2 || !appLabel(parts[0]) || !parts[1] || !clean(parts[1]) ||
+            parts[1].length>120 || /[:<>\\/]/.test(parts[1])) return null;
+        break;
+      }
       case "image": if (value.length>500) return null; break;
       default: if (value.length>120 || /[:<>\\/]/.test(value)) return null;
     }

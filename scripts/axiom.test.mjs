@@ -356,3 +356,34 @@ test("AXIOM · FLUX receives only the reviewed prompt and rejects invalid model 
     assert.equal(calls,2);
   } finally {globalThis.fetch=previous;}
 });
+
+test("AXIOM · Live Guide, app searches and media are opt-in Android proposals only",()=>{
+  const keys=["live","search","media"];
+  for (const [tool,value] of [["live","Help me find the mode selector"],["media","pause"],["media","previous"],
+      ["media","next"],["media","play"],["search","Photos|Chats blancs"]]) {
+    const packet=offer(tool,value);
+    assert.deepEqual(T.proposal(packet,"android",keys),{tool,value});
+    assert.equal(T.proposal(packet,"android",[]),null);
+    assert.equal(T.proposal(packet,"web",keys),null);
+  }
+  for(const [tool,value] of [["live",""],["live","a".repeat(401)],["search","Photos|"],
+      ["search","Photos|https://host"],["search","Photos|hello|more"],["search","Photos |abc"],
+      ["search","Photos| hi"],["search","Photos|a\nb"],["search","Photos|"+"b".repeat(121)],
+      ["media","repeat"],["media","play\nnext"],["media","PLAY"],["tap","200,40"]])
+    assert.equal(T.proposal(offer(tool,value),"android",keys),null);
+  const surface="android",tools=["app","settings","volume","screen","roblox","youtube","image",...keys];
+  const req=payload({...base,text:"x".repeat(4000),surface,tools,workspace:"w".repeat(80)});
+  assert.ok(req.messages.at(-1).content.length<=6000);
+  assert.match(req.messages.at(-1).content,/Live Guide/);
+  const vision=payload({...base,text:"Guide me",surface,tools,image:jpeg,history:[{role:"user",content:"PRIVATE"}]});
+  assert.deepEqual(vision.axiomTools,[]);
+  assert.doesNotMatch(JSON.stringify(vision),/PRIVATE|Live Guide|current media player/);
+});
+test("AXIOM · only four reviewed web controls can be activated",()=>{
+  for (const id of ["prompt","menu","mode","tools"]) {
+    assert.ok(T.proposal(offer("control",id),"web",["control"]));
+    assert.equal(T.proposal(offer("control",id),"android",["control"]),null);
+  }
+  for (const id of ["send","mic","drive","attach","gif","delete","__proto__","#modePicker","input"])
+    assert.equal(T.proposal(offer("control",id),"web",["control"]),null);
+});

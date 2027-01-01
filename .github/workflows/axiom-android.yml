@@ -25,16 +25,17 @@ jobs:
         working-directory: android
         run: |
           mkdir -p "$RUNNER_TEMP/axiom"
-          javac -d "$RUNNER_TEMP/axiom" axiom/src/main/java/com/orivane/axiom/{Command,Suggestion}.java axiom/tests/{Command,Suggestion}Test.java
+          javac -d "$RUNNER_TEMP/axiom" axiom/src/main/java/com/orivane/axiom/{Command,Suggestion,LivePolicy}.java axiom/tests/{Command,Suggestion,LivePolicy}Test.java
           java -cp "$RUNNER_TEMP/axiom" com.orivane.axiom.CommandTest
           java -cp "$RUNNER_TEMP/axiom" com.orivane.axiom.SuggestionTest
+          java -cp "$RUNNER_TEMP/axiom" com.orivane.axiom.LivePolicyTest
           gradle --no-daemon :axiom:assembleDebug
-          apk=AXIOM-Android-1.3.0.apk
+          apk=AXIOM-Android-1.4.0.apk
           cp axiom/build/outputs/apk/debug/axiom-debug.apk "$apk"
           tools="$ANDROID_HOME/build-tools/35.0.0"
           "$tools/apksigner" verify --verbose --print-certs "$apk"
           "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/axiom-badging.txt"
-          grep -Fq "name='com.orivane.axiom' versionCode='4' versionName='1.3.0'" "$RUNNER_TEMP/axiom-badging.txt"
+          grep -Fq "name='com.orivane.axiom' versionCode='5' versionName='1.4.0'" "$RUNNER_TEMP/axiom-badging.txt"
           # Inspect the packaged manifest, including services added during manifest merging.
           manifest="$RUNNER_TEMP/axiom-manifest.txt"
           "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
@@ -54,6 +55,6 @@ jobs:
           sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: AXIOM-Android-1.3.0
-          path: android/AXIOM-Android-1.3.0.apk
+          name: AXIOM-Android-1.4.0
+          path: android/AXIOM-Android-1.4.0.apk
           if-no-files-found: error
