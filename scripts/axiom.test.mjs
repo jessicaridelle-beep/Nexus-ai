@@ -387,3 +387,103 @@ test("AXIOM · only four reviewed web controls can be activated",()=>{
   for (const id of ["send","mic","drive","attach","gif","delete","__proto__","#modePicker","input"])
     assert.equal(T.proposal(offer("control",id),"web",["control"]),null);
 });
+
+const phoneTools=["app","roblox","youtube","search","media","settings","volume","live","screen","image"];
+async function androidTurn(body,modelReply) {
+  let prompt;
+  const result=await worker.fetch(new Request("https://example.test/",{
+    method:"POST",headers:{Origin:"https://jessicaridelle-beep.github.io","Content-Type":"application/json"},
+    body:JSON.stringify({...body,stream:false,richChat:false})
+  }),{AI:{async run(model,input) { prompt=input.messages; return {response:modelReply}; }}});
+  assert.equal(result.status,200);
+  return {prompt,reply:(await result.json()).reply};
+}
+
+test("AXIOM · current Android settings supersede a stale denial and cached 1.4.0 guide",async()=>{
+  const question="You said you can't open any apps. Is that true?";
+  const body=payload({...base,text:question,workspace:"Android",surface:"android",tools:phoneTools,
+    history:[{role:"user",content:"Can you do stuff?"},{role:"assistant",content:"I cannot open apps."}]});
+  body.messages.at(-1).content=question+"\n[Current workspace capability: You are AXIOM, the voice and text assistant in ORIVANE. Current workspace: Android. OLD_GUIDE]";
+  const {prompt,reply}=await androidTurn(body,'{"about":"apps","lang":"en"}');
+  const system=prompt[0].content;
+  assert.match(system,/open installed apps/);
+  assert.match(system,/search inside compatible apps/);
+  assert.match(system,/control media playback/);
+  assert.doesNotMatch(system,/No direct access to other apps/);
+  assert.ok(prompt.at(-1).content.startsWith(question));
+  assert.doesNotMatch(prompt.at(-1).content,/OLD_GUIDE/);
+  assert.match(reply,/After you confirm, I can open installed apps/);
+  assert.match(reply,/search inside compatible apps and control media playback/);
+  assert.equal(T.proposal(reply,"android",phoneTools),null);
+});
+
+test("AXIOM · ability replies and stale proposals respect every app and player permission combination",async()=>{
+  for (const apps of [true,false]) for (const player of [true,false]) {
+    const tools=["screen","live","image",...(apps?["app","search"]:[]),...(player?["media","volume","settings"]:[])];
+    const body=payload({...base,workspace:"Android",text:"What can you do?",surface:"android",tools});
+    const {reply}=await androidTurn(body,'{"about":"all","lang":"en"}');
+    assert.equal(reply.includes("open installed apps"),apps);
+    assert.equal(reply.includes("search inside compatible apps"),apps);
+    assert.equal(reply.includes("turn on Open installed apps"),!apps);
+    assert.equal(reply.includes("control media playback"),player);
+    assert.equal(reply.includes("adjust volume"),player);
+    assert.match(reply,/90 seconds/);
+    const launch=offer("app","Roblox"), action=await androidTurn(body,launch);
+    assert.equal(action.reply===launch,apps);
+    if (!apps) assert.match(action.reply,/turn on Open installed apps/);
+  }
+  const off=payload({...base,surface:"android",tools:["exec","tap","open"]});
+  const result=await androidTurn(off,'{"about":"apps","lang":"en"}');
+  assert.match(result.reply,/AI actions are off/);
+  assert.match(result.reply,/local shortcut/);
+  assert.doesNotMatch(result.reply,/I can open|control media playback/);
+  assert.doesNotMatch(result.prompt[0].content,/tool":"app"/);
+});
+test("AXIOM · app help stays read-only and separate from web, screenshots and normal conversation",async()=>{
+  const phone=payload({...base,surface:"android",workspace:"Android",tools:phoneTools});
+  const status='{"about":"apps","lang":"fr"}';
+  const ask=async output=>(await androidTurn(phone,output)).reply;
+  assert.match(await ask(status),/Après ta confirmation, je peux ouvrir/);
+  assert.match(await ask('{"lang":"nl","about":"apps"}'),/geïnstalleerde apps openen/);
+  assert.match(await ask('{"about":"limits","lang":"en"}'),/can’t tap arbitrary buttons/);
+  assert.match(await ask('{"about":"offline","lang":"en"}'),/need internet/);
+  assert.match(await ask(offer("app","")),/Which app/);
+  assert.equal(await ask("Hello!"),"Hello!");
+  assert.equal(await ask("Quoted "+status),"Quoted "+status);
+  assert.equal((await androidTurn({...phone,axiomSurface:"web"},status)).reply,status);
+  assert.equal((await androidTurn({...phone,assistant:"orivane"},status)).reply,status);
+  const frame=payload({...base,surface:"android",image:jpeg,tools:phoneTools});
+  const vision=await androidTurn(frame,status);
+  assert.equal(vision.reply,status);
+  assert.doesNotMatch(vision.prompt[0].content,/current abilities|tool":"app"/);
+  const legacy=await androidTurn({...phone,axiomProtocol:undefined},"Hi");
+  assert.match(legacy.prompt[0].content,/companion can open installed apps/);
+  assert.doesNotMatch(legacy.prompt[0].content,/status object/);
+});
+test("AXIOM · the Android bridge renders status as speech and actions only as review offers",async()=>{
+  const {runInNewContext}=await import("node:vm");
+  const source=fs.readFileSync(new URL("../axiom-talk.js",import.meta.url),"utf8");
+  let handler,output;
+  const window={addEventListener:(type,fn)=>{if(type==="message") handler=fn;}};
+  window.top=window;
+  runInNewContext(source,{window,navigator:{language:"fr-BE"},setTimeout,clearTimeout,AbortController,
+    OrivaneAxiomCore,OrivaneAxiomTools,OrivaneGuard,fetch:async(_,init)=>{
+      const result=await androidTurn(JSON.parse(init.body),output);
+      return Response.json({reply:result.reply});
+    }});
+  async function send(text,modelReply,tools=phoneTools) {
+    output=modelReply;
+    const seen=[];
+    const port={postMessage:s=>seen.push(s),close:()=>seen.push("closed")};
+    await handler({ports:[port],source:null,data:"AXIOM/2 "+JSON.stringify({mode:"chat",tools,text})});
+    assert.equal(seen.length,2);
+    assert.equal(seen[1],"closed");
+    return seen[0];
+  }
+  assert.match(await send("can u interact with apps?",'{"about":"apps","lang":"en"}'),/^say\nAfter you confirm/);
+  for (const [question,tool,value] of [
+    ["Open Roblox","app","Roblox"],["Play DOORS on Roblox","roblox","DOORS"],
+    ["Open YouTube","app","YouTube"],["Pause","media","pause"],["Search cats in Photos","search","Photos|cats"]])
+    assert.equal(await send(question,offer(tool,value)),"offer\n"+tool+"\n"+value);
+  assert.match(await send("Open Roblox",offer("app","Roblox"),[]),/^say\nLes actions IA sont désactivées/);
+});

@@ -117,8 +117,8 @@
       : drawing
       ? "Make a simple line drawing of the requested subject. Return ONLY a JSON array of 2 to 14 polylines. Each line is a flat array [x,y,x,y,...] of 4 to 50 numbers in 0..100. Origin top left. No labels, markup, colors or prose."
       : "You are AXIOM, the voice and text assistant in ORIVANE. Current workspace: " +
-        String(workspace || "Chat").slice(0,80) + ". You have this exchange only, no live screen, files or app list. " +
-        (enabled.length ? root.OrivaneAxiomTools.guide(platform,enabled)+" " : "No tools are enabled on this turn. ") +
+        String(workspace || "Chat").slice(0,80) + ". " +
+        (root.OrivaneAxiomTools ? root.OrivaneAxiomTools.guide(platform,enabled)+" " : "Chat only. ") +
         (coding ? "Give complete code in a language-tagged fence. For web tools give one self-contained HTML file. The user will review it before running it."
           : "Use a natural, direct answer in the language of the question. Keep it to two short sentences unless asked for detail. Use plain text except for allowed action proposals.");
     const messages = drawing || image ? [] : history.slice(-6).map(m => ({role:m.role, content:m.content.slice(0,1600)}));

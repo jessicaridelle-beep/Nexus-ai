@@ -1,10 +1,10 @@
-const VERSION = "orivane-shell-v104";
+const VERSION = "orivane-shell-v105";
 const BASE = new URL("./", self.location.href);
 const SHELL = [
   new URL("./axiom-setup.css?v=1", BASE).href,
   new URL("./axiom-setup.js?v=5", BASE).href,
-  new URL("./axiom-tools.js?v=2", BASE).href,
-  new URL("./axiom-core.js?v=6", BASE).href,
+  new URL("./axiom-tools.js?v=3", BASE).href,
+  new URL("./axiom-core.js?v=7", BASE).href,
   new URL("./axiom-voice.js?v=1", BASE).href,
   new URL("./axiom-ink.js?v=2", BASE).href,
   new URL("./axiom.js?v=6", BASE).href,
