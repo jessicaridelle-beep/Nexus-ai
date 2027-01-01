@@ -1,8 +1,8 @@
 {
   "name": "Orivane-report",
   "schema": 1,
-  "generatedAt": "2027-01-01T01:42:03.747Z",
-  "commit": "63e3bc30592c44db1f2be84f526142675d95180a",
+  "generatedAt": "2027-01-01T05:07:39.349Z",
+  "commit": "719daaece5aa35d7be6a4950d80254c24f87dfa2",
   "codeChecks": {
     "passed": 122,
     "failed": 0,
@@ -499,7 +499,7 @@
   },
   "browserChecks": {
     "status": "completed",
-    "passed": 55,
+    "passed": 56,
     "failed": 0,
     "skipped": 1,
     "checks": [
@@ -521,6 +521,10 @@
       },
       {
         "name": "AXIOM: simulated speech, automatic next turn, interrupt and stale results",
+        "status": "pass"
+      },
+      {
+        "name": "AXIOM: review before touching an ORIVANE control",
         "status": "pass"
       },
       {
