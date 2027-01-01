@@ -59,10 +59,37 @@ namespace Axiom {
             return Regex.Replace(Regex.Replace(s, @"\p{M}+", "").Trim(' ','.','?','!',','), @"\s+", " ");
         }
         public static string Target(string raw) {
-            string q = Regex.Replace(Normalize(raw), @"^(?:hey )?axiom[, ]+", "");
+            string q = Regex.Replace(Normalize(raw), @"^(?:hey |hi |ok |okay |salut )?axiome?[, ]+", "");
             q = Regex.Replace(q, @"^(?:can you |could you |peux-tu |tu peux |kan je )?(?:please )?", "");
             var match = Regex.Match(q, @"^(?:open|launch|start|ouvre|lance|offne|starte|abre) (?:the |my |le |la |de |het )?(?:app )?(.+)$");
-            return match.Success ? match.Groups[1].Value : "";
+            string name=match.Success ? match.Groups[1].Value : "";
+            return name=="you tube"?"youtube":name;
+        }
+        public static string MouseCommand(string raw, out Point offset) {
+            offset=Point.Empty;
+            string q=Regex.Replace(Normalize(raw),@"^(?:hey |hi |ok |okay |salut )?axiome?[, ]+", "");
+            if(Regex.IsMatch(q,@"^(?:(?:open|show|start) (?:the )?)?(?:virtual )?(?:mouse|touchpad)$|^(?:ouvre |affiche )?(?:la )?souris$"))return "show";
+            if(Regex.IsMatch(q,@"^(?:hide|close|stop) (?:the )?mouse$|^(?:cache|ferme) (?:la )?souris$"))return "hide";
+            Match m=Regex.Match(q,@"^(?:(?:move (?:the )?)?(?:mouse|cursor)|souris) (?:a |vers le )?(left|right|up|down|gauche|droite|haut|bas)(?: ([0-9]{1,3}))?$");
+            if(!m.Success)return "";
+            int n=m.Groups[2].Success?Int32.Parse(m.Groups[2].Value):48;
+            if(n<1 || n>400)return "";
+            switch(m.Groups[1].Value) {
+                case "left": case "gauche": offset.X=-n; break;
+                case "right": case "droite": offset.X=n; break;
+                case "up": case "haut": offset.Y=-n; break;
+                case "down": case "bas": offset.Y=n; break;
+            }
+            return "move";
+        }
+        public static bool QuickLaunch(string raw,bool instant,bool youtube,bool allowed,bool mouse) {
+            if(!instant)return false;
+            Point pt;
+            if(MouseCommand(raw,out pt)!="")return mouse;
+            string target=Target(raw);
+            return ValidName(target) && Settings(target)==null &&
+                !Regex.IsMatch(target,@" (and|then|et|puis|en dan|und dann) ") &&
+                (allowed || (target=="youtube" && youtube));
         }
         public static bool ValidApp(string path) {
             try {
@@ -104,6 +131,9 @@ namespace Axiom {
         readonly Label state = new Label(), keys = new Label();
         readonly Button mic, record;
         readonly CheckBox device = new CheckBox();
+        readonly CheckBox floating=new CheckBox(), quick=new CheckBox(), youtube=new CheckBox(), mouse=new CheckBox();
+        FloatingButton dot;
+        MousePad pad;
         readonly ComboBox apps = new ComboBox();
         readonly TextBox alias = new TextBox();
         readonly NotifyIcon tray = new NotifyIcon();
@@ -131,6 +161,42 @@ namespace Axiom {
             var area = Screen.FromPoint(Cursor.Position).WorkingArea;
             Location = new Point(area.Left+Math.Max(0,(area.Width-Width)/2), area.Top+12);
         }
+        void Option(CheckBox box,string title,int x,int y,int width) {
+            box.Text=title; box.SetBounds(x,y,width,32); setup.Controls.Add(box);
+        }
+        bool EnabledSetting(string key) { return (int)prefs.GetValue(key,0)==1; }
+        void LoadOptions() {
+            floating.Checked=EnabledSetting("Floating");
+            quick.Checked=EnabledSetting("Quick");
+            youtube.Checked=EnabledSetting("YouTube");
+            mouse.Checked=EnabledSetting("Mouse");
+        }
+        void ApplyOptions() {
+            prefs.SetValue("Floating",floating.Checked?1:0);
+            prefs.SetValue("Quick",quick.Checked?1:0);
+            prefs.SetValue("YouTube",youtube.Checked?1:0);
+            prefs.SetValue("Mouse",mouse.Checked?1:0);
+            if(!mouse.Checked && pad!=null)pad.Close();
+            ToggleSetup(false); UpdateDot(); Say("Ready. Right-click the floating A to speak.");
+        }
+        void UpdateDot() {
+            if(!EnabledSetting("Floating")) { if(dot!=null)dot.Close(); return; }
+            if(dot==null) {
+                dot=new FloatingButton(OpenBar,delegate { OpenBar(); if(setup.Visible)ToggleSetup(false); Listen(); });
+                dot.FormClosed+=delegate { dot=null; };
+                dot.Show();
+            }
+        }
+        void Pointer(string command,Point offset) {
+            if(command=="hide"){if(pad!=null)pad.Close();input.Clear();return;}
+            if(!EnabledSetting("Mouse")){ ToggleSetup(true); Say("Enable Virtual mouse and press OK.");return; }
+            if(pad==null) {
+                pad=new MousePad(Screen.FromControl(this).WorkingArea);
+                pad.FormClosed+=delegate { pad=null; };
+                pad.Show();
+            }
+            pad.Shift(offset.X,offset.Y); Dismiss();
+        }
         void OpenBar() {
             Position(); Show(); Activate(); SetForegroundWindow(Handle); input.Focus();
         }
@@ -139,7 +205,9 @@ namespace Axiom {
         }
         void ToggleSetup(bool open) {
             StopListening(); recording=false; setup.Visible=open;
-            ClientSize=new Size(W,H+(open?371:0));
+            LoadOptions();
+            ClientSize=new Size(W,H+(open?Math.Min(462,Math.Max(200,Screen.FromPoint(Cursor.Position).WorkingArea.Height-H-28)):0));
+            setup.Height=ClientSize.Height-H;
             ShowKeys(); Position();
             if (open) record.Focus(); else input.Focus();
         }
@@ -159,14 +227,16 @@ namespace Axiom {
             var logo = ActionButton(this,"A",10,10,34,Web);
             logo.AccessibleName="Open AXIOM web chat";
             input.BackColor=PanelColor; input.ForeColor=Ink; input.BorderStyle=BorderStyle.None;
-            input.SetBounds(55,16,222,28); input.MaxLength=4000; input.AccessibleName="AXIOM";
+            input.SetBounds(55,16,174,28); input.MaxLength=4000; input.AccessibleName="AXIOM";
             Controls.Add(input);
+            var aim=ActionButton(this,"◎",234,10,44,delegate { Pointer("show",Point.Empty); });
+            aim.AccessibleName="Virtual mouse";
             mic=ActionButton(this,"Mic",284,10,46,Listen);
             var send=ActionButton(this,"↑",334,10,38,Run); send.AccessibleName="Send";
             ActionButton(this,"Setup",376,10,66,delegate { Say(""); ToggleSetup(!setup.Visible); });
             var close=ActionButton(this,"×",446,10,40,Dismiss); close.AccessibleName="Hide AXIOM";
             TextLine(this,state,"",15,47,466,38);
-            setup.SetBounds(0,H,W,371); setup.Visible=false; Controls.Add(setup);
+            setup.AutoScroll=true; setup.SetBounds(0,H,W,462); setup.Visible=false; Controls.Add(setup);
             TextLine(setup,new Label(),"Choose a system-wide shortcut. Use Ctrl or Alt with a letter, digit or F1–F11. Shift is optional. AXIOM stays in the tray while running.",15,0,466,55);
             TextLine(setup,keys,"",15,57,466,28);
             record=ActionButton(setup,"Set shortcut",15,90,160,delegate { recording=!recording; ShowKeys(); });
@@ -188,8 +258,14 @@ namespace Axiom {
                 if(name==null) return;
                 programs.DeleteValue(name,false); RefreshApps(); Say("App removed.");
             });
-            ActionButton(setup,"Quit AXIOM",15,320,135,Close);
-            ActionButton(setup,"Done",342,320,136,delegate { ToggleSetup(false); Say(""); });
+            Option(floating,"Floating A on desktop",15,309,214);
+            Option(mouse,"Virtual mouse",244,309,222);
+            Option(youtube,"Allow YouTube in browser",15,342,229);
+            Option(quick,"Run voice launches instantly",244,342,230);
+            TextLine(setup,new Label(),"Right-click A to speak. Drag the pad to aim, then press Click.",15,373,462,34);
+            ActionButton(setup,"Quit AXIOM",15,412,135,Close);
+            ActionButton(setup,"OK",326,412,138,ApplyOptions);
+            LoadOptions();
             RefreshApps();
             tray.Icon=SystemIcons.Application; tray.Text="AXIOM"; tray.Visible=true;
             var menu=new ContextMenuStrip();
@@ -199,7 +275,7 @@ namespace Axiom {
             tray.ContextMenuStrip=menu;
             tray.MouseClick+=delegate(object sender,MouseEventArgs e) { if(e.Button==MouseButtons.Left) OpenBar(); };
             Shown+=delegate {
-                Position();
+                UpdateDot(); Position();
                 var saved=(Keys)(int)prefs.GetValue("Keys",0);
                 if (saved==Keys.None || !shortcut.Bind(saved)) {
                     ToggleSetup(true);
@@ -238,6 +314,9 @@ namespace Axiom {
             string text=input.Text.Trim(), q=Local.Normalize(text), name=Local.Target(text);
             if(text.Length==0) return;
             if(q=="setup" || q=="configure axiom") { ToggleSetup(true); return; }
+            Point offset;
+            string movement=Local.MouseCommand(text,out offset);
+            if(movement!=""){Pointer(movement,offset);return;}
             int sound=Local.Sound(q);
             string settings=Local.Settings(name);
             try {
@@ -252,6 +331,9 @@ namespace Axiom {
                 if(name!="") {
                     if(!Local.ValidName(name)) { Say("That app name is invalid."); return; }
                     var path=programs.GetValue(name) as string;
+                    if(name=="youtube" && EnabledSetting("YouTube") && path==null) {
+                        Process.Start(new ProcessStartInfo("https://www.youtube.com/"){UseShellExecute=true}); Dismiss(); return;
+                    }
                     if(!Local.ValidApp(path)) { Say("This app is not in the allowed list in Setup."); return; }
                     Process.Start(new ProcessStartInfo(path){UseShellExecute=false,Arguments="",WorkingDirectory=Path.GetDirectoryName(path)});
                     Dismiss(); return;
@@ -284,11 +366,16 @@ namespace Axiom {
                 engine.RecognizeCompleted+=delegate(object sender,RecognizeCompletedEventArgs e) {
                     if(IsDisposed || !IsHandleCreated || engine!=recognizer) return;
                     string result=e.Cancelled || e.Error!=null || e.Result==null?"":e.Result.Text;
+                    bool clear=result.Length>0 && e.Result.Confidence>=0.65f;
                     BeginInvoke(new Action(delegate {
                         if(engine!=recognizer)return;
                         StopListening();
                         if(String.IsNullOrWhiteSpace(result)){Say("No speech recognized.");return;}
                         input.Text=result; input.Focus(); input.SelectionStart=input.TextLength;
+                        string target=Local.Target(result);
+                        bool approved=Local.ValidName(target) && programs.GetValue(target)!=null;
+                        if(clear && !setup.Visible && Local.QuickLaunch(result,EnabledSetting("Quick"),
+                                EnabledSetting("YouTube"),approved,EnabledSetting("Mouse"))) { Run(); return; }
                         Say("Review the text before sending.");
                     }));
                 };
@@ -321,6 +408,8 @@ namespace Axiom {
             if(recording){recording=false; ShowKeys();}
         }
         protected override void OnFormClosed(FormClosedEventArgs e) {
+            if(dot!=null)dot.Close();
+            if(pad!=null)pad.Close();
             StopListening(); shortcut.Dispose();
             tray.Visible=false; tray.Dispose(); prefs.Dispose(); programs.Dispose();
             base.OnFormClosed(e);

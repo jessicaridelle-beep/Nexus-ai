@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.Windows.Forms;
 using Axiom;
 using Shortcut = Axiom.Shortcut;
@@ -16,6 +17,26 @@ class Check {
         Is(Local.Sound("volume up")==10); Is(Local.Sound("open volume up")==0);
         Is(Local.Settings("wifi")=="ms-settings:network-wifi");
         Is(Local.Settings("cmd")==null);
+        Is(Local.Target("Hey AXIOM, open YouTube!")=="youtube");
+        Is(Local.Target("OK Axiome, ouvre You Tube.")=="youtube");
+        Is(Local.QuickLaunch("Open YouTube",true,true,false,false));
+        Is(!Local.QuickLaunch("Open YouTube",true,false,false,false));
+        Is(!Local.QuickLaunch("Open YouTube",false,true,true,true));
+        Is(!Local.QuickLaunch("Open YouTube and settings",true,true,true,true));
+        Is(!Local.QuickLaunch("Don't open YouTube",true,true,true,true));
+        Is(!Local.QuickLaunch("Open WiFi",true,true,true,true));
+        Is(Local.QuickLaunch("Open Photos",true,false,true,false));
+        Is(!Local.QuickLaunch("Open photos",true,true,false,false));
+        Is(!Local.QuickLaunch("Click",true,true,true,true));
+        Point delta;
+        Is(Local.MouseCommand("Hey AXIOM, mouse right 40",out delta)=="move" && delta.X==40);
+        Is(Local.MouseCommand("Souris à gauche 12",out delta)=="move" && delta.X==-12);
+        Is(Local.MouseCommand("mouse down 800",out delta)=="");
+        Is(Local.MouseCommand("mouse click",out delta)=="");
+        Is(!Local.QuickLaunch("mouse left",true,true,true,false));
+        Is(Local.QuickLaunch("mouse left",true,false,false,true));
+        Is(Surface.Clamp(new Point(310,-5),new Rectangle(0,0,300,120),new Size(10,10))==new Point(290,0));
+        Is(Surface.Clamp(new Point(-700,10),new Rectangle(-500,0,500,700),new Size(1,1))==new Point(-500,10));
         using(var form=new Form())
         using(var other=new Form())
         using(var a=new Shortcut(form.Handle))
