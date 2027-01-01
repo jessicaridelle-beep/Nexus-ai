@@ -1,4 +1,0 @@
-<resources>
-    <string name="pointer_name">AXIOM mouse</string>
-    <string name="pointer_help">Tap the spot you point to with the AXIOM touchpad. Only pressing Click sends a single tap. AXIOM does not read other apps or record your screen. Turn this service off here at any time.</string>
-</resources>

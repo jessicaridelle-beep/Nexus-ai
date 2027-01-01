@@ -100,7 +100,7 @@ public class AxiomActivity extends Activity {
         submit = button("↑",tr("Send","Envoyer"),v -> send());
         submit.setTextSize(21);
         line.addView(submit,dp(44),dp(48));
-        line.addView(button("◎",tr("Virtual mouse","Souris virtuelle"),v -> mouse(Command.parse("mouse"))),dp(40),dp(48));
+        line.addView(button("◎",tr("Visual pointer","Pointeur visuel"),v -> mouse(Command.parse("pointer"))),dp(40),dp(48));
         line.addView(button("⚙",tr("Setup","Configurer"),v -> showSetup()),dp(44),dp(48));
         line.addView(button("×",tr("Close","Fermer"),v -> finish()),dp(42),dp(48));
         answer = label(""); answer.setTextIsSelectable(true); answer.setVisibility(View.GONE);
@@ -175,6 +175,11 @@ public class AxiomActivity extends Activity {
         if (chat != null && chat.busy()) { stopChat(); reply(""); return; }
         Command c = Command.parse(text);
         if (c.kind == Command.Kind.SETUP) { showSetup(); return; }
+        if (c.kind == Command.Kind.POINTER_HELP) {
+            reply(tr("The pointer is visual only. Close the pad and tap the screen yourself.",
+                    "Le pointeur est uniquement visuel. Ferme le pavé et touche toi-même l’écran."));
+            return;
+        }
         if (c.kind == Command.Kind.BLOCKED) { reply(tr("No action taken.","Aucune action effectuée.")); return; }
         if (c.kind==Command.Kind.MOUSE || c.kind==Command.Kind.MOVE || c.kind==Command.Kind.HIDE_MOUSE) {
             mouse(c); return;
@@ -279,27 +284,23 @@ public class AxiomActivity extends Activity {
     }
     private void refreshAccess() {
         String on=tr("ready","prêt"), off=tr("off","non autorisé");
-        accessInfo.setText(tr("Display over apps · ","Affichage superposé · ")+(Settings.canDrawOverlays(this)?on:off)+
-                tr("    Mouse · ","    Souris · ")+(PointerTap.connected()?on:off));
+        accessInfo.setText(tr("Display over apps · ","Affichage superposé · ")+(Settings.canDrawOverlays(this)?on:off));
     }
     private void saveSetup(AlertDialog modal,RadioGroup tones) {
         if (!unlocked()) return;
         boolean floating=options.get("float").isChecked(), mouse=options.get("mouse").isChecked();
         if (mouse && !floating) {
             options.get("float").requestFocus();
-            Toast.makeText(this,tr("Select Floating button for the mouse.","Sélectionne le bouton flottant pour la souris."),Toast.LENGTH_LONG).show();
+            Toast.makeText(this,tr("Select Floating button for the pointer.","Sélectionne le bouton flottant pour le pointeur."),Toast.LENGTH_LONG).show();
             return;
         }
         if (floating && !Settings.canDrawOverlays(this)) { displayAccess(); return; }
-        if (mouse && !PointerTap.connected()) { mouseAccess(); return; }
         SharedPreferences.Editor edit=choices.edit().putBoolean("configured",true);
         for (String key : options.keySet()) edit.putBoolean(key,options.get(key).isChecked());
         View radio=tones.findViewById(tones.getCheckedRadioButtonId());
         if (radio!=null) edit.putString("tone",(String)radio.getTag());
-        boolean revoke=choices.getBoolean("mouse",false) && !mouse;
         edit.apply();
         if (!mouse) FloatingControl.dismissMouse();
-        if (revoke) PointerTap.turnOff();
         Intent bubble=new Intent(this,FloatingControl.class);
         try {
             if (!floating) stopService(bubble);
@@ -316,7 +317,6 @@ public class AxiomActivity extends Activity {
     private void displayAccess() {
         system(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())),accessInfo);
     }
-    private void mouseAccess() { system(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),accessInfo); }
     private void showSetup() {
         if (setup != null && setup.isShowing() || !unlocked()) return;
         stopChat();
@@ -326,8 +326,8 @@ public class AxiomActivity extends Activity {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL); list.setPadding(dp(16),dp(4),dp(16),dp(6)); scroll.addView(list);
         options.clear();
-        list.addView(label(tr("Use AXIOM here or over other apps. Choose what to enable, approve any Android requests, then return and tap OK.",
-                "Utilise AXIOM ici ou au-dessus des applis. Choisis tes options, accepte les demandes Android puis reviens toucher OK.")));
+        list.addView(label(tr("Choose your features and tap OK. Only the floating button and pointer need display access. You can use AXIOM here or from Quick Settings without it.",
+                "Choisis tes options et touche OK. Seuls le bouton flottant et le pointeur nécessitent la superposition. Tu peux utiliser AXIOM ici ou via les réglages rapides sans cette autorisation.")));
         toggle(list,"float",tr("Floating button on Home and in apps","Bouton flottant sur l’accueil et les applis"));
         list.addView(label(tr("Allow display over other apps for AXIOM. Drag A to move, tap to type, hold to speak. Stop it here or from its notification.",
                 "Autorise AXIOM à se superposer aux applis. Déplace le A, touche-le pour écrire ou maintiens-le pour parler. Arrête-le ici ou via sa notification.")));
@@ -335,16 +335,14 @@ public class AxiomActivity extends Activity {
         String display=tr("Display over other apps","Superposition aux autres applis");
         list.addView(button(display,display,v->displayAccess()));
         toggle(list,"apps",tr("Open installed apps by name","Ouvrir les applis installées par leur nom"));
-        toggle(list,"quick",tr("Run spoken app and mouse commands immediately","Lancer directement les commandes vocales d’applis et de souris"));
+        toggle(list,"quick",tr("Run spoken app and pointer commands immediately","Exécuter directement les commandes vocales d’applis et de pointeur"));
         list.addView(label(tr("Say “Hey AXIOM, open YouTube” after starting the mic. Android dictation may use an online service. Other requests stay drafts.",
                 "Active le micro et dis « Ouvre YouTube ». La dictée Android peut utiliser Internet. Les autres demandes restent en brouillon.")));
-        toggle(list,"mouse",tr("Virtual mouse · requires the floating button","Souris virtuelle · nécessite le bouton flottant"));
+        toggle(list,"mouse",tr("Visual pointer · requires the floating button","Pointeur visuel · nécessite le bouton flottant"));
         options.get("mouse").setOnCheckedChangeListener((b,on)->{ if (on) options.get("float").setChecked(true); });
         options.get("float").setOnCheckedChangeListener((b,on)->{ if (!on) options.get("mouse").setChecked(false); });
-        list.addView(label(tr("Optional. In Accessibility select AXIOM mouse. Android can then send taps. AXIOM only sends one when you press Click and never reads the screen. Tap ◎, slide to aim and press Click. Close hides the pad.",
-                "Facultatif. Dans Accessibilité, active Souris AXIOM. Seul Clic envoie un appui Android. AXIOM ne lit pas l’écran. Touche ◎, glisse pour viser puis utilise Clic. Fermer masque le pavé.")));
-        String pointer=tr("Mouse accessibility settings","Accessibilité de la souris");
-        list.addView(button(pointer,pointer,v->mouseAccess()));
+        list.addView(label(tr("Tap ◎ and slide on the pad to point. Center resets the pointer. Close hides it. Tap the screen yourself. AXIOM cannot click inside other apps.",
+                "Touche ◎ et glisse sur le pavé pour viser. Centrer replace le pointeur et Fermer le masque. Touche toi-même l’écran. AXIOM ne peut pas cliquer dans les autres applis.")));
         toggle(list,"device",tr("Media volume, home screen and settings","Volume multimédia, accueil et paramètres"));
         toggle(list,"chat",tr("Send questions and recent replies for online chat","Envoyer les questions et réponses récentes pour discuter en ligne"));
         list.addView(label(tr("Personality · GLM-4.7-Flash","Personnalité · GLM-4.7-Flash")));

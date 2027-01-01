@@ -36,12 +36,7 @@
         <service android:name=".FloatingControl" android:exported="false"
                  android:foregroundServiceType="specialUse" android:stopWithTask="false">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                      android:value="User-started movable assistant button and manual touchpad shown over other apps until stopped"/>
-        </service>
-        <service android:name=".PointerTap" android:exported="true" android:label="@string/pointer_name"
-                 android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/pointer_tap"/>
+                      android:value="User-started floating assistant button and visual pointer shown over other apps until stopped"/>
         </service>
         <service android:name=".AxiomTile" android:label="AXIOM" android:icon="@drawable/tile"
                  android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

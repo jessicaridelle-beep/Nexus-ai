@@ -43,7 +43,17 @@ public final class CommandTest {
         is("Mouse up 0", BLOCKED);
         is("Mouse left 401", BLOCKED);
         is("Close mouse", HIDE_MOUSE);
-        is("click", CHAT);
+        is("Show the visual pointer", MOUSE);
+        is("Affiche le pointeur", MOUSE);
+        is("Move the pointer right 5", MOVE);
+        is("Déplace le pointeur à gauche 20", MOVE);
+        is("Hide pointer", HIDE_MOUSE);
+        is("Ferme le pointeur", HIDE_MOUSE);
+        is("click", POINTER_HELP);
+        is("Hey AXIOM, mouse click", POINTER_HELP);
+        is("Clique", POINTER_HELP);
+        check(!Command.parse("click").quickVoice(true,true,true));
+        check(!Command.parse("move pointer left").quickVoice(true,true,false));
         is("open YouTube and buy something", BLOCKED);
         Command youtube=Command.parse("Okay AXIOM open You Tube");
         check(youtube.name.equals("youtube"));

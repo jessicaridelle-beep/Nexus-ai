@@ -32,7 +32,7 @@ public final class FloatingControl extends Service {
     public static boolean mouse(Command cmd) {
         if (running==null || !running.available()) return false;
         if (cmd.kind==Command.Kind.HIDE_MOUSE) { running.hidePad(); return true; }
-        if (!PointerTap.connected() || !running.prefs().getBoolean("mouse",false)) return false;
+        if (!running.prefs().getBoolean("mouse",false)) return false;
         try {
             running.showPad();
             if (cmd.kind==Command.Kind.MOVE) {
@@ -215,12 +215,6 @@ public final class FloatingControl extends Service {
         TextView t=new TextView(this); t.setText(title); t.setTextSize(13); t.setGravity(Gravity.CENTER);
         t.setTextColor(0xffc7e5ff); return t;
     }
-    private boolean over(View view) {
-        int[] a=new int[2], b=new int[2];
-        cross.getLocationOnScreen(a); view.getLocationOnScreen(b);
-        return new Rect(b[0],b[1],b[0]+view.getWidth(),b[1]+view.getHeight())
-            .contains(a[0]+cross.getWidth()/2,a[1]+cross.getHeight()/2);
-    }
     private void showPad() {
         if (pad!=null) return;
         dimensions();
@@ -241,17 +235,13 @@ public final class FloatingControl extends Service {
         });
         pad.addView(surface,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout row=new LinearLayout(this);
-        TextView click=text(tr("Click","Clic")), close=text(tr("Close","Fermer"));
-        click.setTextColor(0xff8fcaff); click.setFilterTouchesWhenObscured(true);
-        click.setOnClickListener(v -> {
-            if (cross==null || !available()) return;
-            if (over(pad) || icon!=null && over(icon)) {
-                note(tr("Move the panel or button first.","Déplace le panneau ou le bouton.")); return;
-            }
-            if (!PointerTap.click(cross)) note(tr("Check AXIOM mouse access.","Vérifie l’accès de la souris AXIOM."));
+        TextView center=text(tr("Center","Centrer")), close=text(tr("Close","Fermer"));
+        center.setTextColor(0xff8fcaff);
+        center.setOnClickListener(v -> {
+            if (cross!=null && available()) relocate(cross,width/2-r,height/2-r);
         });
         close.setOnClickListener(v -> hidePad());
-        row.addView(click,new LinearLayout.LayoutParams(0,-1,1));
+        row.addView(center,new LinearLayout.LayoutParams(0,-1,1));
         row.addView(close,new LinearLayout.LayoutParams(0,-1,1));
         pad.addView(row,-1,dp(48));
         windows.addView(pad,at(w,h,width-w-dp(12),height-h-dp(16)));

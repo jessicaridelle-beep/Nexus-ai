@@ -13,11 +13,13 @@ APK is a development build, not a Play Store release. WebView has separate stora
 
 ## AXIOM for Android
 
-AXIOM is a separate companion. Build it with `gradle :axiom:assembleDebug` or get the **AXIOM-Android** artifact from the AXIOM Android workflow. The **ORIVANE Android APK** is the web app wrapper. Its setup link opens the installed companion after a tap. It never passes a command.
+AXIOM is a separate companion. Build it with `gradle :axiom:assembleDebug` or get **AXIOM-Android-1.2.0** from the AXIOM Android workflow. It is a test build. The **ORIVANE Android APK** is the web app wrapper. Its setup link opens the installed companion after a tap. It never passes a command.
 
-1. Open AXIOM. Select **Floating button**, **Open installed apps by name** and, if desired, **Run spoken app and mouse commands immediately**. Allow **Display over other apps** for AXIOM in Android, return and tap **OK**. You can also keep using Quick Settings without a floating button.
+Version 1.2.0 removes the Android Accessibility service and the ability to send taps to other apps. Discard older APKs. Keep Play Protect on. If Android blocks the installation, stop and use the Web tab in [ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/?axiom=1).
+
+1. Open AXIOM. Select **Floating button**, **Open installed apps by name** and, if desired, **Run spoken app and pointer commands immediately**. Only the floating button and pointer require **Display over other apps**. To use them, grant that permission for AXIOM in Android, return and tap **OK**. You can also use Quick Settings without a floating button.
 2. On Home or over an ordinary app, drag the A to reposition it. Tap for text or hold and release to use Android dictation. Say “Hey AXIOM, open YouTube” or “Ouvre YouTube”. If no matching launcher is installed, this command opens the official YouTube homepage. Without immediate voice actions, review and submit the text first. Dictation uses the system recognizer and may go online.
-3. For an optional touchpad, select **Virtual mouse**, enable **AXIOM mouse** in Android Accessibility and confirm with **OK**. Tap **◎**. Slide to aim, or dictate “mouse right 30”. Drag the title to move the pad. Only the **Click** button sends a single tap. Close dismisses the pad. The service subscribes to no accessibility events and does not request window contents.
+3. For a movable guide, select **Visual pointer** and confirm with **OK**. Tap **◎**, then slide on the pad or dictate “pointer right 30”. Drag the title to move the pad. **Center** resets the pointer. **Close** hides the pad and pointer. Tap the screen yourself to select anything in another app.
 4. To stop the button, use the notification or clear **Floating button** in setup and tap **OK**. Manage permissions in Android Settings. AXIOM hides on lock. Reopen AXIOM after a reboot or if Android stops the service. Some screens restrict overlays. Respect any device restrictions.
 
 ### Physical device checklist

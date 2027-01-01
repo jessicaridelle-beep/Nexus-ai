@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 // Used only for text entered into the native bar. No URI, extras, web or model inputs.
 final class Command {
     enum Kind { SETUP, APP, UP, DOWN, MUTE, UNMUTE, LEVEL, WIFI, SOUND, DISPLAY, BLUETOOTH,
-                SETTINGS, HOME, MOUSE, HIDE_MOUSE, MOVE, BLOCKED, CHAT }
+                SETTINGS, HOME, MOUSE, HIDE_MOUSE, MOVE, POINTER_HELP, BLOCKED, CHAT }
     final Kind kind;
     final String name;
     final int level;
@@ -36,11 +36,13 @@ final class Command {
             .replaceFirst("^(?:could you|can you|would you|peux[- ]tu|tu peux|kan je|kun je) ", "")
             .replaceFirst("^(?:please|bitte) ", "").replaceFirst("[, ]+(?:please|s il te plait|svp|alsjeblieft|bitte)$", "");
         if (q.matches("setup|configure axiom|configuration|raccourcis|sneltoetsen|einrichtung")) return new Command(Kind.SETUP);
-        if (q.matches("(?:(?:show|open|start) (?:the )?)?(?:virtual )?(?:mouse|touchpad)|(?:ouvre |affiche )?(?:la )?souris(?: virtuelle)?"))
+        if (q.matches("(?:(?:mouse |pointer )?(?:click|tap)|clic|clique|appuie)"))
+            return new Command(Kind.POINTER_HELP);
+        if (q.matches("(?:(?:show|open|start) (?:the )?)?(?:(?:virtual |visual )?(?:mouse|pointer)|touchpad)|(?:ouvre |affiche )?(?:(?:la )?souris(?: virtuelle)?|(?:le )?pointeur(?: visuel)?)"))
             return new Command(Kind.MOUSE);
-        if (q.matches("(?:hide|close|stop) (?:the )?(?:virtual )?mouse|(?:cache|ferme) (?:la )?souris"))
+        if (q.matches("(?:hide|close|stop) (?:the )?(?:virtual |visual )?(?:mouse|pointer)|(?:cache|ferme) (?:(?:la )?souris|(?:le )?pointeur)"))
             return new Command(Kind.HIDE_MOUSE);
-        Matcher move = Pattern.compile("^(?:(?:move (?:the )?)?(?:mouse|cursor)|(?:deplace (?:la )?)?souris) (?:a |vers le )?(left|right|up|down|gauche|droite|haut|bas)(?: ([0-9]{1,3}))?$").matcher(q);
+        Matcher move = Pattern.compile("^(?:(?:move (?:the )?)?(?:mouse|cursor|pointer)|(?:deplace )?(?:(?:la )?souris|(?:le )?pointeur)) (?:a |vers le )?(left|right|up|down|gauche|droite|haut|bas)(?: ([0-9]{1,3}))?$").matcher(q);
         if (move.matches()) {
             int amount = move.group(2)==null ? 48 : Integer.parseInt(move.group(2));
             if (amount<1 || amount>400) return new Command(Kind.BLOCKED);

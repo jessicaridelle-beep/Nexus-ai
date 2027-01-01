@@ -28,12 +28,29 @@ jobs:
           javac -d "$RUNNER_TEMP/axiom" axiom/src/main/java/com/orivane/axiom/Command.java axiom/tests/CommandTest.java
           java -cp "$RUNNER_TEMP/axiom" com.orivane.axiom.CommandTest
           gradle --no-daemon :axiom:assembleDebug
-          cp axiom/build/outputs/apk/debug/axiom-debug.apk AXIOM-Android.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs AXIOM-Android.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging AXIOM-Android.apk
-          sha256sum AXIOM-Android.apk
+          apk=AXIOM-Android-1.2.0.apk
+          cp axiom/build/outputs/apk/debug/axiom-debug.apk "$apk"
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/aapt" dump badging "$apk" | tee "$RUNNER_TEMP/axiom-badging.txt"
+          grep -Fq "name='com.orivane.axiom' versionCode='3' versionName='1.2.0'" "$RUNNER_TEMP/axiom-badging.txt"
+          # Inspect the packaged manifest, including services added during manifest merging.
+          manifest="$RUNNER_TEMP/axiom-manifest.txt"
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml > "$manifest"
+          grep -q 'BIND_QUICK_SETTINGS_TILE' "$manifest"
+          if grep -E 'BIND_ACCESSIBILITY_SERVICE|android[.]accessibilityservice|BIND_NOTIFICATION_LISTENER_SERVICE|READ_SMS|RECEIVE_SMS|PointerTap' "$manifest"; then
+            echo "Unexpected sensitive permission or service in the AXIOM manifest"
+            exit 1
+          fi
+          unzip -p "$apk" 'classes*.dex' > "$RUNNER_TEMP/axiom-bytecode"
+          if grep -aEq 'Landroid/accessibilityservice/|dispatchGesture|PointerTap' "$RUNNER_TEMP/axiom-bytecode"; then
+            echo "Unexpected accessibility or tap code in AXIOM"
+            exit 1
+          fi
+          echo "Verified AXIOM manifest and application code without accessibility or tap service"
+          sha256sum "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: AXIOM-Android
-          path: android/AXIOM-Android.apk
+          name: AXIOM-Android-1.2.0
+          path: android/AXIOM-Android-1.2.0.apk
           if-no-files-found: error
