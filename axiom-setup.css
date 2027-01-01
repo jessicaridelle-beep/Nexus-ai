@@ -1,0 +1,101 @@
+/* Native dialog for keyboard focus, a real backdrop, and one mobile scroll area. */
+#axiomEntry {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:7px;
+  min-height:38px; padding:0 12px; color:var(--text); border-radius:12px;
+  background:linear-gradient(115deg,#529dff19,#529dff07); border:1px solid #6bafff45;
+  font:650 12px/1 system-ui; letter-spacing:.075em; cursor:pointer;
+}
+#axiomEntry:hover,#axiomEntry[data-enabled=true] { border-color:#64acff99; background:#589eff20 }
+#axiomEntry svg { width:21px; height:21px; }
+#axiomSetup {
+  --ax-fg:#f3f7ff; --ax-dim:#adbbcf; --ax-edge:#ffffff1a; --ax-soft:#ffffff0b;
+  --ax-active:#233452; --ax-blue:#a1ceff; --ax-bg:#10151f;
+  margin:auto; padding:0; width:min(492px,calc(100vw - 24px)); max-width:none;
+  max-height:calc(100dvh - 26px); box-sizing:border-box; border:1px solid var(--ax-edge);
+  color:var(--ax-fg); color-scheme:dark; text-align:left; font:400 14px/1.45 system-ui,sans-serif;
+  background:radial-gradient(ellipse at 2% 0%,#306fd22b,transparent 48%),var(--ax-bg);
+  border-radius:25px; box-shadow:0 25px 100px #0006; overflow:hidden;
+}
+body.light #axiomSetup {
+  --ax-dim:#435670; --ax-fg:#172843; --ax-edge:#162c501d; --ax-soft:#1633630a;
+  --ax-active:#e2efff; --ax-blue:#104ea2; --ax-bg:#fff; color-scheme:light;
+}
+#axiomSetup[open] { display:flex; flex-direction:column; }
+#axiomSetup [hidden],#axiomSetup:not([open]) { display:none!important }
+#axiomSetup::backdrop { background:#020712a8; backdrop-filter:blur(7px) }
+#axiomSetup * { box-sizing:border-box; }
+#axiomSetup :is(button,a,select) {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; margin:0;
+  font:600 13px/1.25 system-ui,sans-serif; text-decoration:none; text-align:center;
+  border:1px solid transparent; border-radius:11px; background:transparent;
+  color:inherit; padding:8px 12px; min-height:40px; cursor:pointer;
+}
+#axiomSetup :is(button,a):hover { background:var(--ax-soft);filter:brightness(1.12) }
+#axiomSetup :focus-visible,#axiomEntry:focus-visible { outline:2px solid #69b4ff; outline-offset:1px }
+#axiomSetup header { display:flex; align-items:flex-start; gap:14px; padding:25px 20px 21px 24px; }
+#axiomSetup h2 { font:650 22px/1.2 system-ui; margin:0 0 5px; letter-spacing:-.035em }
+#axiomSetup p { color:var(--ax-dim); font-size:13px; line-height:1.55; margin:0; text-align:left }
+#axiomSetup .axMark {
+  border-radius:16px; width:52px; height:52px; flex:none; display:grid; place-items:center;
+  background:linear-gradient(140deg,#2c4264,#0d1729 85%); color:#fff;
+  box-shadow:inset 0 0 0 1px #8bbbff56,0 6px 15px #0e42832b;
+}
+#axiomSetup .axMark svg { width:34px; }
+#axiomSetup #axCancel { min-width:36px; width:36px; height:36px; min-height:36px; padding:0; color:var(--ax-dim); margin:-5px -5px 0 auto; flex:none }
+#axiomSetup button svg { width:18px; height:18px; flex:none }
+#axiomSetup .axTabs { background:var(--ax-soft); display:flex; gap:2px; padding:4px; border-radius:14px; margin:0 22px; }
+#axiomSetup .axTabs button { flex:1; padding-inline:5px; color:var(--ax-dim) }
+#axiomSetup .axTabs button[aria-pressed=true] { background:var(--ax-active); border-color:#509dff35; color:var(--ax-blue); box-shadow:0 1px 3px #0001 }
+#axiomSetup #axContent { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:20px 25px 18px; scrollbar-width:thin; }
+#axiomSetup #axContent:focus-visible { outline-offset:-3px; }
+#axiomSetup ol { list-style:none; padding:0; margin:0; counter-reset:section; display:grid; gap:16px }
+#axiomSetup li { display:flex; align-items:flex-start; gap:12px; counter-increment:section; }
+#axiomSetup li:before { content:counter(section); background:var(--ax-active); color:var(--ax-blue); width:24px; height:24px; display:grid; place-items:center; flex:none; border-radius:50%; font:650 12px system-ui; }
+#axiomSetup strong { display:block; font-size:14px; margin:0 0 3px; }
+#axiomSetup #axNative { display:flex; flex-wrap:wrap; gap:8px; margin-top:17px }
+#axiomSetup #axNative a { background:var(--ax-soft); border-color:var(--ax-edge); color:var(--ax-blue); flex:auto }
+#axiomSetup #axWebChoices { margin-top:17px; padding-top:11px; border-top:1px solid var(--ax-edge) }
+#axiomSetup label { display:flex; align-items:center; gap:10px; min-height:42px; font-size:13px; cursor:pointer; padding:4px 0; }
+#axiomSetup input { width:18px; height:18px; flex:none; margin:0; accent-color:#327cec }
+#axiomSetup select { margin-left:auto; background:var(--ax-bg); border-color:var(--ax-edge); min-width:109px; }
+#axiomSetup #axScope { font-size:12px; margin-top:15px; }
+#axiomSetup footer { padding:15px 22px; display:flex; align-items:center; gap:8px; justify-content:space-between; border-top:1px solid var(--ax-edge) }
+#axiomSetup #axOK { background:#9bcbff; color:#061b37; font-weight:700; padding:12px 17px }
+#axiomSetup #axOff { color:var(--ax-dim); padding:10px 6px }
+@media(max-width:680px) {
+  body.orivane-compact .topbar .breadcrumbs { display:none }
+  body.orivane-compact .topbar .top-right { gap:5px; }
+  body.orivane-compact .topbar .od-voice span { display:none }
+  body.orivane-compact .topbar .od-voice { padding:7px; }
+  #axiomEntry { padding:0 9px; font-size:11px; }
+}
+@media(max-width:460px) {
+  #axiomSetup { border-radius:21px; }
+  #axiomSetup header { padding:19px 16px 15px; gap:11px; }
+  #axiomSetup .axMark { width:43px; height:43px; border-radius:13px }
+  #axiomSetup .axMark svg { width:28px; }
+  #axiomSetup h2 { font-size:20px; }
+  #axiomSetup .axTabs { margin:0 14px; }
+  #axiomSetup #axContent { padding:16px 17px; }
+  #axiomSetup footer { padding:13px 15px; }
+  #axiomSetup #axOK { padding-inline:12px; }
+  #axiomSetup li { gap:9px; }
+}
+@media(max-width:365px) {
+  #axiomEntry svg,#axiomSetup .axTabs button svg { display:none }
+  body.orivane-compact .topbar { gap:3px; padding-inline:6px; }
+  body.orivane-compact .topbar #modePicker {padding-inline:6px;gap:4px}
+}
+@media(max-height:490px) {
+  #axiomSetup header {padding-block:10px; align-items:center}
+  #axiomSetup #axIntro,#axiomSetup .axMark {display:none}
+  #axiomSetup footer {padding-block:8px}
+}
+@media(min-width:801px) and (max-width:1020px) {
+  body.orivane-compact .topbar .od-voice span,body.orivane-compact .topbar .od-chat-tools span { display:none }
+  body.orivane-compact .topbar .breadcrumbs { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+}
+@media(max-width:480px) {
+  body.orivane-compact .top-right:has(.ct-exit:not([hidden])) #axiomEntry span {display:none}
+  body.orivane-compact .top-right:has(.ct-exit:not([hidden])) #axiomEntry svg {display:block}
+}

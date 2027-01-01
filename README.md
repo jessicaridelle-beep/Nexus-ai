@@ -1,24 +1,26 @@
 # ORIVANE
 Your personal AI platform.
 
-## AXIOM · Belgian iPad preview
+## AXIOM
 
-[Open AXIOM](https://jessicaridelle-beep.github.io/Nexus-ai/?axiom=1). Tap the small A at the top to type or tap the mic to start a voice conversation. Drag the A left or right to dock the control. Use **Stop** to interrupt a reply. Tap the active microphone to mute, or close the bar to end the conversation. The microphone stays off until you opt in. While voice is active, it listens again after each spoken reply. Leaving the tab ends the session.
+Tap **AXIOM** at the top of [ORIVANE](https://jessicaridelle-beep.github.io/Nexus-ai/) or [open setup](https://jessicaridelle-beep.github.io/Nexus-ai/?axiom=1). Choose Web, Android or Windows for the instructions. **OK, enable in ORIVANE** saves the web choice on this browser. You can reopen setup to turn it off. A first visit or a link never grants device permissions.
 
-| Try saying or typing | What happens |
-| --- | --- |
-| “Show me the mic” | Highlights the voice button in the main composer. |
-| “Draw a cat”, then “Make it purple” | Animates a sketch over the page. Say “Clear drawing” or tap the × on the sketch. |
-| “Open Forge” or “Ouvre Vision” | Opens a workspace. Close the current workspace yourself before switching. |
-| “Type in chat: This is a draft” | Appends text to the main composer for review. You decide when to send it. |
-| “Write a one-file HTML timer” | Asks the selected model for code. Use **Edit in Forge** on a complete HTML block and review it before choosing Preview. |
-| “Open models” | Shows the existing Cloudflare, browser model and local Ollama options. |
+### Web
 
-The pilot shows the collapsed icon automatically on iPads with Belgian language settings or the Brussels time zone. These are local hints. Anyone with the preview link can try it. Use `?axiom=0` to hide the icon. No location permission is requested.
+Tap the floating A to type, drag it to dock it, or use the mic for a conversation. Stop interrupts a reply. Leaving the tab ends voice. The browser may use an online speech service. “Open Forge”, “Show me the mic” and “Draw a cat” operate on this page. “Open YouTube” offers a link by default. Allow direct navigation in the Web tab to open the official YouTube homepage in the current tab on an explicit voice or text command.
 
-**Scope and privacy.** AXIOM works inside the ORIVANE page. It has no access to the rest of the device. It uses explicit commands for local actions. Model responses are displayed as text, except for strictly bounded numeric strokes when you request a drawing. The current workspace name and recent AXIOM turns go to your selected model for ordinary questions. Main chat messages, files and screenshots are excluded. Your browser may use an online service to recognize speech. If voice is unavailable, use keyboard dictation or type. AXIOM follows the app language for voice. Closing the bar clears its conversation.
+The model gets the current AXIOM exchange and workspace name. It cannot issue device commands. The Android companion handles app launches locally. Browser voice, chat and drafts have no path to a device tap. A Windows draft stays in the AXIOM input until submitted.
 
-Run `node --test scripts/axiom.test.mjs` for command, voice lifecycle and streaming checks. The main Playwright suite also tests touch controls and simulated speech. Real microphone permissions and audio playback need a supported device.
+### Device controls
+
+These are development builds. Sign in to GitHub and extract the ZIP for your device. If a link expires, check the workflow for a fresh build.
+
+- [Android ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53058897845/artifacts/18368466788) · [Android builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-android.yml). Use the AXIOM companion. See the [Android permission and touchpad guide](android/README.md#axiom-for-android). The separate ORIVANE wrapper can open the installed companion’s setup.
+- [Windows ZIP](https://github.com/jessicaridelle-beep/Nexus-ai/actions/runs/53059152580/artifacts/18368636801) · [Windows builds](https://github.com/jessicaridelle-beep/Nexus-ai/actions/workflows/axiom-windows.yml). Run the EXE, set a shortcut, choose allowed apps, select the floating button, virtual mouse or instant voice launches, then press OK. Right-click A to speak. Try “Hey AXIOM, open YouTube” with YouTube allowed. Use ◎ or “show mouse”, slide on the pad and press Click. Quit from the tray.
+
+The microphone is user-activated. There is no background wake-word service. Mouse movement uses the pad or a command like “mouse left 40”. Press Click to act. Device controls depend on the OS and can be unavailable on protected screens.
+
+Run `node --test scripts/axiom.test.mjs` for the web logic. The main Playwright suite exercises first-run consent, narrow headers, both download paths, simulated speech, web navigation and drafts. Use the Android and Windows workflows for native builds. Test voice, pointer alignment, lock, rotation and permission changes on hardware before a release.
 
 ## Agent Studio
 

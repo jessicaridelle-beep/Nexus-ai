@@ -2,12 +2,10 @@
 (function (root) {
   "use strict";
 
-  function launch({ link, agent, platform, touch, zone, languages }) {
-    if (link === "1") return "open";
-    if (link === "0") return "off";
-    const ipad = /iPad/i.test(agent) || (platform === "MacIntel" && touch > 1);
-    const belgium = zone === "Europe/Brussels" || languages.some(tag => /-BE$/i.test(tag));
-    return ipad && belgium ? "icon" : "off";
+  function launch({ link, enabled }) {
+    if (link==="0") return "off";
+    if (link==="1") return enabled ? "open" : "setup";
+    return enabled ? "icon" : "off";
   }
 
   function speechLocale(lang, languages) {
@@ -60,7 +58,7 @@
   ].flatMap(([id,names]) => names.split("|").map(name => [name,id])));
 
   function route(raw) {
-    const q = plain(raw).replace(/^(?:hey |hi |ok )?axiom[, ]+/, "")
+    const q = plain(raw).replace(/^(?:hey |hi |ok |okay |salut )?axiome?[, ]+/, "")
       .replace(/^(?:please|can you|could you|would you|peux tu|peux-tu|tu peux|kan je|kun je|bitte) /, "")
       .replace(/^please /,"").replace(/[, ]+(?:please|s il te plait|svp|alsjeblieft|bitte)$/,"");
     if (/^(?:stop|cancel|quiet|silence|arrete|annule|annuleren|stopp)$/.test(q)) return { kind:"stop" };
@@ -69,6 +67,8 @@
     if (/^(?:clear|erase|remove|clear (?:the |my )?(?:drawing|sketch|annotations?|screen)|(?:erase|remove) (?:it|the drawing|the sketch)|efface(?: le dessin)?|wis(?: de tekening)?|losche die zeichnung)$/.test(q)) return { kind:"clear" };
     if (/^(?:read (?:it|that|this|the (?:last )?(?:reply|answer))(?: aloud)?|say that again|lis (?:ca|la reponse)|lees voor|vorlesen)$/.test(q)) return { kind:"read" };
     const open = q.match(/^(?:open|launch|show|go to|switch to|ouvre|ouvrir|lance|ga naar|offne) (?:the |my |les |le |la |de |het |die |das |den )?(.+)$/);
+    if (open && /^(?:you ?tube|youtube app)$/.test(open[1])) return {kind:"youtube"};
+    if (/^(?:setup|set up axiom|axiom setup|configure axiom|configuration|configurer axiom)$/.test(q)) return {kind:"setup"};
     if (open && places.has(open[1])) return { kind:"open", id:places.get(open[1]) };
     const where = q.match(/^(?:where (?:is|are)|where s|show me|point (?:at|to)|highlight|circle|montre[- ]moi|ou est|toon|waar is|zeige mir|wo ist) (?:the |my |le |la |les |de |het |das |die )?(.+)$/);
     if (where && controls.has(where[1])) return { kind:"point", id:controls.get(where[1]) };
@@ -106,7 +106,7 @@
     });
   }
 
-  function payload({ text, history, lang, workspace, kind }) {
+  function payload({ text, history, lang, workspace, kind, tone, surface }) {
     const drawing = kind === "illustrate";
     const coding = !drawing && /\b(code|script|snippet|function|html|java(?:script)?|typescript|python|lua|css|debug|build|program|programme|website|webpage|web app|site web|game|jeu|spel)\b/i.test(text);
     const guide = drawing
@@ -119,6 +119,8 @@
     messages.push({ role:"user", content:text + "\n[Current workspace capability: " + guide + "]" });
     return { messages, language:lang, mode:"fast", stream:true, richChat:true, localAssistantName:"AXIOM",
       // Use the short, direct Fast path. URL prompts stay in review mode to avoid automatic visits.
+      assistant:"axiom", axiomStyle:["calm","direct"].includes(tone)?tone:"playful",
+      axiomSurface:surface==="android"?"android":"web", axiomTask:drawing?"drawing":"chat",
       developerMode:coding, smallTalk:true, reviewOnly:/https?:\/\//i.test(text),
       localMaxTokens:drawing ? 720 : 512, research:false };
   }

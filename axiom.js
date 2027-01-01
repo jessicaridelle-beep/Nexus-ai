@@ -1,15 +1,11 @@
-/* AXIOM · compact, opt-in voice and in-page tools for the Belgian iPad pilot. */
+/* AXIOM · compact, opt-in voice and in-page tools with first-run setup. */
 (() => {
   "use strict";
   const core = window.OrivaneAxiomCore;
   if (!core || !window.OrivaneAxiomInk || !window.OrivaneAxiomVoice || document.getElementById("axiom")) return;
   const languages = [...new Set([...(navigator.languages || []), navigator.language].filter(Boolean))];
-  const pilot = core.launch({
-    link:new URLSearchParams(location.search).get("axiom"), platform:navigator.platform,
-    agent:navigator.userAgent, touch:navigator.maxTouchPoints,
-    zone:Intl.DateTimeFormat().resolvedOptions().timeZone, languages
-  });
-  if (pilot === "off") return;
+  const setup=window.OrivaneAxiomSetup;
+  if (!setup) return;
 
   const page = id => document.getElementById(id);
   const lang = () => document.documentElement.lang.split("-")[0] || "en";
@@ -60,6 +56,7 @@
 
   const host = document.createElement("div");
   host.id = "axiom";
+  host.hidden=!setup.enabled();
   host.style.cssText = "position:fixed;inset:0 auto auto 0;width:100%;height:0;max-height:none;max-width:none;padding:0;border:0;margin:0;background:transparent;overflow:visible;pointer-events:none;z-index:2147483600;visibility:hidden";
   const shadow = host.attachShadow({mode:"open"});
   const icon = path => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>';
@@ -106,7 +103,7 @@
   css.onload = () => { host.style.visibility = "visible"; position(); };
   shadow.prepend(css);
 
-  let expanded = pilot === "open", dock = "center", current, stage = "idle", history = [], backend;
+  let expanded = false, dock = "center", current, stage = "idle", history = [], backend;
   let answer = "", code = null, lastRead = "", drag = null, moved = false;
   const voice = OrivaneAxiomVoice.create({
     device:window, locale:() => core.speechLocale(lang(),languages),
@@ -267,6 +264,7 @@
   }
 
   async function submit(raw, spoken = false) {
+    if (!setup.enabled() || host.hidden) return;
     const text = raw.trim();
     if (!text) return;
     if (!spoken) cancel(false);
@@ -274,6 +272,17 @@
     if (!spoken) field.value = "";
     resetAnswer();
     const command = core.route(text);
+    if (command.kind==="setup") { setup.show(); return; }
+    if (command.kind==="youtube") {
+      cancel(false);
+      if (setup.youtube()) { window.location.assign("https://www.youtube.com/"); return; }
+      finish(lang()==="fr" ? "Autorise YouTube dans AXIOM → Web ou utilise ce lien." :
+          "Enable YouTube in AXIOM → Web, or use this link.");
+      const link=document.createElement("a");
+      link.href="https://www.youtube.com/"; link.textContent=" YouTube ↗";
+      link.style.color="var(--sky)"; link.rel="noopener noreferrer"; link.target="_blank";
+      reply.append(link); return;
+    }
     if (command.kind === "stop") { cancel(); ink.clear(); return; }
     if (spoken) {
       $("prompt").textContent = text;
@@ -295,7 +304,7 @@
         job = current = new AbortController();
         const signal = job.signal;
         timer = setTimeout(() => job.abort(), 95000);
-        const info = {text, lang:lang(), history, workspace:workspace(), kind:command.kind};
+        const info = {text, lang:lang(), history, workspace:workspace(), kind:command.kind, tone:setup.style()};
         const skip = drawing || OrivaneGuard.allow(text,core.payload(info).developerMode);
         reply.setAttribute("aria-busy","true");
         sync();
@@ -371,6 +380,7 @@
 
   // Keep the centre position where possible without covering the existing navigation.
   function position() {
+    if (host.hidden) return;
     const viewport = window.visualViewport;
     const width = viewport?.width || innerWidth, offset = viewport?.offsetLeft || 0;
     const controls = box.getBoundingClientRect().width || (expanded ? 366 : 52);
@@ -475,4 +485,16 @@
   attach();
   sync();
   refresh();
+  setup.start({
+    pause:leave,
+    disable() {
+      leave(); field.value=""; host.hidden=true;
+    },
+    open(draft) {
+      host.hidden=false;
+      if (draft) field.value=draft;
+      expand(true,true);
+      refresh();
+    }
+  });
 })();

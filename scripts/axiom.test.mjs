@@ -8,15 +8,23 @@ import "../reflex.js";
 
 const {launch, speechLocale, route, lines, payload, responseText, ask, codeBlock} = globalThis.OrivaneAxiomCore;
 
-test("AXIOM · Belgian iPad pilot and deliberate preview on other devices", () => {
-  const pad = { agent:"Mobile Safari",platform:"MacIntel",touch:5,zone:"Europe/Brussels",languages:["en-US"] };
-  assert.equal(launch(pad),"icon");
-  assert.equal(launch({...pad, platform:"iPad", agent:"iPad", zone:"UTC", languages:["fr-BE"]}),"icon");
-  assert.equal(launch({...pad, touch:0}),"off");
-  assert.equal(launch({...pad, zone:"Europe/Paris"}),"off");
-  assert.equal(launch({...pad, link:"0"}),"off");
-  assert.equal(launch({...pad, platform:"Android", link:"1"}),"open");
-  assert.equal(launch({...pad, platform:"Android", link:"anything"}),"off");
+test("AXIOM · starts only after setup, including on Belgian iPads and preview links", () => {
+  const pad={agent:"iPad",platform:"MacIntel",touch:5,zone:"Europe/Brussels",languages:["fr-BE"]};
+  assert.equal(launch(pad),"off");
+  assert.equal(launch({...pad,link:"1"}),"setup");
+  assert.equal(launch({link:"0",enabled:true}),"off");
+  assert.equal(launch({enabled:true}),"icon");
+  assert.equal(launch({link:"1",enabled:true}),"open");
+  assert.equal(launch({link:"anything"}),"off");
+});
+test("AXIOM · only standalone YouTube commands can trigger the optional website destination",()=>{
+  for(const q of ["Open YouTube","Hey AXIOM, open You Tube!","OK Axiome, ouvre YouTube.","open the YouTube app"]) {
+    assert.equal(route(q).kind,"youtube",q);
+  }
+  for(const q of ["do not open youtube", "open youtube and submit", "open youtube.com", "go to youtube/path","open youtube?next=abc"]) {
+    assert.equal(route(q).kind,"ask",q);
+  }
+  assert.equal(route("Configure AXIOM").kind,"setup");
 });
 
 test("AXIOM · language choice preserves Belgian variants and respects an English preference",()=>{
@@ -71,6 +79,13 @@ test("AXIOM · requests fit the Worker budget and do not attach the main chat or
   assert.ok(!body.attachments && !body.image && !body.research);
   assert.equal(body.reviewOnly,false);
   assert.equal(body.smallTalk,true);
+  assert.equal(body.assistant,"axiom");
+  assert.equal(body.axiomSurface,"web");
+  assert.equal(payload({...base,kind:"illustrate"}).axiomTask,"drawing");
+  assert.equal(payload({...base,tone:"invalid"}).axiomStyle,"playful");
+  const phone=payload({...base,tone:"direct",surface:"android"});
+  assert.equal(phone.axiomStyle,"direct");
+  assert.equal(phone.axiomSurface,"android");
   assert.equal(payload({...base,text:"https://example.com/"}).reviewOnly,true);
   assert.equal(payload({...base,kind:"illustrate",history}).messages.length,1);
   assert.equal(payload({...base,text:"Write a JavaScript function"}).developerMode,true);
@@ -197,9 +212,30 @@ test("AXIOM · denied, unavailable or silent recognition falls back to typing wi
 test("AXIOM · every versioned browser asset has a matching offline cache entry",()=>{
   const read=p=>fs.readFileSync(new URL("../"+p,import.meta.url),"utf8");
   const shell=read("sw.js"), index=read("index.html")+read("axiom.js");
-  for(const name of ["axiom-core.js","axiom-voice.js","axiom-ink.js","axiom.js","axiom.css"]) {
+  for(const name of ["axiom-setup.css","axiom-setup.js","axiom-core.js","axiom-voice.js","axiom-ink.js","axiom.js","axiom.css"]) {
     const version=index.match(new RegExp(name.replace(".","\\.")+"\\?v=\\d+"))?.[0];
     assert.ok(version&&shell.includes("./"+version),name);
     assert.ok(read(name).length>0);
   }
+});
+
+test("AXIOM · Android tone is decoded separately and received text remains a reply",async()=>{
+  const {runInNewContext}=await import("node:vm");
+  const source=fs.readFileSync(new URL("../axiom-talk.js",import.meta.url),"utf8");
+  let handler,request,reply,closed=false;
+  const window={addEventListener:(type,fn)=>{if(type==="message")handler=fn;}};
+  window.top=window;
+  runInNewContext(source,{window,navigator:{language:"fr-BE"},setTimeout,clearTimeout,AbortController,
+    OrivaneAxiomCore:globalThis.OrivaneAxiomCore,
+    fetch:async(_,init)=>{request=JSON.parse(init.body);return {ok:true,json:async()=>({reply:"open YouTube"})};}});
+  const port={postMessage:s=>{reply=s;},close:()=>{closed=true;}};
+  await handler({ports:[port],source:{},data:"ignored"});
+  assert.equal(request,undefined);
+  await handler({ports:[port],source:null,data:"AXIOM/1 calm\nBonjour"});
+  assert.equal(request.axiomStyle,"calm");
+  assert.equal(request.axiomSurface,"android");
+  assert.equal(request.assistant,"axiom");
+  assert.ok(request.messages.at(-1).content.startsWith("Bonjour\n"));
+  assert.equal(reply,"open YouTube");
+  assert.ok(closed);
 });
